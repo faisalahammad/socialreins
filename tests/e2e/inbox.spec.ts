@@ -294,7 +294,7 @@ test("sidebar lists Home, Posts, Calendar, Lists, Library and Analytics, then In
   await openGroup(page, "Workspace");
   await openGroup(page, "More");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
-  await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Inbox", "Automations", "Comments", "Accounts", "Sets", "Team", "Tasks", "Testimonials", "Link in bio", "Client review", "Contacts", "Broadcasts", "Newsletters"]);
+  await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Inbox", "Automations", "Comments", "Accounts", "Sets", "Team", "Tasks", "Link in bio", "Contacts", "Broadcasts", "Newsletters"]);
 });
 
 test("All inboxes lists DMs only, a custom inbox lists what it holds and filters by kind, and either opens an item by URL", { tag: "@cross-browser" }, async ({ page }) => {

@@ -201,7 +201,7 @@ test("a member sees no management controls and can leave", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Name and address" })).toContainText("/t/acme22");
   await expect(page.getByRole("region", { name: "Name and address" }).getByRole("textbox")).toHaveCount(0);
   // A member's tabs hold only what a member can open.
-  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link")).toHaveText(["General", "Members", "Accounts", "Plans", "AI"]);
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link")).toHaveText(["General", "Members", "Accounts", "Plans", "Client review", "AI"]);
   await page.goto("/team/members");
   await expect(page.getByRole("heading", { name: "Pending invitations" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add member" })).toHaveCount(0);
@@ -516,7 +516,7 @@ test("Team is tabbed: each tab has its own address, and Back goes to the tab bef
   await page.goto("/team");
   const tabs = page.getByRole("navigation", { name: "Team" });
   await expect(tabs.getByRole("link")).toHaveText([
-    "General", "Members", "Accounts", "Plans", "Approvals", "Link tags", "Labels", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Chat alerts", "Danger zone",
+    "General", "Members", "Accounts", "Plans", "Approvals", "Client review", "Link tags", "Labels", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Chat alerts", "Danger zone",
   ]);
   await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   for (const [name, url] of [

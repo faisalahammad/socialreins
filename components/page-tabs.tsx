@@ -11,6 +11,10 @@ const sections = {
     { href: "/calendar", label: "Calendar" },
     { href: "/calendar/slots", label: "Time slots" },
   ],
+  comments: [
+    { href: "/comments", label: "Comments" },
+    { href: "/testimonials", label: "Testimonials" },
+  ],
   library: [
     { href: "/library", label: "Media" },
     { href: "/library/snippets", label: "Snippets" },

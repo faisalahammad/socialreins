@@ -42,7 +42,8 @@ export function useTeamBilling(): TeamBilling | null {
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
 // manage: only owners and admins see the link.
 // count: the number of comments waiting shows on the entry, unless the team switched counts off.
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" | "messages" };
+// also: other pages the item holds as its own (Testimonials is a tab of Comments, Client review a tab of Team).
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" | "messages"; also?: string[] };
 type NavGroup = { label: string; items: NavItem[] };
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
@@ -62,7 +63,7 @@ const nav: NavGroup[] = [
     items: [
       { href: "/inbox", label: "Inbox", icon: "inbox", set: true, count: "messages" },
       { href: "/automations", label: "Automations", icon: "automations", set: true },
-      { href: "/comments", label: "Comments", icon: "comment", set: true, count: "comments" },
+      { href: "/comments", label: "Comments", icon: "comment", set: true, count: "comments", also: ["/testimonials"] },
     ],
   },
   {
@@ -70,7 +71,7 @@ const nav: NavGroup[] = [
     items: [
       { href: "/connections", label: "Accounts", icon: "accounts", set: true },
       { href: "/sets", label: "Sets", icon: "sets" },
-      { href: "/team", label: "Team", icon: "team" },
+      { href: "/team", label: "Team", icon: "team", also: ["/review"] },
     ],
   },
   // The pages used less often, at the bottom of the sidebar under their own heading, so they need no menu.
@@ -78,9 +79,7 @@ const nav: NavGroup[] = [
     label: "More",
     items: [
       { href: "/tasks", label: "Tasks", icon: "check" },
-      { href: "/testimonials", label: "Testimonials", icon: "quote" },
       { href: "/bio", label: "Link in bio", icon: "share", set: true },
-      { href: "/review", label: "Client review", icon: "check" },
       { href: "/contacts", label: "Contacts", icon: "user", set: true },
       { href: "/broadcasts", label: "Broadcasts", icon: "send" },
       { href: "/newsletters", label: "Newsletters", icon: "mention", manage: true },
@@ -486,7 +485,7 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
 }
 
 // A sidebar item is current when its page is.
-const current = (path: string, item: NavItem) => isActive(path, item.href);
+const current = (path: string, item: NavItem) => isActive(path, item.href) || !!item.also?.some((href) => isActive(path, href));
 
 function MoreMenu({ item, menu, path, active, collapsed }: { item: NavItem; menu: NavItem[]; path: string; active: boolean; collapsed: boolean }) {
   const button = useRef<HTMLButtonElement>(null);

@@ -34,7 +34,7 @@ test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go,
   await openKey(page);
   await expect(box(page)).toBeFocused();
   // Every page of the nav, the ones behind More and the account's, then the actions.
-  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Team", "API tokens", "Webhooks", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme", "Keyboard shortcuts"]) {
+  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Team", "API tokens", "Webhooks", "Testimonials", "Client review", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme", "Keyboard shortcuts"]) {
     await expect(palette(page).getByRole("option", { name, exact: true })).toBeAttached();
   }
   await page.keyboard.press("Escape");

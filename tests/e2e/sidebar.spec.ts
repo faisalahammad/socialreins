@@ -487,7 +487,7 @@ test("the open mobile menu fits the screen with the account row visible", async 
 });
 
 const items = async (page: Page) => (await nav(page).locator(":is(a, button).app-nav-link:visible").allInnerTexts()).map((t) => t.trim());
-const moreItems = ["Tasks", "Testimonials", "Contacts", "Broadcasts", "Newsletters"];
+const moreItems = ["Tasks", "Contacts", "Broadcasts", "Newsletters"];
 
 test("the sidebar is lean, with the pages used less often under a More heading at the bottom", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page);
@@ -497,7 +497,7 @@ test("the sidebar is lean, with the pages used less often under a More heading a
   await openGroup(page, "More");
   // The managers-only Newsletters arrives with the session, one tick after the rest; wait for it before counting.
   await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toBeVisible();
-  // The five sit at the end, in their own group, and are links rather than a menu.
+  // The four sit at the end, in their own group, and are links rather than a menu.
   await expect(nav(page).getByRole("button", { name: "More", exact: true })).toBeVisible();
   const last = nav(page).getByRole("link").last();
   await expect(last).toHaveText("Newsletters");
@@ -516,7 +516,7 @@ test("a member's More has no Newsletters", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role: "member" } } }));
   await page.goto("/t/acme22/posts");
   await openGroup(page, "More");
-  for (const name of ["Tasks", "Testimonials", "Contacts", "Broadcasts"]) await expect(nav(page).getByRole("link", { name, exact: true })).toBeVisible();
+  for (const name of ["Tasks", "Contacts", "Broadcasts"]) await expect(nav(page).getByRole("link", { name, exact: true })).toBeVisible();
   await expect(nav(page).getByRole("link", { name: "Newsletters", exact: true })).toHaveCount(0);
 });
 
@@ -533,6 +533,17 @@ test("a folded page keeps its sidebar item current and names itself in a tab", a
     await expect(tab, url).toHaveAttribute("aria-current", "page");
     await expect(nav(page).getByRole("link", { name: item, exact: true }), url).toHaveAttribute("aria-current", "page");
   }
+  // Testimonials is a tab of Comments, and Client review a tab of Team (next to Approvals); neither has a sidebar item.
+  await expect(nav(page).getByRole("link", { name: "Testimonials", exact: true })).toHaveCount(0);
+  await expect(nav(page).getByRole("link", { name: "Client review", exact: true })).toHaveCount(0);
+  await page.route(/\/v1\/testimonials(\?.*)?$/, (route) => route.fulfill({ json: { items: [], next_cursor: null } }));
+  await page.route(/\/v1\/review-links$/, (route) => route.fulfill({ json: [] }));
+  await page.goto("/testimonials");
+  await expect(page.getByRole("navigation", { name: "Comments" }).getByRole("link", { name: "Testimonials", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav(page).getByRole("link", { name: "Comments", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goto("/review");
+  await expect(nav(page).getByRole("link", { name: "Team", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Client review" })).toHaveAttribute("aria-current", "page");
   await page.goto("/api-tokens");
   await expect(page).toHaveURL("/t/acme22/team/tokens");
   await expect(nav(page).getByRole("link", { name: "Team", exact: true })).toHaveAttribute("aria-current", "page");
