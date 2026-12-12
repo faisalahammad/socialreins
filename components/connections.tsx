@@ -104,6 +104,29 @@ export function NetworkAccount({ connection: c }: { connection: Connection }) {
   );
 }
 
+// How to sign the account in again: its network's sign-in page, the bot token form for Telegram, or Connections for the rest.
+export function ReconnectAction({ connection: c }: { connection: Connection }) {
+  return oauthProviders.has(c.provider) ? (
+    <a href={connectUrl(c.provider)} className="btn btn-secondary btn-sm">
+      Reconnect {accountName(c)}
+    </a>
+  ) : c.provider === "mastodon" ? (
+    // Its own server's sign-in again; the server is part of the account.
+    <a href={mastodonConnectUrl(mastodonServer(c))} className="btn btn-secondary btn-sm">
+      Reconnect {accountName(c)}
+    </a>
+  ) : c.provider === "telegram" ? (
+    // No sign-in page: Accounts opens the bot token form for this chat.
+    <Link href={`/connections?reconnect=${encodeURIComponent(c.id)}`} className="btn btn-secondary btn-sm">
+      Reconnect {accountName(c)}
+    </Link>
+  ) : (
+    <Link href="/connections" className="btn btn-secondary btn-sm">
+      Open Connections
+    </Link>
+  );
+}
+
 // Accounts that need reconnecting or soon will, each with what is wrong and a Reconnect link for owners and admins. Used on Home and in the post editor.
 export function ReconnectNotice({ accounts, title, lead, canManage }: { accounts: Connection[]; title: string; lead: string; canManage: boolean }) {
   if (accounts.length === 0) return null;
@@ -120,27 +143,7 @@ export function ReconnectNotice({ accounts, title, lead, canManage }: { accounts
               <NetworkAccount connection={c} />{" "}
               <span className="text-ink-soft">{attention(c) === "expiring" ? `stops working on ${endDate(c)}` : "needs reconnecting"}</span>
             </span>
-            {canManage && (
-              oauthProviders.has(c.provider) ? (
-                <a href={connectUrl(c.provider)} className="btn btn-secondary btn-sm">
-                  Reconnect {accountName(c)}
-                </a>
-              ) : c.provider === "mastodon" ? (
-                // Its own server's sign-in again; the server is part of the account.
-                <a href={mastodonConnectUrl(mastodonServer(c))} className="btn btn-secondary btn-sm">
-                  Reconnect {accountName(c)}
-                </a>
-              ) : c.provider === "telegram" ? (
-                // No sign-in page: Accounts opens the bot token form for this chat.
-                <Link href={`/connections?reconnect=${encodeURIComponent(c.id)}`} className="btn btn-secondary btn-sm">
-                  Reconnect {accountName(c)}
-                </Link>
-              ) : (
-                <Link href="/connections" className="btn btn-secondary btn-sm">
-                  Open Connections
-                </Link>
-              )
-            )}
+            {canManage && <ReconnectAction connection={c} />}
           </li>
         ))}
       </ul>

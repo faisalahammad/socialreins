@@ -252,6 +252,7 @@ test("a member's Publish now that brain refuses explains the approval", async ({
 test("home has one row for the posts waiting for approval for an owner, none for a member", async ({ page }) => {
   await brain(page, me("owner"));
   await page.route("**/v1/inboxes", (r) => r.fulfill({ json: [] }));
+  await page.route("**/v1/tasks/counts**", (r) => r.fulfill({ json: { open: 0, done: 0, overdue: 0, due_today: 0, mine_open: 0 } }));
   await page.goto("/t/acme22/home");
   const card = page.getByRole("region", { name: "Needs attention" });
   // One row for all of them: the single post and the group of two that is approved as one.
