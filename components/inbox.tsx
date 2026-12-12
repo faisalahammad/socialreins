@@ -77,6 +77,7 @@ import {
   type AccountGroup,
   type Attachment,
   type Author,
+  initialColour,
   type ConversationPage,
   type Inbox as InboxT,
   type Item,
@@ -372,7 +373,9 @@ export function AuthorAvatar({ author, size = "size-10" }: { author: Author; siz
       className={`${size} shrink-0 rounded-full`}
     />
   ) : (
-    <span aria-hidden="true" className={`grid ${size} shrink-0 place-items-center rounded-full bg-ink/10 font-bold`}>
+    // No picture: Facebook and Instagram give none for most commenters. The initial sits on a colour taken from the person, so
+    // rows of different people are told apart at a glance and the same person always has the same one.
+    <span aria-hidden="true" className={`grid ${size} shrink-0 place-items-center rounded-full font-bold text-white`} style={{ background: initialColour(author) }}>
       {authorName(author).replace(/^@/, "").charAt(0).toUpperCase()}
     </span>
   );

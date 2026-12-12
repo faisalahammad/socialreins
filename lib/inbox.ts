@@ -64,6 +64,13 @@ export function stepInbox(inboxes: Inbox[], id: string | undefined, by: 1 | -1) 
   const at = Math.max(0, inboxes.findIndex((i) => i.id === id));
   return inboxes[(at + by + inboxes.length) % inboxes.length]!;
 }
+// A steady colour for a person without a picture: a hue from their id (else handle or name), dark enough for white text in both themes.
+export function initialColour(author: Pick<Author, "id" | "handle" | "name">) {
+  const key = author.id || author.handle || author.name || "?";
+  let h = 0;
+  for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 42% 40%)`;
+}
 export type Author = { id: string; handle: string | null; name: string | null; avatar_url: string | null };
 // A person's reaction to a message on Messenger or Instagram: one each, the latest emoji wins.
 // The name comes from their contact or what the network said; `emoji` may be Meta's own name for

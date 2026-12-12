@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -625,5 +625,20 @@ describe("limitNote", () => {
     expect(limitNote("x", false)).toContain("A link counts as 23 characters.");
     expect(limitNote("bluesky", false)).toContain("up to 4 pictures");
     expect(limitNote("bluesky", true)).not.toContain("pictures");
+  });
+});
+
+describe("initialColour", () => {
+  const person = (id: string | null, handle: string | null = null, name: string | null = null) => ({ id: id as string, handle, name });
+  it("gives one person the same colour every time and different people mostly different ones", () => {
+    expect(initialColour(person("fb-1"))).toBe(initialColour(person("fb-1")));
+    const colours = new Set(["a", "bb", "ccc", "dddd", "eeeee", "ffffff", "g1", "h22"].map((id) => initialColour(person(id))));
+    expect(colours.size).toBeGreaterThan(5);
+  });
+  it("is a dark hsl colour for white text, and falls back to the handle, then the name", () => {
+    expect(initialColour(person("x"))).toMatch(/^hsl\(\d{1,3} 42% 40%\)$/);
+    expect(initialColour(person("", "alice"))).toBe(initialColour(person("alice")));
+    expect(initialColour(person("", null, "Alice"))).toBe(initialColour(person("Alice")));
+    expect(initialColour(person("", null, null))).toBe(initialColour(person("?")));
   });
 });
