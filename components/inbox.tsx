@@ -158,6 +158,10 @@ const sendMessages: Record<string, ReactNode> = {
   youtube_no_dm: "YouTube has no DMs, so a comment takes only a public reply.",
   linkedin_no_dm: "LinkedIn gives apps no messages, so a comment takes only a public reply.",
   unsupported_platform: "This kind of item can't take a message.",
+  images_not_supported: "This reply takes no images: they go on a public reply on Bluesky or Facebook and on a Facebook or Instagram DM. Nothing was sent.",
+  too_many_images: "Too many images: a reply takes up to 4 on Bluesky and in a Facebook or Instagram DM, and 1 on a Facebook comment. Nothing was sent.",
+  image_not_supported: "Bluesky takes JPEG, PNG, WebP or GIF images, Facebook and Instagram JPEG, PNG or GIF. Nothing was sent.",
+  image_too_large: "An image is over the limit: 1 MB on Bluesky (a larger one is shrunk, but not a GIF), 8 MB on Facebook and Instagram. Nothing was sent.",
 };
 
 const kindOptions: { value: ListKind | "all"; label: string }[] = [
@@ -2207,7 +2211,7 @@ function Detail({
     if (text) drafts.set(draftKey, text);
     else drafts.delete(draftKey);
   }, [text, draftKey, drafts]);
-  // The pictures on the reply being written (a public Bluesky reply only).
+  // The pictures on the reply being written (a public Bluesky reply, a Facebook or Instagram DM, a Facebook comment reply).
   const attached = useReplyPictures();
   // The reader's three tabs: replying, everything about the item that is not replying, and what the rules did.
   // The last one a person picked is remembered on this device, per person.
@@ -2354,7 +2358,7 @@ function Detail({
     setGoneProblem(null);
     onReplied(r);
   }
-  // Pictures on a reply: Bluesky comments only. A picture still uploading or failed holds the reply back, so
+  // Pictures on a reply, where `replyImageSupport` says the network takes them. A picture still uploading or failed holds the reply back, so
   // it never goes out as text alone.
   const imagesOn = replyImageSupport(item.platform, dm).supported;
   const block = imagesOn ? picturesBlock(attached.pictures) : null;

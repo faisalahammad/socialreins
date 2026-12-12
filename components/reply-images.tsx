@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Icon } from "@/components/ui";
-import { REPLY_ALT_MAX, REPLY_IMAGE_ACCEPT, REPLY_IMAGE_MAX, replyImageSupport, takePictures, uploadProblem, type Picture } from "@/lib/reply-images";
+import { REPLY_ALT_MAX, REPLY_IMAGE_ACCEPT, replyImageSupport, takePictures, uploadProblem, type Picture, type ReplyImageRules } from "@/lib/reply-images";
 import { uploadFile } from "@/lib/uploads";
 
 // The pictures in a reply box. Each uploads to brain the moment it is picked (the same upload the post
@@ -30,8 +30,8 @@ export function useReplyPictures() {
     else patch(key, { state: "failed", error: uploadProblem(r) });
   }
 
-  function add(picked: File[]) {
-    const { accepted, problems } = takePictures(picked, pictures.length);
+  function add(picked: File[], rules: ReplyImageRules) {
+    const { accepted, problems } = takePictures(picked, pictures.length, rules);
     setProblems(problems);
     const added = accepted.map((file) => {
       const key = ++last.current;
@@ -95,13 +95,13 @@ export function ReplyImageButton({ pictures: r, platform, dm, describedBy, class
   const support = replyImageSupport(platform, dm);
   const input = useRef<HTMLInputElement>(null);
   if (!support.supported) return null;
-  const full = r.pictures.length >= REPLY_IMAGE_MAX;
-  const hint = full ? `${REPLY_IMAGE_MAX} of ${REPLY_IMAGE_MAX} images added.` : support.hint;
+  const full = r.pictures.length >= support.max;
+  const hint = full ? `${support.max} of ${support.max} ${support.max === 1 ? "image" : "images"} added.` : support.hint;
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files ?? []);
     // The same file can be picked again after it was removed.
     e.target.value = "";
-    if (picked.length) r.add(picked);
+    if (picked.length) r.add(picked, support);
   };
   return (
     <span className={className}>
@@ -154,6 +154,7 @@ export function ReplyImages({ pictures: r, platform, dm }: { pictures: ReplyPict
                     Image {n + 1}: {p.name}
                   </strong>
                   <button
+                    id={`reply-remove-${p.key}`}
                     type="button"
                     className="btn btn-quiet btn-sm ml-auto shrink-0"
                     aria-label={`Remove image ${n + 1}, ${p.name}`}
@@ -163,24 +164,29 @@ export function ReplyImages({ pictures: r, platform, dm }: { pictures: ReplyPict
                       setSaid(`Image ${n + 1} removed.`);
                       // Add image is disabled until the list re-renders with room, so focus a thumbnail's alt text
                       // that stays, else Add image (enabled with none left).
-                      document.getElementById(next ? `reply-alt-${next.key}` : ADD_ID)?.focus();
+                      // Where there is no alt text (Meta), the remaining picture's Remove button takes it.
+                      document.getElementById(next ? `${support.alt ? "reply-alt" : "reply-remove"}-${next.key}` : ADD_ID)?.focus();
                     }}
                   >
                     <Icon name="close" className="size-4" />
                     Remove
                   </button>
                 </p>
-                <label htmlFor={`reply-alt-${p.key}`} className="text-xs font-bold text-ink-soft">
-                  Alt text for image {n + 1}
-                </label>
-                <input
-                  id={`reply-alt-${p.key}`}
-                  className="field py-1.5 text-sm"
-                  value={p.alt}
-                  maxLength={REPLY_ALT_MAX}
-                  placeholder="What the picture shows, for people who cannot see it"
-                  onChange={(e) => r.setAlt(p.key, e.target.value)}
-                />
+                {support.alt && (
+                  <>
+                    <label htmlFor={`reply-alt-${p.key}`} className="text-xs font-bold text-ink-soft">
+                      Alt text for image {n + 1}
+                    </label>
+                    <input
+                      id={`reply-alt-${p.key}`}
+                      className="field py-1.5 text-sm"
+                      value={p.alt}
+                      maxLength={REPLY_ALT_MAX}
+                      placeholder="What the picture shows, for people who cannot see it"
+                      onChange={(e) => r.setAlt(p.key, e.target.value)}
+                    />
+                  </>
+                )}
                 {p.state === "uploading" && (
                   <p role="status" className="text-xs text-ink-soft">
                     Uploading...

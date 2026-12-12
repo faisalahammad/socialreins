@@ -810,7 +810,7 @@ export type ReplyResult = Item | Failure | SendError | Unsure;
 // A reply is queued and sent in the background: brain answers 202 with a job at once, and this waits for the job's
 // end by asking after it. A slow network (a Threads reply waits about 30 seconds) is then just a longer wait, never a
 // timeout that leaves the person unsure. Only a 4xx with a code brain names is a refusal; anything else is Unsure.
-// `images` are uploaded pictures for a public Bluesky reply (`replyImages`); a failure of any one sends nothing.
+// `images` are uploaded pictures (`replyImages`) for a public Bluesky reply, a Facebook or Instagram DM or a Facebook comment reply; a refused picture sends nothing.
 // `suggestion` is the AI suggestion the text started from, when the person picked one (edited or not): its place in
 // the set and the set brain named. A hint only: brain decides where the reply came from.
 export type PickedSuggestion = { index: number; set_id?: string };

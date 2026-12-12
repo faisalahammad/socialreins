@@ -37,8 +37,8 @@ const png = (name: string) => new File(["x"], name, { type: "image/png" });
 const pick = (...files: File[]) => fireEvent.change(document.getElementById("reply-images-input")!, { target: { files } });
 
 describe("ReplyImages", () => {
-  it("shows no control on a network that sends a reply as text only, nor on a DM", () => {
-    for (const [platform, dm] of [["x", false], ["threads", false], ["facebook", false], ["instagram", false], ["youtube", false], ["linkedin", false], ["bluesky", true]] as const) {
+  it("shows no control on a network that sends a reply as text only, nor on a Bluesky DM or an Instagram comment", () => {
+    for (const [platform, dm] of [["x", false], ["threads", false], ["instagram", false], ["youtube", false], ["linkedin", false], ["bluesky", true]] as const) {
       const { container, unmount } = render(<Harness platform={platform} dm={dm} />);
       expect(screen.queryByRole("button", { name: "Add image" })).toBeNull();
       expect(container.querySelector("input[type=file]")).toBeNull();
@@ -137,5 +137,56 @@ describe("ReplyImages", () => {
     await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
     unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalled();
+  });
+});
+
+describe("ReplyImages on Meta", () => {
+  it("states Meta's limits, not Bluesky's, on a Facebook or Instagram DM", () => {
+    for (const platform of ["facebook", "instagram"]) {
+      const { unmount } = render(<Harness platform={platform} dm />);
+      const hint = document.getElementById("reply-images-hint")!.textContent!;
+      expect(hint).toMatch(/Up to 4 images, JPEG, PNG or GIF, 8 MB each/);
+      expect(hint).not.toMatch(/Bluesky|1 MB|300/);
+      unmount();
+    }
+  });
+
+  it("takes four on a DM with no alt text fields, and uploads them", async () => {
+    render(<Harness platform="facebook" dm />);
+    pick(png("1.png"), png("2.png"), png("3.png"), png("4.png"), png("5.png"));
+    await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
+    expect(screen.getAllByRole("listitem").filter((li) => li.querySelector("img"))).toHaveLength(4);
+    expect(screen.queryByLabelText("Alt text for image 1")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("5.png was left out: a reply takes up to 4 images.");
+    expect(screen.getByText("4 of 4 images added.")).toBeTruthy();
+  });
+
+  it("takes one on a Facebook comment reply and then closes the button", async () => {
+    render(<Harness platform="facebook" dm={false} />);
+    pick(png("1.png"), png("2.png"));
+    await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
+    expect(screen.getAllByRole("listitem").filter((li) => li.querySelector("img"))).toHaveLength(1);
+    expect(screen.getByRole("alert").textContent).toContain("2.png was left out: a reply takes one image.");
+    expect((screen.getByRole("button", { name: "Add image" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("1 of 1 image added.")).toBeTruthy();
+  });
+
+  it("refuses WebP and a file over 8 MB without uploading them", () => {
+    render(<Harness platform="instagram" dm />);
+    pick(new File(["x"], "a.webp", { type: "image/webp" }));
+    expect(screen.getByRole("alert").textContent).toContain("a.webp was left out: Instagram takes JPEG, PNG or GIF images.");
+    const big = new File(["x"], "big.png", { type: "image/png" });
+    Object.defineProperty(big, "size", { value: 8_000_001 });
+    pick(big);
+    expect(screen.getByRole("alert").textContent).toContain("big.png was left out: Instagram takes images up to 8 MB.");
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("moves the focus to the Remove button of the picture that stays, as there is no alt text field", async () => {
+    render(<Harness platform="facebook" dm />);
+    pick(png("1.png"), png("2.png"));
+    await waitFor(() => expect(screen.getByTestId("block").textContent).toBe("ok"));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove image 1, 1.png" })));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove image 1, 2.png" }));
   });
 });

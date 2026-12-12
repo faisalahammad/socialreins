@@ -1963,6 +1963,77 @@ test("a Meta DM says how long it can be answered, and blocks a send Meta would r
   }
 });
 
+// Brain keeps what is uploaded and answers with its link.
+async function uploads(page: Page) {
+  const links: string[] = [];
+  await page.route("**/v1/uploads", (route) => {
+    const url = `https://brain.example/media/up${links.length + 1}.png`;
+    links.push(url);
+    return route.fulfill({ status: 201, json: { id: `u${links.length}`, url, content_type: "image/png", size: 64 } });
+  });
+  return links;
+}
+const png = (name: string) => ({ name, mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(56)]) });
+const sentImages = (state: Awaited<ReturnType<typeof brain>>) => state.replies.map((r) => ({ text: r.body.text, images: r.body.images }));
+
+test("a Facebook DM takes up to four pictures with no alt text, and brain gets their links with the text", { tag: "@cross-browser" }, async ({ page }) => {
+  const dm = item("p9", "dm", "Do you have it in blue?", { platform: "facebook", social_account_id: "f1", convo_id: "psid-9", author: { id: "psid-9", handle: null, name: "Dana", avatar_url: null } });
+  const state = await brain(page, "owner", { accounts: [alice, fbPage], items: [dm] });
+  const links = await uploads(page);
+  await page.goto("/inbox?item=p9");
+  const detail = page.getByRole("region", { name: "Item" });
+  await expect(detail.getByRole("button", { name: "Add image" })).toHaveAccessibleDescription(/Up to 4 images, JPEG, PNG or GIF, 8 MB each/);
+  await detail.locator("#reply-images-input").setInputFiles(["a", "b", "c", "d", "e"].map((n) => png(`${n}.png`)));
+  const strip = detail.getByRole("list", { name: "Images on this reply" });
+  await expect(strip.getByRole("listitem")).toHaveCount(4);
+  await expect(detail.getByRole("alert")).toContainText("e.png was left out: a reply takes up to 4 images.");
+  // Meta has no alt text on a message.
+  await expect(detail.getByLabel(/Alt text for image/)).toHaveCount(0);
+  // A WebP is left out with Meta's own words.
+  await detail.getByRole("button", { name: "Remove image 4, d.png" }).click();
+  await detail.locator("#reply-images-input").setInputFiles([{ name: "w.webp", mimeType: "image/webp", buffer: Buffer.alloc(8) }]);
+  await expect(detail.getByRole("alert")).toContainText("w.webp was left out: Facebook takes JPEG, PNG or GIF images.");
+  expect(links).toHaveLength(4);
+  await detail.getByLabel("Send DM").fill("Yes, here it is");
+  await detail.getByRole("button", { name: "Send DM" }).click();
+  await expect.poll(() => sentImages(state)).toEqual([{ text: "Yes, here it is", images: links.slice(0, 3).map((url) => ({ url, alt: "" })) }]);
+});
+
+test("a Facebook comment reply takes one picture, an Instagram comment reply none", { tag: "@cross-browser" }, async ({ page }) => {
+  const state = await brain(page, "owner", {
+    accounts: [alice, fbPage, igPage],
+    items: [item("p1", "comment", "Love it", { platform: "facebook", social_account_id: "f1" }), item("p2", "comment", "So nice", { platform: "instagram", social_account_id: "i1", received_at: ago(60) })],
+  });
+  const links = await uploads(page);
+  await page.goto("/inbox/i2?item=p2");
+  const detail = page.getByRole("region", { name: "Item" });
+  await expect(detail.getByLabel("Reply publicly")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Add image" })).toHaveCount(0);
+  await page.goto("/inbox/i2?item=p1");
+  await expect(detail.getByRole("button", { name: "Add image" })).toHaveAccessibleDescription(/One image, JPEG, PNG or GIF, 8 MB at most/);
+  await detail.locator("#reply-images-input").setInputFiles([png("a.png"), png("b.png")]);
+  await expect(detail.getByRole("list", { name: "Images on this reply" }).getByRole("listitem")).toHaveCount(1);
+  await expect(detail.getByRole("alert")).toContainText("b.png was left out: a reply takes one image.");
+  await expect(detail.getByRole("button", { name: "Add image" })).toBeDisabled();
+  await detail.getByLabel("Reply publicly").fill("Thank you!");
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect.poll(() => sentImages(state)).toEqual([{ text: "Thank you!", images: [{ url: links[0], alt: "" }] }]);
+});
+
+test("brain refusing a picture keeps the reply and says why", { tag: "@cross-browser" }, async ({ page }) => {
+  const dm = item("p9", "dm", "Do you have it in blue?", { platform: "instagram", social_account_id: "i1", convo_id: "psid-9", author: { id: "psid-9", handle: null, name: "Dana", avatar_url: null } });
+  await brain(page, "owner", { accounts: [alice, igPage], items: [dm] });
+  await uploads(page);
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => route.fulfill({ status: 422, json: { error: "image_too_large", message: "An image is over the limit. Nothing was sent." } }));
+  await page.goto("/inbox?item=p9");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.locator("#reply-images-input").setInputFiles([png("a.png")]);
+  await expect(detail.getByRole("list", { name: "Images on this reply" }).getByRole("listitem")).toHaveCount(1);
+  await detail.getByLabel("Send DM").fill("Here");
+  await detail.getByRole("button", { name: "Send DM" }).click();
+  await expect(detail.getByRole("alert").filter({ hasText: "Not sent." })).toContainText("8 MB on Facebook and Instagram");
+});
+
 test("a Facebook DM shows the reactions on it, compact, named where brain knows who, and a comment has none", { tag: "@cross-browser" }, async ({ page }) => {
   const dana = { id: "psid-9", handle: null, name: "Dana", avatar_url: null };
   const reacted = item("p9", "dm", "Is this still available?", {
