@@ -118,6 +118,15 @@ const storageGroup = (provider: "bucket" | "disk", more: Record<string, Record<s
   ],
 });
 
+// The AI group: the key is a secret, the daily limit is plain. `configured` says the server has a key.
+const aiGroup = (more: Record<string, Record<string, unknown>> = {}) => {
+  const settings = [
+    mailSetting("ai.anthropic_api_key", "Anthropic API key", true, "ANTHROPIC_API_KEY", more.key ?? {}),
+    mailSetting("ai.daily_cap", "AI calls a team may use each day", false, "AI_DAILY_CAP", more.cap ?? {}),
+  ];
+  return { group: "ai", label: "AI", help: "AI.", configured: settings[0].has_value, settings };
+};
+
 const serverAdmins = [
   { email: "me@example.com", source: "env", removable: false },
   { email: "owner@example.com", source: "owner", removable: false },
@@ -155,6 +164,7 @@ async function brain(page: Page, isAdmin = true) {
     // The server settings brain lists (mail is set up, so nothing is left to set up), each write as "PUT {json}", "DELETE key" or
     // "TEST to", and the refusal to give next.
     storageSettings: storageGroup("disk"),
+    aiSettings: aiGroup(),
     mailSettings: emailGroup("resend", { key: { source: "env", has_value: true }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
     settingWrites: [] as string[],
     settingError: null as { status: number; error: string } | null,
@@ -246,11 +256,12 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings] });
+    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings] });
     if (req.method() === "GET") return route.fulfill({ json: all() });
     const body = req.postDataJSON();
     const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
     const values: Record<string, string> = req.method() === "PUT" ? body.values : {};
+    const isAi = (removed ?? Object.keys(values)[0] ?? "").startsWith("ai.");
     const isStorage = path.endsWith("/storage/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("storage.");
     state.settingWrites.push(
       path.endsWith("/storage/test")
@@ -271,6 +282,11 @@ async function brain(page: Page, isAdmin = true) {
         if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
         return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
       });
+    if (isAi) {
+      const settings = update(state.aiSettings) as typeof state.aiSettings.settings;
+      state.aiSettings = { ...state.aiSettings, configured: settings[0].has_value, settings };
+      return route.fulfill({ json: all() });
+    }
     if (isStorage) {
       const settings = update(state.storageSettings) as typeof state.storageSettings.settings;
       state.storageSettings = { ...state.storageSettings, restart_pending: true, settings };
@@ -360,11 +376,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the ten admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the eleven admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1146,7 +1162,7 @@ test("the admin home lists what a new server still needs, each step with its pag
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(4);
+  await expect(steps).toHaveCount(5);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
@@ -1172,7 +1188,7 @@ test("the admin home says so when everything is set up", async ({ page }) => {
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list).toContainText("Everything this server needs is set up.");
-  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup"]);
+  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup", "Needs setup"]);
 });
 
 test("email: how mail goes now, the steps, and which values come from the server", async ({ page }) => {
@@ -1322,4 +1338,40 @@ test("storage: the test says how it went, and brain's refusals are explained", a
   state.settingError = { status: 422, error: "storage_incomplete" };
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("A bucket needs all of its address");
+});
+
+test("ai: the server's key is a secret, a save sends it only once typed, and it works at once", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/ai");
+  await expect(page.getByRole("heading", { name: "AI", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("group-status")).toHaveText("No AI key: teams must bring their own");
+  await expect(page.getByLabel("Anthropic API key")).toHaveAttribute("type", "password");
+  await expect(page.getByTestId("restart-pending")).toHaveCount(0);
+  await expect(page.getByText("Takes effect after the server restarts.")).toHaveCount(0);
+  await page.getByLabel("Anthropic API key").fill(" sk-ant-123 ");
+  await page.getByLabel("AI calls a team may use each day").fill("50");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved.");
+  expect(state.settingWrites).toEqual(['PUT {"ai.anthropic_api_key":"sk-ant-123","ai.daily_cap":"50"}']);
+  await expect(page.getByTestId("group-status")).toHaveText("The server has an AI key");
+  await expect(page.getByLabel("Anthropic API key")).toHaveValue("");
+  await expect(page.getByLabel("Anthropic API key")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(page.getByLabel("AI calls a team may use each day")).toHaveValue("50");
+  await page.getByLabel("AI calls a team may use each day").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  expect(state.settingWrites.at(-1)).toBe('PUT {"ai.daily_cap":""}');
+  await page.getByRole("button", { name: "Remove the saved anthropic api key" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
+  await expect(page.getByTestId("group-status")).toHaveText("No AI key: teams must bring their own");
+  expect(state.settingWrites.at(-1)).toBe("DELETE ai.anthropic_api_key");
+});
+
+test("ai: brain's refusal of a value is explained", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/ai");
+  state.settingError = { status: 422, error: "invalid_value" };
+  await page.getByLabel("AI calls a team may use each day").fill("many");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("the limit is a whole number from 0 to 100000");
 });

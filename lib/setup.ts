@@ -1,4 +1,4 @@
-import { ADMINS_PATH, EMAIL_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SocialApp } from "@/lib/admin";
+import { ADMINS_PATH, AI_PATH, EMAIL_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SocialApp } from "@/lib/admin";
 
 // "Set up your server": what a new install still needs, one step each, shown to site admins on the admin home and as a banner
 // in the app until the required ones are done. A later settings group (email, storage, AI, billing) adds its step here.
@@ -45,6 +45,14 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
       text: "Pictures and videos are kept on the server's disk by default. If your server loses its disk when it restarts, use a bucket (Cloudflare R2, Amazon S3).",
       done: groupOf(settings, "storage")?.provider === "bucket",
       href: STORAGE_PATH,
+      required: false,
+    },
+    {
+      id: "ai",
+      title: "Set up AI",
+      text: "For reply suggestions and automatic replies. Paste an Anthropic API key, or leave it and let each team bring its own.",
+      done: groupOf(settings, "ai")?.configured === true,
+      href: AI_PATH,
       required: false,
     },
   ];
