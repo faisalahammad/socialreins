@@ -100,7 +100,7 @@ function Start({ mode }: { mode: Mode }) {
       </p>
       <h2>On Railway instead</h2>
       <p>
-        No server of your own? <a href="https://railway.com/new/template/socialreins" className={link} rel="noopener">Deploy SocialReins on Railway</a> starts Postgres, brain and web from the release images and asks for one value, your email. Web is the only public address and passes brain&apos;s paths on over Railway&apos;s private network (<C>BRAIN_PROXY_URL</C>), so sign-in works on the default Railway address with nothing else to set up. A custom domain is optional: add it to web and set <C>BRAIN_URL</C> on web, and <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, to it. The rest of this guide covers Docker Compose.
+        No server of your own? <a href="https://railway.com/new/template/socialreins" className={link} rel="noopener">Deploy SocialReins on Railway</a> starts Postgres, brain and web from the release images and asks for one value, your email. Web is the only public address and passes brain&apos;s paths on over Railway&apos;s private network (<C>BRAIN_PROXY_URL</C>), so sign-in works on the default Railway address with nothing else to set up. A custom domain is optional: add it to web and set <C>BRAIN_URL</C> on web, and <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, to it. Railway domains are routing changes and do not update service variables, so do that before removing the default address: brain puts <C>BRAIN_URL</C> in emailed sign-in links, and a stale one keeps sending new links to the deleted host. The rest of this guide covers Docker Compose.
       </p>
       <h2>1. Get the files</h2>
       <Code>{`git clone --recurse-submodules ${repo}\ncd socialreins && cp .env.example .env`}</Code>

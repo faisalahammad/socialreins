@@ -40,6 +40,9 @@ test("the install guide has the commands, and a docs page fits a phone", async (
   await expect(page.getByRole("article")).toContainText("docker compose up -d");
   await expect(page.getByRole("article")).toContainText("ENCRYPTION_KEY");
   await expect(page.getByRole("link", { name: "Deploy SocialReins on Railway" })).toHaveAttribute("href", "https://railway.com/new/template/socialreins");
+  // A custom domain is a routing change, so the settings that build emailed links need saying.
+  await expect(page.getByRole("article")).toContainText("do that before removing the default address");
+  await expect(page.getByRole("article")).toContainText("a stale one keeps sending new links to the deleted host");
   // Long setting names wrap, so even the narrowest phone has no sideways scroll.
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });

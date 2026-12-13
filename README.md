@@ -39,7 +39,7 @@ and `linux/arm64`.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins)
 
-Starts Postgres, brain and web from the release images and asks for your email. Web is the only public address and passes brain's paths on over Railway's private network, so sign-in works on Railway's default address; a custom domain is optional.
+Starts Postgres, brain and web from the release images and asks for your email. Web is the only public address and passes brain's paths on over Railway's private network, so sign-in works on Railway's default address. A custom domain is optional. Railway domains are routing changes and do not update service variables, so set `BRAIN_URL` and `WEB_URL` on brain, and `BRAIN_URL` on web, to the custom address and restart brain. Brain puts `BRAIN_URL` in emailed sign-in links and `WEB_URL` in the redirect after sign-in. Do this before you remove the default address: a stale `BRAIN_URL` keeps sending new links to a host you deleted.
 
 ### Let an AI agent do it
 
