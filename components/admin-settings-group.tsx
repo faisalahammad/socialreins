@@ -39,6 +39,8 @@ type Props = {
   // The badge: what the server does now.
   badge?: (g: ServerSettingGroup) => { text: string; on: boolean };
   placeholders?: Record<string, string>;
+  // Settings that are a switch: shown as a checkbox, saved as "true" or "false".
+  toggles?: string[];
   overrides?: Partial<Record<Failure, ReactNode>>;
   test?: TestAction;
 };
@@ -49,7 +51,7 @@ const shared: Partial<Record<Failure, ReactNode>> = {
   invalid_value: "Check what you typed. Each box takes one line.",
 };
 
-export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, overrides, test }: Props) {
+export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, toggles = [], overrides, test }: Props) {
   const id = useId();
   const [group, setGroup] = useState<ServerSettingGroup | Failure | null>(null);
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -130,7 +132,24 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
         )}
         {steps && <ol className="grid list-decimal gap-2 pl-5">{steps.map((t, i) => <li key={i}>{t}</li>)}</ol>}
         <form onSubmit={onSave} className="grid gap-3">
-          {group.settings.map((s) => (
+          {group.settings.map((s) =>
+            toggles.includes(s.key) ? (
+              <div key={s.key} className="grid gap-1.5">
+                <label className="flex items-center gap-2 font-bold">
+                  <input
+                    type="checkbox"
+                    checked={typed[s.key] === "true"}
+                    aria-describedby={`${id}-${s.key}-hint`}
+                    onChange={(e) => setTyped({ ...typed, [s.key]: e.target.checked ? "true" : "false" })}
+                  />
+                  {s.label}
+                </label>
+                <p id={`${id}-${s.key}-hint`} className="hint">
+                  {s.help}
+                  {s.restart && " Takes effect after the server restarts."}
+                </p>
+              </div>
+            ) : (
             <div key={s.key} className="grid gap-1.5">
               <label htmlFor={`${id}-${s.key}`} className="label">
                 {s.label}
@@ -160,7 +179,8 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
                 {s.restart && " Takes effect after the server restarts."}
               </p>
             </div>
-          ))}
+            ),
+          )}
           <Status problem={save.problem} done={save.done} overrides={messages} />
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" className="btn btn-primary btn-sm" disabled={save.busy !== null}>

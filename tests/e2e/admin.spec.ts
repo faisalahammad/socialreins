@@ -127,6 +127,20 @@ const aiGroup = (more: Record<string, Record<string, unknown>> = {}) => {
   return { group: "ai", label: "AI", help: "AI.", configured: settings[0].has_value, settings };
 };
 
+// The billing group: all restart-only; the Stripe keys are secrets and the on switch is the text "true".
+const billingGroup = (more: Record<string, Record<string, unknown>> = {}) => ({
+  group: "billing",
+  label: "Billing",
+  help: "Billing.",
+  configured: false,
+  restart_pending: false,
+  settings: [
+    mailSetting("billing.enabled", "Charge for plans", false, "BILLING_ENABLED", more.enabled ?? {}),
+    mailSetting("billing.stripe_secret_key", "Stripe secret key", true, "STRIPE_SECRET_KEY", more.key ?? {}),
+    mailSetting("billing.price_scheduler", "Scheduler plan, monthly price", false, "STRIPE_PRICE_SCHEDULER", more.scheduler ?? {}),
+  ].map((x) => ({ ...x, restart: true })),
+});
+
 const serverAdmins = [
   { email: "me@example.com", source: "env", removable: false },
   { email: "owner@example.com", source: "owner", removable: false },
@@ -165,6 +179,7 @@ async function brain(page: Page, isAdmin = true) {
     // "TEST to", and the refusal to give next.
     storageSettings: storageGroup("disk"),
     aiSettings: aiGroup(),
+    billingSettings: billingGroup(),
     mailSettings: emailGroup("resend", { key: { source: "env", has_value: true }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
     settingWrites: [] as string[],
     settingError: null as { status: number; error: string } | null,
@@ -256,11 +271,12 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings] });
+    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings] });
     if (req.method() === "GET") return route.fulfill({ json: all() });
     const body = req.postDataJSON();
     const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
     const values: Record<string, string> = req.method() === "PUT" ? body.values : {};
+    const isBilling = (removed ?? Object.keys(values)[0] ?? "").startsWith("billing.");
     const isAi = (removed ?? Object.keys(values)[0] ?? "").startsWith("ai.");
     const isStorage = path.endsWith("/storage/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("storage.");
     state.settingWrites.push(
@@ -282,6 +298,11 @@ async function brain(page: Page, isAdmin = true) {
         if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
         return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
       });
+    if (isBilling) {
+      const settings = update(state.billingSettings) as typeof state.billingSettings.settings;
+      state.billingSettings = { ...state.billingSettings, restart_pending: true, settings };
+      return route.fulfill({ json: all() });
+    }
     if (isAi) {
       const settings = update(state.aiSettings) as typeof state.aiSettings.settings;
       state.aiSettings = { ...state.aiSettings, configured: settings[0].has_value, settings };
@@ -376,11 +397,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the eleven admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the twelve admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1374,4 +1395,37 @@ test("ai: brain's refusal of a value is explained", async ({ page }) => {
   await page.getByLabel("AI calls a team may use each day").fill("many");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("the limit is a whole number from 0 to 100000");
+});
+
+test("billing: the switch is a checkbox saved as true, the Stripe key stays a secret, and a restart is due", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/billing");
+  await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("group-status")).toHaveText("Not charging: nothing is limited");
+  const charge = page.getByRole("checkbox", { name: "Charge for plans" });
+  await expect(charge).not.toBeChecked();
+  await expect(page.getByLabel("Stripe secret key")).toHaveAttribute("type", "password");
+  await charge.check();
+  await page.getByLabel("Stripe secret key").fill("sk_test_123");
+  await page.getByLabel("Scheduler plan, monthly price").fill("price_s1");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Restart the server for this to take effect.");
+  expect(state.settingWrites).toEqual(['PUT {"billing.enabled":"true","billing.stripe_secret_key":"sk_test_123","billing.price_scheduler":"price_s1"}']);
+  await expect(page.getByTestId("restart-pending")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Charge for plans" })).toBeChecked();
+  await expect(page.getByLabel("Stripe secret key")).toHaveValue("");
+  // Unticked, it is saved as false.
+  await page.getByRole("checkbox", { name: "Charge for plans" }).uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  expect(state.settingWrites.at(-1)).toBe('PUT {"billing.enabled":"false","billing.price_scheduler":"price_s1"}');
+});
+
+test("billing: brain's refusal of a value is explained", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/billing");
+  state.settingError = { status: 422, error: "invalid_value" };
+  await page.getByLabel("Stripe secret key").fill("pk_nope");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("The key starts with sk_ or rk_");
 });
