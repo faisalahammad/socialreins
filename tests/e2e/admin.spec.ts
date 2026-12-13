@@ -141,6 +141,16 @@ const billingGroup = (more: Record<string, Record<string, unknown>> = {}) => ({
   ].map((x) => ({ ...x, restart: true })),
 });
 
+// The site group: Turnstile's two keys (the secret one is a secret) and the contact address.
+const siteGroup = (more: Record<string, Record<string, unknown>> = {}) => {
+  const settings = [
+    mailSetting("site.turnstile_site_key", "Turnstile site key", false, "TURNSTILE_SITE_KEY", more.site ?? {}),
+    mailSetting("site.turnstile_secret_key", "Turnstile secret key", true, "TURNSTILE_SECRET_KEY", more.secret ?? {}),
+    mailSetting("site.contact_to", "Contact address", false, "CONTACT_TO", more.contact ?? {}),
+  ].map((x) => ({ ...x, restart: true }));
+  return { group: "site", label: "Spam protection and contact", help: "Site.", configured: false, restart_pending: false, settings };
+};
+
 const serverAdmins = [
   { email: "me@example.com", source: "env", removable: false },
   { email: "owner@example.com", source: "owner", removable: false },
@@ -180,6 +190,7 @@ async function brain(page: Page, isAdmin = true) {
     storageSettings: storageGroup("disk"),
     aiSettings: aiGroup(),
     billingSettings: billingGroup(),
+    siteSettings: siteGroup(),
     mailSettings: emailGroup("resend", { key: { source: "env", has_value: true }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
     settingWrites: [] as string[],
     settingError: null as { status: number; error: string } | null,
@@ -271,11 +282,12 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings] });
+    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings, state.siteSettings] });
     if (req.method() === "GET") return route.fulfill({ json: all() });
     const body = req.postDataJSON();
     const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
     const values: Record<string, string> = req.method() === "PUT" ? body.values : {};
+    const isSite = (removed ?? Object.keys(values)[0] ?? "").startsWith("site.");
     const isBilling = (removed ?? Object.keys(values)[0] ?? "").startsWith("billing.");
     const isAi = (removed ?? Object.keys(values)[0] ?? "").startsWith("ai.");
     const isStorage = path.endsWith("/storage/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("storage.");
@@ -298,6 +310,11 @@ async function brain(page: Page, isAdmin = true) {
         if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
         return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
       });
+    if (isSite) {
+      const settings = update(state.siteSettings) as typeof state.siteSettings.settings;
+      state.siteSettings = { ...state.siteSettings, restart_pending: true, settings };
+      return route.fulfill({ json: all() });
+    }
     if (isBilling) {
       const settings = update(state.billingSettings) as typeof state.billingSettings.settings;
       state.billingSettings = { ...state.billingSettings, restart_pending: true, settings };
@@ -397,11 +414,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the twelve admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the thirteen admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1183,7 +1200,7 @@ test("the admin home lists what a new server still needs, each step with its pag
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(5);
+  await expect(steps).toHaveCount(6);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
@@ -1209,7 +1226,7 @@ test("the admin home says so when everything is set up", async ({ page }) => {
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list).toContainText("Everything this server needs is set up.");
-  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup", "Needs setup"]);
+  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup", "Needs setup", "Needs setup"]);
 });
 
 test("email: how mail goes now, the steps, and which values come from the server", async ({ page }) => {
@@ -1428,4 +1445,25 @@ test("billing: brain's refusal of a value is explained", async ({ page }) => {
   await page.getByLabel("Stripe secret key").fill("pk_nope");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("The key starts with sk_ or rk_");
+});
+
+test("site: the Turnstile secret stays hidden, the contact address is saved, and a restart is due", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/site");
+  await expect(page.getByRole("heading", { name: "Spam protection and contact", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("group-status")).toHaveText("Bot check is off");
+  await expect(page.getByLabel("Turnstile secret key")).toHaveAttribute("type", "password");
+  await page.getByLabel("Turnstile site key").fill("0x4AAA");
+  await page.getByLabel("Turnstile secret key").fill("0x4BBB");
+  await page.getByLabel("Contact address").fill("help@example.com");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Restart the server for this to take effect.");
+  expect(state.settingWrites).toEqual(['PUT {"site.turnstile_site_key":"0x4AAA","site.turnstile_secret_key":"0x4BBB","site.contact_to":"help@example.com"}']);
+  await expect(page.getByTestId("restart-pending")).toBeVisible();
+  await expect(page.getByLabel("Turnstile secret key")).toHaveValue("");
+  await expect(page.getByLabel("Contact address")).toHaveValue("help@example.com");
+  state.settingError = { status: 422, error: "invalid_value" };
+  await page.getByLabel("Contact address").fill("nope");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("the contact address must be an email address");
 });

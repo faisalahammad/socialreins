@@ -356,6 +356,7 @@ export function emailBody(from: string, resendKey: string, smtpUrl: string): Rec
 export const STORAGE_PATH = "/admin/settings/storage";
 export const AI_PATH = "/admin/settings/ai";
 export const BILLING_PATH = "/admin/settings/billing";
+export const SITE_PATH = "/admin/settings/site";
 // Writes, reads and deletes one small file in the saved bucket (or the disk when none is saved), so the keys are proven.
 export const testStorage = () => api<{ ok: boolean; provider: "bucket" | "disk" }>("/v1/admin/server-settings/storage/test", "POST");
 

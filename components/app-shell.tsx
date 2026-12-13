@@ -104,6 +104,7 @@ const adminNav: NavGroup[] = [
       { href: "/admin/settings/storage", label: "Media storage", icon: "settings" },
       { href: "/admin/settings/ai", label: "AI", icon: "settings" },
       { href: "/admin/settings/billing", label: "Billing", icon: "settings" },
+      { href: "/admin/settings/site", label: "Spam protection", icon: "settings" },
       { href: "/admin/admins", label: "Admins", icon: "user" },
     ],
   },
