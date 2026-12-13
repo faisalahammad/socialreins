@@ -1,0 +1,206 @@
+"use client";
+
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import type { Failure } from "@/lib/auth";
+import {
+  getServerSettings,
+  groupOf,
+  removeServerSetting,
+  saveServerSettings,
+  settingsBody,
+  type ServerSetting,
+  type ServerSettingGroup,
+  type ServerSettings,
+} from "@/lib/admin";
+import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
+import { Forbidden } from "@/components/admin";
+import { ConfirmDialog } from "@/components/dialog";
+import { setupChanged } from "@/components/admin-setup";
+
+// A page for one group of server settings (`/v1/admin/server-settings`), built from what the server says about each setting: its
+// words, whether it is a secret, whether it only takes effect after a restart, and where its value comes from. A secret is sealed and
+// never shown again, so its box starts empty and a save that leaves it empty keeps it.
+export type TestAction = {
+  title: string;
+  button: string;
+  working: string;
+  // Why the button is off, when it is.
+  needs?: (g: ServerSettingGroup) => string | null;
+  run: () => Promise<{ ok: boolean; provider?: string } | Failure>;
+  done: (r: { ok: boolean; provider?: string }) => string;
+};
+
+type Props = {
+  group: string;
+  // The sentence at the top: what these settings are for.
+  intro: ReactNode;
+  // Numbered steps, when setting it up takes some.
+  steps?: ReactNode[];
+  // The badge: what the server does now.
+  badge?: (g: ServerSettingGroup) => { text: string; on: boolean };
+  placeholders?: Record<string, string>;
+  overrides?: Partial<Record<Failure, ReactNode>>;
+  test?: TestAction;
+};
+
+const shared: Partial<Record<Failure, ReactNode>> = {
+  forbidden: "You don't have access to the admin panel.",
+  not_found: "That setting doesn't exist.",
+  invalid_value: "Check what you typed. Each box takes one line.",
+};
+
+export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, overrides, test }: Props) {
+  const id = useId();
+  const [group, setGroup] = useState<ServerSettingGroup | Failure | null>(null);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [removing, setRemoving] = useState<ServerSetting | null>(null);
+  const save = useAction();
+  const tried = useAction();
+  const messages = { ...shared, ...overrides };
+
+  const show = (all: ServerSettings) => {
+    const g = groupOf(all, name);
+    if (!g) return setGroup("not_found");
+    setGroup(g);
+    // Plain values show as saved; a secret box starts empty.
+    setTyped(Object.fromEntries(g.settings.map((s) => [s.key, s.secret ? "" : (s.value ?? "")])));
+    setupChanged();
+  };
+  useEffect(() => {
+    getServerSettings().then((s) => (isFailure(s) ? setGroup(s) : show(s)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
+  if (group === "forbidden") return <Forbidden />;
+  if (isFailure(group))
+    return (
+      <p role="alert" className="waitlist-error">
+        These settings couldn&apos;t be loaded. {problemText(group)}
+      </p>
+    );
+  if (!group)
+    return (
+      <p role="status" className="text-ink-soft">
+        Loading the settings...
+      </p>
+    );
+
+  const current = badge?.(group);
+  const needs = test?.needs?.(group) ?? null;
+  const saved = group.settings.filter((s) => s.source === "saved");
+
+  function onSave(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    save.run("save", () => saveServerSettings(settingsBody(group as ServerSettingGroup, typed)), (all) => {
+      show(all);
+      const g = groupOf(all, name);
+      return g?.restart_pending ? "Saved. Restart the server for this to take effect." : "Saved.";
+    });
+  }
+  async function remove(s: ServerSetting) {
+    const ok = await save.run("remove", () => removeServerSetting(s.key), (all) => {
+      show(all);
+      return "Removed. The server's own setting is used again, if it has one.";
+    });
+    if (ok) setRemoving(null);
+  }
+  function onTest(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (test) tried.run("test", test.run, test.done);
+  }
+
+  return (
+    <div className="grid gap-5">
+      <p className="card p-4 font-bold">{intro}</p>
+      <section aria-labelledby={`${id}-settings`} className="card grid gap-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id={`${id}-settings`} className="font-display text-lg font-extrabold tracking-tight">
+            {group.label}
+          </h2>
+          {current && (
+            <span className={`badge ${current.on ? "bg-signal-deep text-paper" : "bg-ink/10 text-ink-soft"}`} data-testid="group-status">
+              {current.text}
+            </span>
+          )}
+        </div>
+        {group.restart_pending && (
+          <p role="note" className="card p-3 font-bold" data-testid="restart-pending">
+            You changed these settings. They take effect when the server restarts.
+          </p>
+        )}
+        {steps && <ol className="grid list-decimal gap-2 pl-5">{steps.map((t, i) => <li key={i}>{t}</li>)}</ol>}
+        <form onSubmit={onSave} className="grid gap-3">
+          {group.settings.map((s) => (
+            <div key={s.key} className="grid gap-1.5">
+              <label htmlFor={`${id}-${s.key}`} className="label">
+                {s.label}
+              </label>
+              <input
+                id={`${id}-${s.key}`}
+                type={s.secret ? "password" : "text"}
+                autoComplete={s.secret ? "new-password" : "off"}
+                autoCapitalize="none"
+                spellCheck={false}
+                className={`field ${s.secret ? "font-mono text-sm" : ""}`}
+                placeholder={
+                  s.secret && s.has_value
+                    ? s.source === "saved"
+                      ? "Saved. Leave blank to keep it."
+                      : "Set in the server's settings. Paste one to replace it."
+                    : (placeholders[s.key] ?? "")
+                }
+                aria-describedby={`${id}-${s.key}-hint`}
+                value={typed[s.key] ?? ""}
+                onChange={(e) => setTyped({ ...typed, [s.key]: e.target.value })}
+              />
+              <p id={`${id}-${s.key}-hint`} className="hint">
+                {s.help}
+                {s.secret && " It is stored encrypted and never shown again."}
+                {s.source === "env" && !s.secret && " The server's own setting is in use; saving a value here replaces it."}
+                {s.restart && " Takes effect after the server restarts."}
+              </p>
+            </div>
+          ))}
+          <Status problem={save.problem} done={save.done} overrides={messages} />
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={save.busy !== null}>
+              {save.busy === "save" ? "Saving..." : "Save"}
+            </button>
+            {saved.map((s) => (
+              <button key={s.key} type="button" className="btn btn-secondary btn-sm" disabled={save.busy !== null} onClick={() => setRemoving(s)}>
+                Remove the saved {s.label.toLowerCase()}
+              </button>
+            ))}
+          </div>
+        </form>
+      </section>
+      {test && (
+        <form onSubmit={onTest} aria-labelledby={`${id}-test`} className="card grid gap-3 p-5">
+          <h2 id={`${id}-test`} className="font-display text-lg font-extrabold tracking-tight">
+            {test.title}
+          </h2>
+          <Status problem={tried.problem} done={tried.done} overrides={messages} />
+          <div>
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={tried.busy !== null || needs !== null}>
+              {tried.busy === "test" ? test.working : test.button}
+            </button>
+            {needs && <p className="hint mt-2">{needs}</p>}
+          </div>
+        </form>
+      )}
+      {removing && (
+        <ConfirmDialog
+          title={`Remove the saved ${removing.label.toLowerCase()}?`}
+          action={["Yes, remove", "Removing..."]}
+          busy={save.busy === "remove"}
+          problem={save.failedKey === "remove" ? save.problem : null}
+          overrides={messages}
+          onConfirm={() => remove(removing)}
+          onClose={() => setRemoving(null)}
+        >
+          It is deleted. If the server has its own setting for it, that is used again.
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}

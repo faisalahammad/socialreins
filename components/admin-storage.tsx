@@ -1,0 +1,45 @@
+"use client";
+
+import { AdminSettingsGroup } from "@/components/admin-settings-group";
+import { testStorage } from "@/lib/admin";
+
+export function AdminStorage() {
+  return (
+    <AdminSettingsGroup
+      group="storage"
+      intro={
+        <>
+          Pictures and videos for your posts are kept here while a post publishes. By default they go on the server&apos;s own disk, which is fine
+          when the disk is kept between restarts. If it is not (Railway, for one), or you want them elsewhere, use a bucket.
+        </>
+      }
+      badge={(g) => (g.provider === "bucket" ? { text: "Using a bucket", on: true } : { text: "Using the server's disk", on: false })}
+      steps={[
+        <>
+          Make a bucket at Cloudflare R2 (<span className="font-mono">R2, Create bucket</span>), Amazon S3 or any S3-compatible service.
+        </>,
+        <>Create an access key that can read and write that bucket, and copy its Access Key ID and Secret Access Key.</>,
+        <>Paste the bucket name, its address (endpoint) and the two keys below. Press Save, then restart the server.</>,
+        <>Press Test storage to check the keys work.</>,
+      ]}
+      placeholders={{
+        "storage.s3_bucket": "my-media",
+        "storage.s3_endpoint": "https://<account id>.r2.cloudflarestorage.com",
+        "storage.s3_region": "auto",
+      }}
+      overrides={{
+        invalid_value:
+          "Check what you typed. The address must start with https://, the names and keys take no spaces, and the region is letters, numbers and dashes.",
+        storage_incomplete: "A bucket needs all of its address, Access Key ID and Secret Access Key. Fill the missing boxes, or empty the bucket name to use the disk.",
+        storage_failed: "The storage did not take a test file. Check the bucket name, the address and the keys, and that the key can write to the bucket.",
+      }}
+      test={{
+        title: "Test storage",
+        button: "Test storage",
+        working: "Testing...",
+        run: testStorage,
+        done: (r) => (r.provider === "bucket" ? "The bucket works: a test file was written, read and deleted." : "The server's disk works: a test file was written, read and deleted."),
+      }}
+    />
+  );
+}

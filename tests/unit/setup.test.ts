@@ -18,8 +18,11 @@ const app = (configured: boolean): SocialApp => ({
   docs_url: "https://developer.x.com",
   extra: [],
 });
-const mail = (provider: "resend" | "smtp" | "log"): ServerSettings => ({
-  groups: [{ group: "email", label: "Email", help: "", configured: provider !== "log", provider, settings: [] }],
+const mail = (provider: "resend" | "smtp" | "log", storage: "bucket" | "disk" = "disk"): ServerSettings => ({
+  groups: [
+    { group: "email", label: "Email", help: "", configured: provider !== "log", provider, settings: [] },
+    { group: "storage", label: "Media storage", help: "", provider: storage, restart_pending: false, settings: [] },
+  ],
 });
 
 describe("set up your server", () => {
@@ -29,15 +32,21 @@ describe("set up your server", () => {
       ["admins", "/admin/admins", true],
       ["email", "/admin/settings/email", true],
       ["apps", "/admin/settings/apps", true],
+      ["storage", "/admin/settings/storage", false],
     ]);
   });
 
   it("counts a step done once an admin is named, mail is set up and a network has an app", () => {
-    expect(setupSteps(firstUser, [app(false)], mail("log")).map((s) => s.done)).toEqual([false, false, false]);
-    expect(setupSteps(named, [app(false)], mail("log")).map((s) => s.done)).toEqual([true, false, false]);
-    expect(setupSteps(firstUser, [app(false)], mail("resend")).map((s) => s.done)).toEqual([false, true, false]);
-    expect(setupSteps(firstUser, [app(true), app(false)], mail("smtp")).map((s) => s.done)).toEqual([false, true, true]);
-    expect(setupSteps(named, [app(true)], mail("resend")).map((s) => s.done)).toEqual([true, true, true]);
+    expect(setupSteps(firstUser, [app(false)], mail("log")).map((s) => s.done)).toEqual([false, false, false, false]);
+    expect(setupSteps(named, [app(false)], mail("log")).map((s) => s.done)).toEqual([true, false, false, false]);
+    expect(setupSteps(firstUser, [app(false)], mail("resend")).map((s) => s.done)).toEqual([false, true, false, false]);
+    expect(setupSteps(firstUser, [app(true), app(false)], mail("smtp")).map((s) => s.done)).toEqual([false, true, true, false]);
+    expect(setupSteps(named, [app(true)], mail("resend")).map((s) => s.done)).toEqual([true, true, true, false]);
+  });
+
+  it("counts media storage done once a bucket is in use, and never requires it", () => {
+    expect(setupSteps(named, [app(true)], mail("resend", "bucket")).find((s) => s.id === "storage")).toMatchObject({ done: true, required: false });
+    expect(setupSteps(named, [app(true)], mail("resend", "disk")).find((s) => s.id === "storage")).toMatchObject({ done: false, required: false });
   });
 
   it("leaves only the required steps not done", () => {

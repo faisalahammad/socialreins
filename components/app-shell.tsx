@@ -101,6 +101,7 @@ const adminNav: NavGroup[] = [
       { href: "/admin/settings", label: "Sign-up settings", icon: "settings", exact: true },
       { href: "/admin/settings/apps", label: "Social apps", icon: "settings" },
       { href: "/admin/settings/email", label: "Email", icon: "settings" },
+      { href: "/admin/settings/storage", label: "Media storage", icon: "settings" },
       { href: "/admin/admins", label: "Admins", icon: "user" },
     ],
   },

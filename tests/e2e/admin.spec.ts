@@ -102,6 +102,22 @@ const emailGroup = (provider: "resend" | "smtp" | "log", more: Record<string, Re
   ],
 });
 
+// The storage group: a bucket's name, address and keys are the five settings; the keys are secrets. `provider` is what the running server uses.
+const storageGroup = (provider: "bucket" | "disk", more: Record<string, Record<string, unknown>> = {}, restartPending = false) => ({
+  group: "storage",
+  label: "Media storage",
+  help: "Media.",
+  provider,
+  restart_pending: restartPending,
+  settings: [
+    { ...mailSetting("storage.s3_bucket", "Bucket name", false, "S3_BUCKET", more.bucket ?? {}), restart: true },
+    { ...mailSetting("storage.s3_endpoint", "Endpoint", false, "S3_ENDPOINT", more.endpoint ?? {}), restart: true },
+    { ...mailSetting("storage.s3_access_key_id", "Access key ID", true, "S3_ACCESS_KEY_ID", more.keyId ?? {}), restart: true },
+    { ...mailSetting("storage.s3_secret_access_key", "Secret access key", true, "S3_SECRET_ACCESS_KEY", more.secret ?? {}), restart: true },
+    { ...mailSetting("storage.s3_region", "Region", false, "S3_REGION", more.region ?? {}), restart: true },
+  ],
+});
+
 const serverAdmins = [
   { email: "me@example.com", source: "env", removable: false },
   { email: "owner@example.com", source: "owner", removable: false },
@@ -138,6 +154,7 @@ async function brain(page: Page, isAdmin = true) {
     adminError: null as { status: number; error: string } | null,
     // The server settings brain lists (mail is set up, so nothing is left to set up), each write as "PUT {json}", "DELETE key" or
     // "TEST to", and the refusal to give next.
+    storageSettings: storageGroup("disk"),
     mailSettings: emailGroup("resend", { key: { source: "env", has_value: true }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
     settingWrites: [] as string[],
     settingError: null as { status: number; error: string } | null,
@@ -229,27 +246,42 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (req.method() === "GET") return route.fulfill({ json: state.mailSettings });
+    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings] });
+    if (req.method() === "GET") return route.fulfill({ json: all() });
     const body = req.postDataJSON();
+    const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
+    const values: Record<string, string> = req.method() === "PUT" ? body.values : {};
+    const isStorage = path.endsWith("/storage/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("storage.");
     state.settingWrites.push(
-      req.method() === "PUT" ? `PUT ${JSON.stringify(body.values)}` : req.method() === "DELETE" ? `DELETE ${decodeURIComponent(path.split("/").pop()!)}` : `TEST ${body.to}`,
+      path.endsWith("/storage/test")
+        ? "TEST storage"
+        : req.method() === "PUT"
+          ? `PUT ${JSON.stringify(body.values)}`
+          : req.method() === "DELETE"
+            ? `DELETE ${removed}`
+            : `TEST ${body.to}`,
     );
     if (state.settingError) return route.fulfill({ status: state.settingError.status, json: { error: state.settingError.error } });
-    if (req.method() === "POST") return route.fulfill({ json: { ok: true } });
+    if (req.method() === "POST") return route.fulfill({ json: path.endsWith("/storage/test") ? { ok: true, provider: state.storageSettings.provider } : { ok: true } });
+    const update = <T extends { settings: { key: string; secret: boolean }[] }>(group: T): T["settings"] =>
+      group.settings.map((x) => {
+        if (x.key === removed) return { ...x, source: "none", has_value: false, value: null };
+        const v = values[x.key];
+        if (v === undefined) return x;
+        if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
+        return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
+      });
+    if (isStorage) {
+      const settings = update(state.storageSettings) as typeof state.storageSettings.settings;
+      state.storageSettings = { ...state.storageSettings, restart_pending: true, settings };
+      return route.fulfill({ json: all() });
+    }
     const email = state.mailSettings.groups[0];
-    const values: Record<string, string> = req.method() === "PUT" ? body.values : {};
-    const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
-    const settings = email.settings.map((x) => {
-      if (x.key === removed) return { ...x, source: "none", has_value: false, value: null };
-      const v = values[x.key];
-      if (v === undefined) return x;
-      if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
-      return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
-    });
+    const settings = update(email) as typeof email.settings;
     const has = (k: string) => settings.find((x) => x.key === k)!.has_value;
     const provider = has("mail.resend_api_key") ? "resend" : has("mail.smtp_url") ? "smtp" : "log";
     state.mailSettings = { groups: [{ ...email, configured: provider !== "log", provider, settings }] } as typeof state.mailSettings;
-    return route.fulfill({ json: state.mailSettings });
+    return route.fulfill({ json: all() });
   });
   await page.route(/\/v1\/admin\/admins(\/[^/]+)?$/, (route) => {
     const req = route.request();
@@ -328,11 +360,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the nine admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the ten admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1114,7 +1146,7 @@ test("the admin home lists what a new server still needs, each step with its pag
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(3);
+  await expect(steps).toHaveCount(4);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
@@ -1122,6 +1154,8 @@ test("the admin home lists what a new server still needs, each step with its pag
   await expect(steps.nth(1).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/email");
   await expect(steps.nth(2)).toContainText("Set up a social network");
   await expect(steps.nth(2).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/apps");
+  await expect(steps.nth(3)).toContainText("Choose where media is kept");
+  await expect(steps.nth(3).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/storage");
   // Naming an admin ticks the first step, and a network with an app the second.
   await steps.nth(0).getByRole("link", { name: /Set up/ }).click();
   await page.getByLabel("Email address").fill("me@example.com");
@@ -1138,7 +1172,7 @@ test("the admin home says so when everything is set up", async ({ page }) => {
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list).toContainText("Everything this server needs is set up.");
-  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done"]);
+  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup"]);
 });
 
 test("email: how mail goes now, the steps, and which values come from the server", async ({ page }) => {
@@ -1226,4 +1260,66 @@ test("email: a stale sign-in and brain's refusals are explained, and nothing typ
   state.settingError = { status: 422, error: "invalid_value" };
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("Check what you typed.");
+});
+
+test("storage: the disk is in use until a bucket is saved, and the keys are secrets", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/settings/storage");
+  await expect(page.getByRole("heading", { name: "Media storage", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("group-status")).toHaveText("Using the server's disk");
+  await expect(page.getByTestId("restart-pending")).toHaveCount(0);
+  await expect(page.getByLabel("Bucket name")).toHaveValue("");
+  await expect(page.getByLabel("Secret access key")).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("Endpoint")).toHaveAttribute("type", "text");
+  await expect(page.getByText("Takes effect after the server restarts.").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove the saved/ })).toHaveCount(0);
+});
+
+test("storage: saving a bucket says a restart is due, sends the keys only once typed, and never shows them", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/storage");
+  await page.getByLabel("Bucket name").fill(" media ");
+  await page.getByLabel("Endpoint").fill("https://acct.r2.cloudflarestorage.com");
+  await page.getByLabel("Access key ID").fill("AKIA123");
+  await page.getByLabel("Secret access key").fill("s3-secret");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Restart the server for this to take effect.");
+  expect(state.settingWrites).toEqual([
+    'PUT {"storage.s3_bucket":"media","storage.s3_endpoint":"https://acct.r2.cloudflarestorage.com","storage.s3_access_key_id":"AKIA123","storage.s3_secret_access_key":"s3-secret","storage.s3_region":""}',
+  ]);
+  await expect(page.getByTestId("restart-pending")).toContainText("take effect when the server restarts");
+  // The running server still uses its disk until it restarts.
+  await expect(page.getByTestId("group-status")).toHaveText("Using the server's disk");
+  await expect(page.getByLabel("Secret access key")).toHaveValue("");
+  await expect(page.getByLabel("Secret access key")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(page.getByLabel("Bucket name")).toHaveValue("media");
+  // Only the bucket name changes: the keys are not sent.
+  await page.getByLabel("Bucket name").fill("other");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  expect(state.settingWrites.at(-1)).toBe('PUT {"storage.s3_bucket":"other","storage.s3_endpoint":"https://acct.r2.cloudflarestorage.com","storage.s3_region":""}');
+});
+
+test("storage: a saved value can be removed after asking", async ({ page }) => {
+  const state = await brain(page);
+  state.storageSettings = storageGroup("bucket", { bucket: { source: "saved", has_value: true, value: "media" } });
+  await page.goto("/admin/settings/storage");
+  await expect(page.getByTestId("group-status")).toHaveText("Using a bucket");
+  await page.getByRole("button", { name: "Remove the saved bucket name" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
+  await expect(page.getByLabel("Bucket name", { exact: true })).toHaveValue("");
+  expect(state.settingWrites).toEqual(["DELETE storage.s3_bucket"]);
+});
+
+test("storage: the test says how it went, and brain's refusals are explained", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/storage");
+  await page.getByRole("button", { name: "Test storage" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "works" })).toHaveText("The server's disk works: a test file was written, read and deleted.");
+  state.settingError = { status: 502, error: "storage_failed" };
+  await page.getByRole("button", { name: "Test storage" }).click();
+  await expect(main(page).getByRole("alert")).toContainText("The storage did not take a test file.");
+  state.settingError = { status: 422, error: "storage_incomplete" };
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("A bucket needs all of its address");
 });

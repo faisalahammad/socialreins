@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   EMAIL_PATH,
   emailBody,
+  settingsBody,
+  STORAGE_PATH,
+  testStorage,
   getServerSettings,
   groupOf,
   mailProviderText,
@@ -380,6 +383,29 @@ describe("admin server settings", () => {
     expect(emailBody(" Hi <hi@example.com> ", "", "")).toEqual({ "mail.from": "Hi <hi@example.com>" });
     expect(emailBody("", " re_key ", "")).toEqual({ "mail.from": "", "mail.resend_api_key": "re_key" });
     expect(emailBody("a@example.com", "", " smtps://u:p@h ")).toEqual({ "mail.from": "a@example.com", "mail.smtp_url": "smtps://u:p@h" });
+  });
+
+  it("sends every plain setting (a blank one clears it) and a secret only once it was typed", () => {
+    const setting = (key: string, secret: boolean) => ({ key, label: key, help: "", secret, env: "X", restart: true, source: "none" as const, has_value: false, value: null });
+    const group = { group: "storage", label: "Media storage", help: "", settings: [setting("storage.s3_bucket", false), setting("storage.s3_region", false), setting("storage.s3_secret_access_key", true)] };
+    expect(settingsBody(group, { "storage.s3_bucket": " media ", "storage.s3_secret_access_key": "  " })).toEqual({ "storage.s3_bucket": "media", "storage.s3_region": "" });
+    expect(settingsBody(group, { "storage.s3_secret_access_key": " s3-secret " })).toEqual({
+      "storage.s3_bucket": "",
+      "storage.s3_region": "",
+      "storage.s3_secret_access_key": "s3-secret",
+    });
+  });
+
+  it("tests the storage with a POST, and keeps brain's storage errors", async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ ok: true, provider: "disk" }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await testStorage()).toEqual({ ok: true, provider: "disk" });
+    expect(fetch).toHaveBeenLastCalledWith(`${apiUrl}/v1/admin/server-settings/storage/test`, expect.objectContaining({ method: "POST" }));
+    for (const [error, status] of [["storage_incomplete", 422], ["storage_failed", 502]] as const) {
+      vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => Response.json({ error }, { status })));
+      expect(await testStorage()).toBe(error);
+    }
+    expect(STORAGE_PATH).toBe("/admin/settings/storage");
   });
 
   it("says what mail does now, and has a page address", () => {

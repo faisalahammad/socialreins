@@ -7,6 +7,7 @@ import {
   getServerSettings,
   groupOf,
   mailProviderText,
+  type MailProvider,
   removeServerSetting,
   saveServerSettings,
   sendTestMail,
@@ -113,7 +114,7 @@ export function AdminEmail() {
             Mail provider
           </h2>
           <span className={`badge ${ready ? "bg-signal-deep text-paper" : "bg-ink/10 text-ink-soft"}`} data-testid="mail-status">
-            {mailProviderText[group.provider ?? "log"]}
+            {mailProviderText[(group.provider as MailProvider | undefined) ?? "log"]}
           </span>
         </div>
         <ol className="grid list-decimal gap-2 pl-5">

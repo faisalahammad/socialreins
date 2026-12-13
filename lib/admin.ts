@@ -315,7 +315,17 @@ export type ServerSetting = {
   value: string | null;
 };
 // The email group also says whether a mail provider is set up (`provider`: "resend", "smtp" or "log", where mail only goes to the log).
-export type ServerSettingGroup = { group: string; label: string; help: string; configured?: boolean; provider?: "resend" | "smtp" | "log"; settings: ServerSetting[] };
+// The storage group says what the running server uses (`provider`: "bucket" or "disk") and whether a restart is due (`restart_pending`).
+export type MailProvider = "resend" | "smtp" | "log";
+export type ServerSettingGroup = {
+  group: string;
+  label: string;
+  help: string;
+  configured?: boolean;
+  provider?: string;
+  restart_pending?: boolean;
+  settings: ServerSetting[];
+};
 export type ServerSettings = { groups: ServerSettingGroup[] };
 export const getServerSettings = () => api<ServerSettings>("/v1/admin/server-settings");
 // Saves several together, all or none, and applies them at once. A blank value clears a setting that is not a secret and keeps a secret.
@@ -328,7 +338,7 @@ export const sendTestMail = (to: string) => api<{ ok: boolean }>("/v1/admin/serv
 export const groupOf = (s: ServerSettings, group: string) => s.groups.find((g) => g.group === group) ?? null;
 export const EMAIL_PATH = "/admin/settings/email";
 
-export const mailProviderText: Record<NonNullable<ServerSettingGroup["provider"]>, string> = {
+export const mailProviderText: Record<MailProvider, string> = {
   resend: "Sending mail through Resend",
   smtp: "Sending mail through your own mail server",
   log: "Not set up: sign-in links are only written to the server's log",
@@ -340,5 +350,20 @@ export function emailBody(from: string, resendKey: string, smtpUrl: string): Rec
   const values: Record<string, string> = { "mail.from": from.trim() };
   if (resendKey.trim()) values["mail.resend_api_key"] = resendKey.trim();
   if (smtpUrl.trim()) values["mail.smtp_url"] = smtpUrl.trim();
+  return values;
+}
+
+export const STORAGE_PATH = "/admin/settings/storage";
+// Writes, reads and deletes one small file in the saved bucket (or the disk when none is saved), so the keys are proven.
+export const testStorage = () => api<{ ok: boolean; provider: "bucket" | "disk" }>("/v1/admin/server-settings/storage/test", "POST");
+
+// What a Save sends for any group: a plain setting always (a blank one clears it), a secret only once something was typed, so a
+// save that does not touch it keeps what is saved. `typed` is keyed by setting key.
+export function settingsBody(group: ServerSettingGroup, typed: Record<string, string>): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const s of group.settings) {
+    const v = (typed[s.key] ?? "").trim();
+    if (!s.secret || v) values[s.key] = v;
+  }
   return values;
 }
