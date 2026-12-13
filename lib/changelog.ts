@@ -12,6 +12,24 @@ export type Change = {
 
 export const changes: Change[] = [
   {
+    date: "2026-12-13",
+    title: "Version 0.4.1, set up your server from the admin console",
+    body: "Media storage (an S3 or R2 bucket, or the disk, with a test button), the server's AI key and daily limit, billing (Stripe keys, prices and the on switch) and spam protection (Turnstile) now have their own pages in the admin console, next to Social apps, Email and Admins. A saved value beats the environment variable and secrets are never shown again. Email and AI apply at once; storage, billing and spam protection apply after a restart, and the page says so. When something is not set up, an admin is sent to the right page and everyone else is told to ask the administrator of the server. These were tested against test servers and fakes, not yet against live R2, Stripe, Turnstile or Anthropic accounts.",
+    link: { href: "/docs/self-hosted", label: "Install it yourself" },
+  },
+  {
+    date: "2026-12-13",
+    title: "Version 0.4.0, brain runs on Laravel Rust",
+    body: "The API now runs on the Laravel Rust router: every route is served by it, and the old router is gone. Behaviour and the API are unchanged, and the request tests run through the same router the server runs. Self-hosting is easier too: a new admin console has a Set up your server checklist with pages for Social apps (paste each network's app ID and secret, no redeploy), Email (with a test mail) and Admins, and the owner's email counts as an admin from the first start. The Railway template makes it clear that you create your own app on each network first. Security fixes: a sign-in link can no longer switch the account a browser is signed in as, accepting an invitation no longer races a demotion, error reports keep tokens out of request paths, and the brain proxy forwards only published paths. Real accounts on each network have not been re-tested since the move.",
+    link: { href: "/docs/self-hosted", label: "Install it yourself" },
+  },
+  {
+    date: "2026-12-11",
+    title: "Version 0.3.0",
+    body: "The MCP server takes the API token in the address, kept out of the log. A Telegram inbox with replies and reactions. Mastodon: connect an account on any server and publish to it. Automations take 30 connected accounts. A private install can switch off the terms step. Error tracking with Sentry when you set a key. The API listens on IPv6 as well, and the web app can serve brain on one address, which is what makes the Railway template work on its default address.",
+    link: { href: "/docs/self-hosted", label: "Install it yourself" },
+  },
+  {
     date: "2026-12-09",
     title: "Version 0.2.0, the first published release",
     body: "Self-hosters now have a numbered release to pin: v0.2.0 of the main repository and v0.2.0 of the API are published together as GitHub releases. The install guide now starts a new install with Sign up, because a new install has no account to sign in to.",
