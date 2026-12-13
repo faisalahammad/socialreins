@@ -119,4 +119,20 @@ describe("the forwarding route", () => {
     const res = await GET(new Request("http://web.test/brain-proxy/health"));
     expect(res.status).toBe(502);
   });
+
+  it("never writes a token path to the log when brain cannot be reached", async () => {
+    vi.stubEnv("BRAIN_PROXY_URL", "http://127.0.0.1:1");
+    const token = "0123456789abcdef".repeat(4);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await GET(new Request(`http://web.test/brain-proxy/v1/public/review/${token}`));
+      expect(res.status).toBe(502);
+      expect(logged).toHaveBeenCalled();
+      const line = logged.mock.calls.flat().map(String).join(" ");
+      expect(line).not.toContain(token);
+      expect(line).toContain("/v1/public/review/{token}");
+    } finally {
+      logged.mockRestore();
+    }
+  });
 });

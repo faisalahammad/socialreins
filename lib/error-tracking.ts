@@ -1,6 +1,7 @@
 // Error tracking with Sentry, off until a DSN is set (SENTRY_DSN on the server, NEXT_PUBLIC_SENTRY_DSN in the browser).
-// What leaves: the error, its stack, the release (the commit) and the environment. What never leaves: request bodies,
-// cookies, headers, the person, query strings (a search term or a token can sit in one), breadcrumbs, traces, replays.
+// What leaves: the error, its stack, the release (the commit), the environment and the route. What never leaves: request
+// bodies, cookies, headers, the person, query strings (a search term or a token can sit in one), a token or private
+// capability in the path, breadcrumbs, traces, replays.
 // Types only from the SDK, so the proxy and the unit tests use this without pulling it in.
 
 import type { ErrorEvent } from "@sentry/nextjs";
@@ -23,13 +24,37 @@ export function ingestOrigin(dsn: string | undefined | null): string | null {
   return v ? new URL(v).origin : null;
 }
 
-/** An address without its query and fragment. */
+/** Paths whose next segment is a secret or a private capability, with what a log may call it instead. */
+const secretPaths = [
+  ["/auth/magic/", "/auth/magic/{token}"],
+  ["/v1/invitations/", "/v1/invitations/{token}"],
+  ["/review-login/", "/review-login/{token}"],
+  ["/v1/public/review/", "/v1/public/review/{token}"],
+  ["/v1/public/pages/", "/v1/public/pages/{code}"],
+  ["/mcp/", "/mcp/{token}"],
+  ["/media/", "/media/{name}"],
+  ["/r/", "/r/{token}"],
+  ["/invitations/", "/invitations/{token}"],
+  ["/p/", "/p/{code}"],
+] as const;
+
+/** A path with any token or private capability replaced, so a log or error report keeps the route but not its secret. */
+export function redactPath(pathname: string): string {
+  const proxy = pathname.startsWith("/brain-proxy/") ? "/brain-proxy" : "";
+  const path = proxy ? pathname.slice(proxy.length) : pathname;
+  for (const [secret, safe] of secretPaths) {
+    if (path.startsWith(secret)) return `${proxy}${safe}`;
+  }
+  return pathname;
+}
+
+/** An address without its query and fragment, and without a token or private capability in its path. */
 export function plainUrl(url: string): string {
   try {
     const u = new URL(url);
-    return `${u.origin}${u.pathname}`;
+    return `${u.origin}${redactPath(u.pathname)}`;
   } catch {
-    return url.split(/[?#]/)[0] ?? "";
+    return redactPath(url.split(/[?#]/)[0] ?? "");
   }
 }
 
