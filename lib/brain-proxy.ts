@@ -18,6 +18,21 @@ export const brainRewrites = (): { source: string; destination: string }[] => [
   ...BRAIN_EXACT.map((path) => ({ source: path, destination: `${PROXY_PREFIX}${path}` })),
 ];
 
+// `proxy.ts` sends this one through by method instead of a rewrite, since its GET is web's own page.
+const ROUTE_ONLY = ["/oauth/authorize"] as const;
+const ROUTE_EXACT = [...BRAIN_EXACT, ...ROUTE_ONLY];
+
+/** Whether `pathname` is one of the brain paths the rewrites publish, with or without the route's own prefix. */
+export function isBrainPath(pathname: string): boolean {
+  const path = pathname.startsWith(`${PROXY_PREFIX}/`) ? pathname.slice(PROXY_PREFIX.length) : pathname;
+  if (BRAIN_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return true;
+  const parts = path.split("/");
+  return ROUTE_EXACT.some((exact) => {
+    const want = exact.split("/");
+    return want.length === parts.length && want.every((segment, i) => (segment.startsWith(":") ? parts[i] !== "" : segment === parts[i]));
+  });
+}
+
 /** Brain's private address for forwarding, or null when this install uses two addresses. */
 export function brainProxyTarget(env: Record<string, string | undefined> = process.env): URL | null {
   const raw = env.BRAIN_PROXY_URL?.trim();
@@ -33,12 +48,15 @@ export function brainProxyTarget(env: Record<string, string | undefined> = proce
 // Headers that belong to one hop, never forwarded either way (`expect` too: curl sends 100-continue on a big body and fetch refuses it). `content-encoding` and `content-length` go on the way back:
 // the body is read decoded.
 const HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "expect"];
+// Forwarding metadata the route itself builds. X-Forwarded-For stays: brain uses the rightmost address, which the public edge appends.
+const FORWARDED = ["forwarded", "x-forwarded-host", "x-forwarded-proto", "x-real-ip"];
 
 /** The request headers for brain: the caller's own, plus where the request really came from. */
 export function toBrainHeaders(incoming: Headers, host: string | null, proto: string | null): Headers {
   const out = new Headers();
   incoming.forEach((value, key) => {
-    if (!HOP.includes(key.toLowerCase())) out.set(key, value);
+    const k = key.toLowerCase();
+    if (!HOP.includes(k) && !FORWARDED.includes(k)) out.set(key, value);
   });
   // The body is passed on as it is: compressing is left to the edge.
   out.set("accept-encoding", "identity");
