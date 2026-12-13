@@ -198,6 +198,30 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         Meta also needs the webhook address <C>/webhooks/meta</C>. After changing <C>.env</C>, run <C>docker compose up -d</C>.
       </p>
+      <h2>Other settings, in the Admin console</h2>
+      <p>
+        You never have to edit <C>.env</C> for these. Open the Admin console, and each page below says what to paste and where to find it. Values saved there take the place of the matching <C>.env</C> value, and the Set up your server list on the Overview page shows what is left.
+      </p>
+      <ul>
+        <li>
+          <strong>Email</strong> (<C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, <C>MAIL_FROM</C>): so sign-in links are emailed. It works straight away, and the page can send you a test email. Until it is set up, sign-in links are only written to brain&apos;s log.
+        </li>
+        <li>
+          <strong>Media storage</strong> (<C>S3_BUCKET</C>, <C>S3_ENDPOINT</C>, <C>S3_ACCESS_KEY_ID</C>, <C>S3_SECRET_ACCESS_KEY</C>, <C>S3_REGION</C>): a bucket on Cloudflare R2, Amazon S3 or another S3-compatible service, instead of the server&apos;s disk. A Test storage button checks the keys. It takes effect after the server restarts.
+        </li>
+        <li>
+          <strong>AI</strong> (<C>ANTHROPIC_API_KEY</C>, <C>AI_DAILY_CAP</C>): the server&apos;s own key for reply suggestions, and how many calls a team may use each day. Teams can also bring their own key. It works straight away.
+        </li>
+        <li>
+          <strong>Billing</strong> (<C>BILLING_ENABLED</C> and the <C>STRIPE_*</C> keys and prices): only for a server that charges for plans. Leave it empty and nothing is limited or charged. It takes effect after the server restarts.
+        </li>
+        <li>
+          <strong>Spam protection</strong> (<C>TURNSTILE_SITE_KEY</C>, <C>TURNSTILE_SECRET_KEY</C>, <C>CONTACT_TO</C>): a Cloudflare Turnstile check on sign-up and the contact form, and where contact messages are emailed. It takes effect after the server restarts.
+        </li>
+      </ul>
+      <p>
+        These stay in <C>.env</C> because brain needs them before it can read the database: <C>DATABASE_URL</C>, <C>ENCRYPTION_KEY</C>, <C>BRAIN_URL</C>, <C>WEB_URL</C>, <C>PORT</C>, <C>TRUST_PROXY</C>, the database limits and <C>SENTRY_DSN</C> (error reports).
+      </p>
       <h2>Update or remove</h2>
       <Code>docker compose pull && docker compose up -d</Code>
       <p>

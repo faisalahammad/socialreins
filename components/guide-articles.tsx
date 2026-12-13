@@ -342,7 +342,9 @@ docker compose up -d`}</code>
         <li>
           <C>MAIL_LOG</C>, <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>: brain needs one of them, or it refuses to start
           rather than put sign-in links in a log by surprise. <C>MAIL_LOG=true</C> is fine for a private trial and
-          wrong for a team that expects email.
+          wrong for a team that expects email. Once you can sign in, set real mail in the Admin console under Email, with
+          no restart. The Admin console also takes media storage, the AI key, billing and spam protection in place of
+          their <C>.env</C> values.
         </li>
         <li>
           <C>REGISTRATION_DISABLED=true</C> and <C>OWNER_EMAIL</C>: for a personal install, so nobody else can create
