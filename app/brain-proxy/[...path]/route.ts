@@ -1,4 +1,4 @@
-import { brainAddress, brainProxyTarget, toBrainHeaders, toBrowserHeaders } from "@/lib/brain-proxy";
+import { brainAddress, brainProxyTarget, isBrainPath, toBrainHeaders, toBrowserHeaders } from "@/lib/brain-proxy";
 
 // Brain's paths on web's own address (lib/brain-proxy.ts). next.config.ts rewrites each of them to /brain-proxy/<path>; this
 // forwards the call to BRAIN_PROXY_URL, streaming the body each way (an upload is never held in memory) and passing redirects
@@ -7,11 +7,13 @@ async function forward(req: Request): Promise<Response> {
   const target = brainProxyTarget();
   if (!target) return Response.json({ error: "not_found" }, { status: 404 });
   const url = new URL(req.url);
+  // The route is reachable by its own address, so it enforces the same list next.config.ts rewrites.
+  if (!isBrainPath(url.pathname)) return Response.json({ error: "not_found" }, { status: 404 });
   const upstream = brainAddress(target, url.pathname, url.search);
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const init: RequestInit & { duplex?: "half" } = {
     method: req.method,
-    headers: toBrainHeaders(req.headers, req.headers.get("host"), req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "")),
+    headers: toBrainHeaders(req.headers, url.host, url.protocol.replace(":", "")),
     redirect: "manual",
     signal: req.signal,
     ...(hasBody ? { body: req.body, duplex: "half" as const } : {}),
