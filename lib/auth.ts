@@ -143,6 +143,11 @@ export const codes = [
   "invalid_query",
   "invalid_mode",
   "invalid_domains",
+  // /v1/admin/settings/apps/{provider}: the credentials of the app made at a network.
+  "invalid_client_id",
+  "invalid_client_secret",
+  "invalid_extra",
+  "client_secret_required",
   "invalid_storage_budget",
   "too_many_sets",
   "name_taken",

@@ -254,6 +254,7 @@ async function appBrain(page: Page) {
     if (/\/v1\/api-tokens$/.test(p)) return r.fulfill({ json: [{ id: "at1", name: "Zapier", social_set_id: null, read_only: false, prefix_hint: "sr_live_7f2", created_by: "u-me", last_used_at: "2026-11-09T09:00:00Z", expires_at: null, created_at: "2026-11-01T10:00:00Z" }] });
     if (/\/v1\/subscribers$/.test(p)) return r.fulfill({ json: { subscribers: [], total: 0 } });
     if (/\/v1\/tasks(\?.*)?$/.test(p)) return r.fulfill({ json: { items: [], next_cursor: null } });
+    if (/\/v1\/admin\/settings\/apps$/.test(p)) return r.fulfill({ json: [{ provider: "meta", name: "Facebook and Instagram", configured: false, source: "none", client_id: null, has_secret: false, id_label: "App ID", secret_label: "App secret", redirect_uri: "https://api.example.com/connect/meta/callback", redirect_uris: ["https://api.example.com/connect/meta/callback"], docs_url: "https://developers.facebook.com/apps", extra: [{ name: "webhook_verify_token", label: "Webhook verify token (optional)", set: false }] }, { provider: "x", name: "X", configured: true, source: "saved", client_id: "x-id", has_secret: true, id_label: "Client ID", secret_label: "Client secret", redirect_uri: "https://api.example.com/connect/x/callback", redirect_uris: ["https://api.example.com/connect/x/callback"], docs_url: "https://developer.x.com", extra: [] }] });
     if (/\/v1\/admin\/page-reports$/.test(p)) return r.fulfill({ json: { reports: [
       { id: "r2", kind: "wall", target: "acme", team_id: "t1", team: "Acme", reason: "spam", message: "A quote nobody said", contact: "me@example.com", created_at: "2026-11-09T08:00:00Z", reports: 1, taken_down: false },
       { id: "r1", kind: "page", target: "k7q2mfx4ab", team_id: "t9", team: "Shady Co", reason: "phishing", message: "Asks for a password", contact: null, created_at: "2026-11-08T08:00:00Z", reports: 2, taken_down: true },
@@ -308,6 +309,7 @@ const darkPages: DarkPage[] = [
   { name: "Tasks", url: "/tasks", ready: async (page) => expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible() },
   { name: "Composer", url: "/posts/new", ready: async (page) => expect(page.getByLabel("Post", { exact: true })).toBeVisible() },
   { name: "Admin page reports", url: "/admin/reports", ready: async (page) => expect(page.getByRole("heading", { name: "Page reports", level: 1 })).toBeVisible(), brain: adminBrain },
+  { name: "Admin social apps", url: "/admin/settings/apps", ready: async (page) => expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible(), brain: adminBrain },
 ];
 
 // The Team tabs, one address each. They share the shell and the tab rail, so one scan of each is the whole set;

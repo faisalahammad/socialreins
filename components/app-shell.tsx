@@ -43,7 +43,7 @@ export function useTeamBilling(): TeamBilling | null {
 // manage: only owners and admins see the link.
 // count: the number of comments waiting shows on the entry, unless the team switched counts off.
 // also: other pages the item holds as its own (Testimonials is a tab of Comments, Client review a tab of Team).
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" | "messages"; also?: string[] };
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" | "messages"; also?: string[]; exact?: true };
 type NavGroup = { label: string; items: NavItem[] };
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
@@ -96,7 +96,9 @@ const adminNav: NavGroup[] = [
       { href: "/admin/teams", label: "Teams", icon: "team" },
       { href: "/admin/waitlist", label: "Waitlist", icon: "admin" },
       { href: "/admin/reports", label: "Page reports", icon: "admin" },
-      { href: "/admin/settings", label: "Sign-up settings", icon: "settings" },
+      // Social apps lives under /admin/settings too, so this one is active on its own address only.
+      { href: "/admin/settings", label: "Sign-up settings", icon: "settings", exact: true },
+      { href: "/admin/settings/apps", label: "Social apps", icon: "settings" },
     ],
   },
 ];
@@ -485,7 +487,8 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
 }
 
 // A sidebar item is current when its page is.
-const current = (path: string, item: NavItem) => isActive(path, item.href) || !!item.also?.some((href) => isActive(path, href));
+const current = (path: string, item: NavItem) =>
+  item.exact ? path === item.href : isActive(path, item.href) || !!item.also?.some((href) => isActive(path, href));
 
 function MoreMenu({ item, menu, path, active, collapsed }: { item: NavItem; menu: NavItem[]; path: string; active: boolean; collapsed: boolean }) {
   const button = useRef<HTMLButtonElement>(null);

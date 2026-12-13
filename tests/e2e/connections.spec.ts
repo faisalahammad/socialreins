@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { openGroup } from "./nav";
 
 type Role = "owner" | "admin" | "member";
-const me = (role: Role) => ({
+const me = (role: Role, siteAdmin = false) => ({
   id: "u-me",
   email: "me@example.com",
   name: "Me",
   username: null,
-
+  is_admin: siteAdmin,
   current_team: { id: "t1", name: "Acme", code: "acme22", role },
 });
 const alice = {
@@ -32,9 +32,9 @@ const providers = [
   { provider: "pinterest", configured: true },
 ];
 
-async function signedIn(page: Page, role: Role, accounts: unknown[] = [alice]) {
+async function signedIn(page: Page, role: Role, accounts: unknown[] = [alice], siteAdmin = false) {
   const loads = { list: 0 };
-  await page.route("**/auth/me", (route) => route.fulfill({ json: me(role) }));
+  await page.route("**/auth/me", (route) => route.fulfill({ json: me(role, siteAdmin) }));
   await page.route("**/v1/connections", (route) => {
     loads.list++;
     return route.fulfill({ json: loads.list === 1 ? accounts : [...accounts, { ...alice, id: "c2", handle: "bob.bsky.social", display_name: null, avatar_url: null }] });
@@ -112,6 +112,44 @@ test("lists accounts and the provider grid", { tag: "@cross-browser" }, async ({
   const link = page.getByRole("link", { name: "make one in Bluesky" });
   await expect(link).toHaveAttribute("href", "https://bsky.app/settings/app-passwords");
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+});
+
+test("a network this server has no app for tells a member to ask the administrator", async ({ page }) => {
+  await signedIn(page, "owner");
+  await page.goto("/connections");
+  await openAdd(page);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("listitem").filter({ hasText: "LinkedIn" })).toContainText("Not set up");
+  await expect(dialog.getByRole("link", { name: /LinkedIn/ })).toHaveCount(0);
+  await expect(dialog.getByTestId("not-set-up")).toHaveText(
+    "A network marked Not set up needs an app first. Ask the administrator of this server to set it up (Admin console, Social apps).",
+  );
+  await expect(dialog.getByRole("link", { name: "Social apps" })).toHaveCount(0);
+  await page.goto("/connections?connect_error=not_configured&provider=x");
+  await expect(page.getByRole("alert").filter({ hasText: "isn't set up" })).toHaveText(
+    "X isn't set up on this server yet. Ask the administrator of this server to set up X (Admin console, Social apps).",
+  );
+  await expect(page.getByRole("link", { name: "Open Social apps" })).toHaveCount(0);
+});
+
+test("a site admin is sent to Social apps for a network this server has no app for", async ({ page }) => {
+  await signedIn(page, "owner", [alice], true);
+  await page.goto("/connections");
+  await openAdd(page);
+  const dialog = page.getByRole("dialog");
+  const tile = dialog.getByRole("link", { name: /LinkedIn/ });
+  await expect(tile).toContainText("Set up");
+  await expect(tile).toHaveAttribute("href", "/admin/settings/apps");
+  // A network that is set up still connects through brain.
+  await expect(dialog.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", "http://localhost:8080/connections/meta/redirect?team=acme22");
+  await expect(dialog.getByTestId("not-set-up")).toContainText("needs an app of your own first");
+  await expect(dialog.getByTestId("not-set-up").getByRole("link", { name: "Social apps" })).toHaveAttribute("href", "/admin/settings/apps");
+  await page.keyboard.press("Escape");
+  await page.goto("/connections?connect_error=not_configured&provider=x");
+  await expect(page.getByRole("alert").filter({ hasText: "isn't set up" })).toContainText(
+    "X isn't set up on this server yet. Create an app on X and paste its credentials under Social apps.",
+  );
+  await expect(page.getByRole("link", { name: "Open Social apps" })).toHaveAttribute("href", "/admin/settings/apps");
 });
 
 test("connect Bluesky explains a refused password, clears it, then connects", async ({ page }) => {

@@ -4,6 +4,7 @@ import {
   connectBluesky,
   connectResult,
   connectResultText,
+  notSetUpText,
   connectUrl,
   disconnect,
   endDate,
@@ -149,7 +150,7 @@ describe("provider state", () => {
     expect(text("?connect_error=missing_scopes&provider=x")).toBe(
       "Tick every permission when X asks, they are all needed to post, upload media and delete posts.",
     );
-    expect(text("?connect_error=not_configured&provider=x")).toBe("X isn't set up on this server.");
+    expect(text("?connect_error=not_configured&provider=x")).toBe("X isn't set up on this server yet. Ask the administrator of this server to set up X (Admin console, Social apps).");
   });
 
   it("explains how a YouTube connect went", () => {
@@ -288,5 +289,22 @@ describe("the X plan setting", () => {
     fetch = reply(404, { error: "not_found" });
     vi.stubGlobal("fetch", fetch);
     expect(await setXPlan("c1", "free")).toBe("not_found");
+  });
+});
+
+describe("a network this server has no app for", () => {
+  const back = connectResult("?connect_error=not_configured&provider=x")!;
+
+  it("tells an admin to set it up under Social apps", () => {
+    const text = connectResultText(back, "X", true);
+    expect(text).toBe("X isn't set up on this server yet. Create an app on X and paste its credentials under Social apps.");
+    expect(text).toBe(notSetUpText("X", true));
+  });
+
+  it("tells anyone else whom to ask", () => {
+    const text = connectResultText(back, "X");
+    expect(text).toBe("X isn't set up on this server yet. Ask the administrator of this server to set up X (Admin console, Social apps).");
+    expect(text).toBe(notSetUpText("X", false));
+    expect(text).not.toContain("\u2014");
   });
 });

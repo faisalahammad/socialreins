@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  appBody,
+  appStatusText,
   approvalText,
+  listSocialApps,
+  removeSocialApp,
+  saveSocialApp,
+  SOCIAL_APPS_PATH,
   MAX_STORAGE_BYTES,
   parseStorageBytes,
   setStorageBudget,
@@ -207,5 +213,68 @@ describe("admin sign-up settings", () => {
       `${apiUrl}/v1/admin/settings/signup`,
       expect.objectContaining({ method: "PUT", body: JSON.stringify({ mode: "domains", domains: ["example.com"] }) }),
     );
+  });
+});
+
+describe("admin social apps", () => {
+  const app = {
+    provider: "x",
+    name: "X",
+    configured: true,
+    source: "saved",
+    client_id: "abc",
+    has_secret: true,
+    id_label: "Client ID",
+    secret_label: "Client secret",
+    redirect_uri: "https://api.example.com/connect/x/callback",
+    redirect_uris: ["https://api.example.com/connect/x/callback"],
+    docs_url: "https://developer.x.com/en/portal/dashboard",
+    extra: [],
+  };
+
+  it("lists the apps and never asks for more than the list", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json([app]));
+    vi.stubGlobal("fetch", fetch);
+    expect(await listSocialApps()).toEqual([app]);
+    expect(fetch).toHaveBeenCalledWith(`${apiUrl}/v1/admin/settings/apps`, expect.objectContaining({ credentials: "include" }));
+  });
+
+  it("saves one network's app and removes it, by its name in the address", async () => {
+    // A fresh Response per call: a body can be read only once.
+    const fetch = vi.fn().mockImplementation(async () => Response.json(app));
+    vi.stubGlobal("fetch", fetch);
+    expect(await saveSocialApp("x", { client_id: "abc", client_secret: "s3cret" })).toEqual(app);
+    expect(fetch).toHaveBeenLastCalledWith(
+      `${apiUrl}/v1/admin/settings/apps/x`,
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ client_id: "abc", client_secret: "s3cret" }) }),
+    );
+    expect(await removeSocialApp("google")).toEqual(app);
+    expect(fetch).toHaveBeenLastCalledWith(`${apiUrl}/v1/admin/settings/apps/google`, expect.objectContaining({ method: "DELETE" }));
+  });
+
+  it.each(["reauth_required", "invalid_client_id", "invalid_client_secret", "invalid_extra", "client_secret_required"])("keeps brain's %s", async (error) => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ error }, { status: error === "reauth_required" ? 403 : 422 }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await saveSocialApp("meta", { client_id: "a" })).toBe(error);
+  });
+
+  it("names where each app comes from", () => {
+    expect(appStatusText).toEqual({
+      none: "Not set up",
+      saved: "Set up from the admin panel",
+      env: "Set up from the server's settings",
+    });
+  });
+
+  it("sends the id trimmed, the secret only when typed and the extra only when touched", () => {
+    expect(appBody("  abc  ", "  s3cret ", null)).toEqual({ client_id: "abc", client_secret: "s3cret" });
+    // A blank secret keeps the saved one: it is not sent at all.
+    expect(appBody("abc", "", null)).toEqual({ client_id: "abc" });
+    expect(appBody("abc", "   ", "")).toEqual({ client_id: "abc" });
+    expect(appBody("abc", "s", " hook ")).toEqual({ client_id: "abc", client_secret: "s", extra: "hook" });
+  });
+
+  it("links to the page that sets the apps up", () => {
+    expect(SOCIAL_APPS_PATH).toBe("/admin/settings/apps");
   });
 });

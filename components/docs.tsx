@@ -141,9 +141,25 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         <strong>One address instead.</strong> If you cannot give both services names on one domain, give web the only public address and tell it where brain is: set <C>BRAIN_PROXY_URL=http://brain:8080</C> on web (brain&apos;s private address), and set <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, and <C>BRAIN_URL</C> on web, to web&apos;s public address. Web then passes brain&apos;s paths (<C>/v1</C>, <C>/auth</C>, <C>/mcp</C>, <C>/connect</C>, <C>/webhooks</C>, <C>/media</C> and a few more) on to brain, so sign-in works with one hostname. Register your network apps&apos; redirect and webhook addresses with that same address.
       </p>
-      <h2>Turn on the networks you want</h2>
+      <h2>Connect your social networks</h2>
       <p>
-        Bluesky works straight away. Every other network needs your own developer app with that network, and stays off until its values are in <C>.env</C>. Register the redirect address with <C>BRAIN_URL</C> in front:
+        SocialReins runs without these, but to connect a social account you must create an app on that network and paste its credentials. Each network needs its own app. Bluesky is the exception: it works straight away.
+      </p>
+      <ol className="list-decimal pl-6">
+        <li>
+          Sign in with your <C>OWNER_EMAIL</C> (or an email in <C>ADMIN_EMAILS</C>), open the account menu and choose Admin console, then Social apps.
+        </li>
+        <li>
+          For each network you want, create an app at its developer site and paste the redirect URL shown on its card. The{" "}
+          <Link href="/docs/self-hosted/apps" className={link}>
+            Network apps guide
+          </Link>{" "}
+          walks through each one.
+        </li>
+        <li>Copy the app&apos;s id and secret, paste them on the card and press Save. It works straight away, with nothing to restart.</li>
+      </ol>
+      <p>
+        Prefer a file? Put the same values in <C>.env</C> instead and run <C>docker compose up -d</C>. Values saved in the admin console take the place of these. Register the redirect address with <C>BRAIN_URL</C> in front:
       </p>
       {/* A phone cannot show the table whole, so it scrolls: it takes focus to be reachable by keyboard. */}
       <div
@@ -180,11 +196,7 @@ function Start({ mode }: { mode: Mode }) {
         </table>
       </div>
       <p>
-        Meta also needs the webhook address <C>/webhooks/meta</C>. After changing <C>.env</C>, run <C>docker compose up -d</C>. The{" "}
-        <Link href="/docs/self-hosted/apps" className={link}>
-          Network apps guide
-        </Link>{" "}
-        walks through creating each app.
+        Meta also needs the webhook address <C>/webhooks/meta</C>. After changing <C>.env</C>, run <C>docker compose up -d</C>.
       </p>
       <h2>Update or remove</h2>
       <Code>docker compose pull && docker compose up -d</Code>
@@ -249,7 +261,7 @@ function Use({ mode }: { mode: Mode }) {
       </p>
       {mode === "self-hosted" && (
         <p>
-          A network that is greyed out has no app set up yet. See <Link href="/docs/self-hosted" className={link}>Turn on the networks you want</Link>.
+          A network that is greyed out has no app set up yet. See <Link href="/docs/self-hosted" className={link}>Connect your social networks</Link>.
         </p>
       )}
       <h2>2. Group accounts into sets</h2>
@@ -942,7 +954,7 @@ function Apps({ mode }: { mode: Mode }) {
   return (
     <>
       <p>
-        Bluesky needs no app: you connect it with an app password. Every other network needs a developer app that you create with that network. Each one below follows the same steps: create the app, register the redirect address, copy the keys into <C>.env</C>, then run <C>docker compose up -d</C>. A network stays off, shown as not configured, until both of its values are set. For YouTube, set both or neither: with only one, brain refuses to start.
+        Bluesky needs no app: you connect it with an app password. Every other network needs a developer app that you create with that network. Each one below follows the same steps: create the app, register the redirect address, then paste the keys into the admin console (Social apps), or copy them into <C>.env</C> and run <C>docker compose up -d</C>. A network stays off, shown as not configured, until both of its values are set. For YouTube, set both or neither: with only one, brain refuses to start.
       </p>
       <p>
         Redirect addresses start with your <C>BRAIN_URL</C>, for example <C>https://api.example.com</C>. They must match exactly, so change them when you change the domain.

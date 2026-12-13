@@ -232,3 +232,50 @@ export const saveSignupSettings = (mode: SignupMode, domains: string[]) =>
 
 // The domains box as a list: one entry per line or comma, trimmed, lowercased, without repeats. brain checks each entry.
 export const parseDomains = (text: string) => [...new Set(text.split(/[\s,]+/).map((d) => d.toLowerCase()).filter(Boolean))];
+
+// The social apps (brain's `/v1/admin/settings/apps`). Connecting an account at Meta, X, LinkedIn, TikTok, Pinterest, Threads or
+// Google needs the credentials of an app made at that network, and every install makes its own. They come from the server's
+// settings or, replacing those, from here; a save works at once, with no restart.
+// `source`: "saved" once set here, "env" while they come from the server's own settings, "none" before either.
+// `has_secret`: a secret is in use, whichever the source. brain never returns it. `redirect_uris`: every address the app must allow
+// (the first is `redirect_uri`); Google's app also serves sign-in, so it lists two. `extra`: an optional value kept beside the
+// secret, Meta's and Threads' webhook verify token (`set` once saved here; the value is never shown).
+export type SocialApp = {
+  provider: string;
+  name: string;
+  configured: boolean;
+  source: "saved" | "env" | "none";
+  client_id: string | null;
+  has_secret: boolean;
+  id_label: string;
+  secret_label: string;
+  redirect_uri: string;
+  redirect_uris: string[];
+  docs_url: string;
+  extra: { name: string; label: string; set: boolean }[];
+};
+export type SocialAppBody = { client_id: string; client_secret?: string; extra?: string };
+export const listSocialApps = () => api<SocialApp[]>("/v1/admin/settings/apps");
+// Needs a sign-in from the last 10 minutes, else brain answers reauth_required (`api` asks the person to confirm and sends it again).
+export const saveSocialApp = (provider: string, body: SocialAppBody) =>
+  api<SocialApp>(`/v1/admin/settings/apps/${encodeURIComponent(provider)}`, "PUT", body);
+// The saved app goes; the server's own settings apply again, or the network is off. The answer is the app as it now stands.
+export const removeSocialApp = (provider: string) => api<SocialApp>(`/v1/admin/settings/apps/${encodeURIComponent(provider)}`, "DELETE");
+
+export const appStatusText: Record<SocialApp["source"], string> = {
+  none: "Not set up",
+  saved: "Set up from the admin panel",
+  env: "Set up from the server's settings",
+};
+
+// What a Save sends. The id is trimmed. A secret left blank is left out, and brain keeps the saved one. The extra value is sent only
+// once it was typed in, so a save that does not touch it keeps what is saved.
+export function appBody(id: string, secret: string, extra: string | null): SocialAppBody {
+  const body: SocialAppBody = { client_id: id.trim() };
+  if (secret.trim()) body.client_secret = secret.trim();
+  if (extra !== null && extra.trim()) body.extra = extra.trim();
+  return body;
+}
+
+// Where to open the page that sets the apps up, from a message about a network that is not set up.
+export const SOCIAL_APPS_PATH = "/admin/settings/apps";

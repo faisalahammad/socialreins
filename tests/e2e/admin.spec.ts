@@ -42,6 +42,36 @@ const teams = [
   { id: "t3", name: "Initech", created_at: "2026-10-03T10:00:00Z", members: 2, accounts: 1, posts: 9, owner_email: "bob@example.com", plan: "scheduler", plan_status: "active", plan_provider: "stripe", storage_used: 100_000_000, storage_budget: 200_000_000, storage_budget_override: 200_000_000 },
 ];
 
+type AppExtra = { name: string; label: string; set: boolean };
+const socialApp = (provider: string, name: string, more: Record<string, unknown> = {}) => ({
+  provider,
+  name,
+  configured: false,
+  source: "none",
+  client_id: null,
+  has_secret: false,
+  id_label: "Client ID",
+  secret_label: "Client secret",
+  redirect_uri: `https://api.example.com/connect/${provider}/callback`,
+  redirect_uris: [`https://api.example.com/connect/${provider}/callback`],
+  docs_url: `https://developers.example.com/${provider}`,
+  extra: [] as AppExtra[],
+  ...more,
+});
+const hook = { name: "webhook_verify_token", label: "Webhook verify token (optional)", set: false };
+const socialApps = () => [
+  socialApp("meta", "Facebook and Instagram", { id_label: "App ID", secret_label: "App secret", extra: [hook] }),
+  socialApp("x", "X", { configured: true, source: "env", client_id: "env-x-id", has_secret: true }),
+  socialApp("google", "Google (YouTube and sign-in)", {
+    configured: true,
+    source: "saved",
+    client_id: "g-id",
+    has_secret: true,
+    redirect_uri: "https://api.example.com/connect/youtube/callback",
+    redirect_uris: ["https://api.example.com/connect/youtube/callback", "https://api.example.com/auth/google/callback"],
+  }),
+];
+
 async function brain(page: Page, isAdmin = true) {
   const state = {
     signups: [
@@ -63,6 +93,10 @@ async function brain(page: Page, isAdmin = true) {
     storage: [] as string[],
     planAnswer: { status: 204 } as { status: number; json?: object },
     saveError: null as { status: number; error: string } | null,
+    // The social apps brain lists, each write as "PUT x {json}" or "DELETE x", and the refusal to give next.
+    apps: socialApps(),
+    appWrites: [] as string[],
+    appError: null as { status: number; error: string } | null,
   };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me(isAdmin) }));
   await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
@@ -148,6 +182,28 @@ async function brain(page: Page, isAdmin = true) {
     state.settings = { ...req.postDataJSON(), source: "saved" };
     return route.fulfill({ json: state.settings });
   });
+  await page.route(/\/v1\/admin\/settings\/apps(\/[^/]+)?$/, (route) => {
+    const req = route.request();
+    const name = new URL(req.url()).pathname.split("/").pop()!;
+    if (req.method() === "GET") return route.fulfill({ json: state.apps });
+    const body = req.method() === "PUT" ? req.postDataJSON() : null;
+    state.appWrites.push(`${req.method()} ${name}${body ? ` ${JSON.stringify(body)}` : ""}`);
+    if (state.appError) return route.fulfill({ status: state.appError.status, json: { error: state.appError.error } });
+    const i = state.apps.findIndex((a) => a.provider === name);
+    const old = state.apps[i];
+    const next = body
+      ? {
+          ...old,
+          configured: true,
+          source: "saved",
+          client_id: body.client_id,
+          has_secret: true,
+          extra: old.extra.map((e: typeof hook) => ({ ...e, set: e.set || !!body.extra })),
+        }
+      : socialApp(name, old.name, { id_label: old.id_label, secret_label: old.secret_label, redirect_uris: old.redirect_uris, redirect_uri: old.redirect_uri });
+    state.apps[i] = next;
+    return route.fulfill({ json: next });
+  });
   return state;
 }
 
@@ -179,17 +235,17 @@ test("only site admins get the Admin console link, and it opens a separate conso
 
 test("the admin console sends a non-admin to the app", async ({ page }) => {
   await brain(page, false);
-  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps"]) {
     await page.goto(path);
     await expect(page).toHaveURL("/t/acme22/home");
   }
 });
 
-test("the sidebar lists the six admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the seven admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -200,6 +256,14 @@ test("the sidebar lists the six admin pages and marks the current one", async ({
   await nav.getByRole("link", { name: "Sign-up settings" }).click();
   await expect(page).toHaveURL("/admin/settings");
   await expect(page.getByRole("heading", { name: "Sign-up settings", level: 1 })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Sign-up settings" })).toHaveAttribute("aria-current", "page");
+  // Social apps is under /admin/settings too, but only its own page marks it.
+  await expect(nav.getByRole("link", { name: "Social apps" })).not.toHaveAttribute("aria-current");
+  await nav.getByRole("link", { name: "Social apps" }).click();
+  await expect(page).toHaveURL("/admin/settings/apps");
+  await expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Social apps" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Sign-up settings" })).not.toHaveAttribute("aria-current");
 });
 
 test("the overview shows the totals and links to the pages", async ({ page }) => {
@@ -641,7 +705,7 @@ test("every admin page tells a non-admin they have no access", async ({ page }) 
   await brain(page, true);
   // brain decides; an admin flag that is stale still gets brain's refusal shown.
   await page.route(/\/v1\/admin\//, (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
-  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps"]) {
     await page.goto(path);
     await expect(main(page).getByRole("alert")).toHaveText("You don't have access to the admin panel.");
     await expect(page.getByRole("table")).toHaveCount(0);
@@ -657,6 +721,7 @@ test("a failed load says so on each page", async ({ page }) => {
     ["/admin/teams", "The teams"],
     ["/admin/waitlist", "The waitlist"],
     ["/admin/settings", "The sign-up settings"],
+    ["/admin/settings/apps", "The social apps"],
   ]) {
     await page.goto(path);
     await expect(main(page).getByRole("alert")).toHaveText(`${what} couldn't be loaded. Something went wrong. Try again in a moment.`);
@@ -673,7 +738,7 @@ test("the tables scroll sideways at phone width instead of widening the page", a
     expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
-  for (const path of ["/admin", "/admin/settings"]) {
+  for (const path of ["/admin", "/admin/settings", "/admin/settings/apps"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -742,4 +807,138 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
   await confirmYou.getByRole("button", { name: "Cancel" }).click();
   await expect(confirmYou).toHaveCount(0);
   await expect(main(page).getByRole("alert")).toContainText("You did not confirm it is you");
+});
+
+const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+
+test("social apps: a banner, then a card for each network with its steps, redirect URL and status", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await brain(page);
+  await page.goto("/admin/settings/apps");
+  await expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible();
+  await expect(main(page)).toContainText(
+    "SocialReins runs without these, but to connect a social account you must create an app on that network and paste its credentials here. Each network needs its own app.",
+  );
+  await expect(main(page).getByRole("heading", { level: 2 })).toHaveText(["Facebook and Instagram", "X", "Google (YouTube and sign-in)"]);
+
+  const meta = card(page, "Facebook and Instagram");
+  await expect(meta).toContainText("Not set up");
+  await expect(meta.getByRole("listitem")).toContainText([/^Create an app at the Facebook and Instagram developer site\.$/, /^When it asks for a redirect URL, paste this one:/, /^Copy the App ID and the App secret/, /^Press Save\./]);
+  await expect(meta.getByRole("link", { name: "Facebook and Instagram developer site" })).toHaveAttribute("href", "https://developers.example.com/meta");
+  await expect(meta.getByText("https://api.example.com/connect/meta/callback")).toBeVisible();
+  await expect(meta.getByLabel("App ID")).toHaveValue("");
+  await expect(meta.getByLabel("App secret")).toHaveAttribute("type", "password");
+  await expect(meta.getByLabel("App secret")).toHaveAttribute("required", "");
+  await expect(meta.getByLabel("Webhook verify token (optional)")).toBeVisible();
+  await expect(meta.getByRole("button", { name: "Remove" })).toHaveCount(0);
+
+  // The server's own settings: the id shows, the secret never, and there is nothing saved here to remove.
+  const x = card(page, "X");
+  await expect(x).toContainText("Set up from the server's settings");
+  await expect(x.getByLabel("Client ID")).toHaveValue("env-x-id");
+  await expect(x.getByLabel("Client secret")).toHaveValue("");
+  await expect(x.getByLabel("Client secret")).toHaveAttribute("required", "");
+  await expect(x.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  await expect(x.getByLabel("Webhook verify token (optional)")).toHaveCount(0);
+
+  // Saved here: the secret box says so, and a blank one is fine. Google's one app takes two redirect URLs.
+  const google = card(page, "Google (YouTube and sign-in)");
+  await expect(google).toContainText("Set up from the admin panel");
+  await expect(google.getByLabel("Client secret")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(google.getByLabel("Client secret")).not.toHaveAttribute("required");
+  await expect(google).toContainText("paste both of these");
+  await expect(google.getByText("https://api.example.com/auth/google/callback")).toBeVisible();
+  await expect(google.getByRole("button", { name: "Remove" })).toBeVisible();
+
+  const copy = meta.getByRole("button", { name: "Copy the redirect URL https://api.example.com/connect/meta/callback" });
+  await copy.click();
+  await expect(copy).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://api.example.com/connect/meta/callback");
+});
+
+test("social apps: saving sends the id and secret, and a blank secret keeps the saved one", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/apps");
+  const x = card(page, "X");
+  await x.getByLabel("Client ID").fill("  new-x-id ");
+  await x.getByRole("button", { name: "Save" }).click();
+  // brain would answer client_secret_required, so the box asks for it before any call.
+  expect(state.appWrites).toEqual([]);
+  await x.getByLabel("Client secret").fill("s3cr3t");
+  await x.getByRole("button", { name: "Save" }).click();
+  await expect(x.getByRole("status")).toHaveText("Saved. X can be connected now.");
+  expect(state.appWrites).toEqual(['PUT x {"client_id":"new-x-id","client_secret":"s3cr3t"}']);
+  await expect(x).toContainText("Set up from the admin panel");
+  await expect(x.getByLabel("Client secret")).toHaveValue("");
+  await expect(x.getByLabel("Client secret")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(x.getByRole("button", { name: "Remove" })).toBeVisible();
+
+  // Only the id changes: the secret is not sent.
+  await x.getByLabel("Client ID").fill("other-id");
+  await x.getByRole("button", { name: "Save" }).click();
+  await expect(x.getByRole("status")).toHaveText("Saved. X can be connected now.");
+  expect(state.appWrites.at(-1)).toBe('PUT x {"client_id":"other-id"}');
+
+  // Meta's webhook verify token goes along only when typed.
+  const meta = card(page, "Facebook and Instagram");
+  await meta.getByLabel("App ID").fill("m-id");
+  await meta.getByLabel("App secret").fill("m-secret");
+  await meta.getByLabel("Webhook verify token (optional)").fill("my-hook-word");
+  await meta.getByRole("button", { name: "Save" }).click();
+  await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
+  expect(state.appWrites.at(-1)).toBe('PUT meta {"client_id":"m-id","client_secret":"m-secret","extra":"my-hook-word"}');
+  await expect(meta.getByLabel("Webhook verify token (optional)")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await meta.getByRole("button", { name: "Save" }).click();
+  await expect(meta.getByRole("status")).toHaveText("Saved. Facebook and Instagram can be connected now.");
+  expect(state.appWrites.at(-1)).toBe('PUT meta {"client_id":"m-id"}');
+});
+
+test("social apps: Remove asks first, then falls back to what the server has", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/apps");
+  const google = card(page, "Google (YouTube and sign-in)");
+  await google.getByRole("button", { name: "Remove" }).click();
+  const ask = page.getByRole("dialog", { name: "Remove the Google (YouTube and sign-in) app?" });
+  await expect(ask).toContainText("The saved credentials are deleted.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(state.appWrites).toEqual([]);
+  await google.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
+  await expect(google.getByRole("status")).toHaveText("Removed.");
+  expect(state.appWrites).toEqual(["DELETE google"]);
+  await expect(google).toContainText("Not set up");
+  await expect(google.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  await expect(google.getByLabel("Client ID")).toHaveValue("");
+});
+
+test("social apps: a stale sign-in and brain's refusals are explained", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/apps");
+  const x = card(page, "X");
+  await x.getByLabel("Client secret").fill("s3cr3t");
+
+  state.appError = { status: 403, error: "reauth_required" };
+  await x.getByRole("button", { name: "Save" }).click();
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(x.getByRole("alert")).toContainText("You did not confirm it is you");
+  // Nothing typed is lost.
+  await expect(x.getByLabel("Client secret")).toHaveValue("s3cr3t");
+
+  state.appError = { status: 422, error: "invalid_client_id" };
+  await x.getByRole("button", { name: "Save" }).click();
+  await expect(x.getByRole("alert")).toHaveText("Check the Client ID. It is one word with no spaces, at most 200 characters.");
+  await expect(x.getByLabel("Client ID")).toHaveAttribute("aria-invalid", "true");
+
+  state.appError = { status: 422, error: "invalid_client_secret" };
+  await x.getByRole("button", { name: "Save" }).click();
+  await expect(x.getByRole("alert")).toHaveText("Check the Client secret. It is one word with no spaces, at most 500 characters.");
+  await expect(x.getByLabel("Client secret")).toHaveAttribute("aria-invalid", "true");
+
+  state.appError = null;
+  await x.getByRole("button", { name: "Save" }).click();
+  await expect(x.getByRole("status")).toHaveText("Saved. X can be connected now.");
+  await expect(x.getByRole("alert")).toHaveCount(0);
 });

@@ -45,6 +45,7 @@ import {
   xPlanSource,
   type XPlan,
 } from "@/lib/connections";
+import { SocialAppsLink } from "@/components/social-apps-link";
 import { joinSet, listSets, setAccountSets, setNames, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
 import { PlatformIcon, platformName, platformOf, platforms } from "@/components/platform-icons";
@@ -209,7 +210,7 @@ function byNetwork(list: Connection[]) {
 
 export function Connections() {
   const { user } = useSession();
-  return <ConnectionsPage canManage={manages(user.current_team.role)} team={user.current_team.name} />;
+  return <ConnectionsPage canManage={manages(user.current_team.role)} team={user.current_team.name} isAdmin={user.is_admin === true} />;
 }
 
 // The accounts a connect just added: the ones that were not in `known`, the ids listed before it. Without that list
@@ -221,7 +222,8 @@ function arrived(list: Connection[], network: string, known: string[] | null) {
   return list.filter((c) => (meta ? c.provider === "facebook" || c.provider === "instagram" : c.provider === network) && Date.now() - Date.parse(c.created_at) < 15 * 60_000);
 }
 
-function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string }) {
+// `isAdmin`: a site admin, who can set up the networks this server has no app for (Social apps in the admin console).
+function ConnectionsPage({ canManage, team, isAdmin }: { canManage: boolean; team: string; isAdmin: boolean }) {
   const [list, setList] = useState<Connection[] | Failure | null>(null);
   const [sets, setSets] = useState<SocialSet[] | Failure | null>(null);
   // The Add account dialog: open on the list of networks, or (`chat`) on Telegram's form to connect that chat again.
@@ -348,7 +350,16 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
             : connectResultText(
                 returned,
                 returned.provider === "meta" ? metaName : (platformOf(returned.provider)?.name ?? returned.provider),
+                isAdmin,
               )}
+          {returned.error === "not_configured" && isAdmin && (
+            <>
+              {" "}
+              <SocialAppsLink className="font-bold underline decoration-2 underline-offset-4">
+                Open Social apps
+              </SocialAppsLink>
+            </>
+          )}
         </p>
       )}
       {picking && <MetaPicker team={team} onConnected={() => connectedTo("facebook")} />}
@@ -524,6 +535,7 @@ function ConnectionsPage({ canManage, team }: { canManage: boolean; team: string
           connected={Array.isArray(list) ? list : []}
           loaded={Array.isArray(list)}
           chat={adding.chat}
+          isAdmin={isAdmin}
           onClose={() => setAdding(null)}
           onConnected={connectedTo}
           announce={announce}
@@ -977,6 +989,7 @@ function AddAccount({
   connected,
   loaded,
   chat: startChat,
+  isAdmin,
   onClose,
   onConnected,
   announce,
@@ -986,6 +999,8 @@ function AddAccount({
   loaded: boolean;
   // A Telegram chat to connect again: the dialog opens on Telegram's form with it filled in.
   chat?: string;
+  // A site admin can set up a network this server has no app for; anyone else is told to ask.
+  isAdmin: boolean;
   onClose: () => void;
   // The network an account was connected on, so its tab opens.
   onConnected: (network: string) => void;
@@ -1071,6 +1086,8 @@ function AddAccount({
   }
 
   const known = Array.isArray(providers) ? providers : [];
+  // Some network on the list has no app on this server.
+  const missing = platforms.some((p) => offered(p.id, known) && providerState(p.id, known) === "not_configured");
   return (
     <Modal title={step === "bluesky" ? "Connect Bluesky" : step === "telegram" ? "Connect Telegram" : step === "mastodon" ? "Connect Mastodon" : "Add account"} dialogRef={ref} busy={busy !== null} onClose={onClose}>
       {providers === null ? (
@@ -1089,7 +1106,13 @@ function AddAccount({
               const icon = <PlatformIcon platform={p} className="size-6" />;
               return (
                 <li key={p.id}>
-                  {state !== "available" ? (
+                  {state === "not_configured" && isAdmin ? (
+                    <SocialAppsLink className={`${tile} border-dashed text-ink-soft hover:border-ink`}>
+                      <span className="opacity-60">{icon}</span>
+                      {p.name}
+                      <span className="ml-auto text-xs font-bold underline decoration-2 underline-offset-4">Set up</span>
+                    </SocialAppsLink>
+                  ) : state !== "available" ? (
                     <span className={`${tile} border-dashed text-ink-soft`}>
                       <span className="opacity-60">{icon}</span>
                       {p.name}
@@ -1121,6 +1144,21 @@ function AddAccount({
               );
             })}
           </ul>
+          {missing && (
+            <p className="hint" data-testid="not-set-up">
+              {isAdmin ? (
+                <>
+                  A network marked Set up needs an app of your own first: create it on that network and paste its credentials under{" "}
+                  <SocialAppsLink className="font-bold underline decoration-2 underline-offset-4">
+                    Social apps
+                  </SocialAppsLink>
+                  .
+                </>
+              ) : (
+                "A network marked Not set up needs an app first. Ask the administrator of this server to set it up (Admin console, Social apps)."
+              )}
+            </p>
+          )}
           <p className="hint">
             Facebook and Instagram connect together: you sign in with Facebook, then pick your Pages and linked Instagram professional
             accounts. Connecting an account again renews its sign-in and keeps its posts and sets.

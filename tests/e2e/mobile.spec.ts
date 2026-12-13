@@ -207,6 +207,7 @@ async function brain(page: Page) {
       { id: "t1", name: "Acme", created_at: "2026-10-01T10:00:00Z", members: 3, accounts: 4, posts: 1500, owner_email: "ada@example.com", plan: "automation", plan_status: "active", plan_provider: "comp", storage_used: 1288490189, storage_budget: 5 * 1024 ** 3, storage_budget_override: null },
       { id: "t2", name: "Globex", created_at: "2026-10-02T10:00:00Z", members: 1, accounts: 0, posts: 0, owner_email: null, plan: null, plan_status: null, plan_provider: null, storage_used: 0, storage_budget: 0, storage_budget_override: 0 },
     ] } });
+    if (/\/v1\/admin\/settings\/apps$/.test(p)) return r.fulfill({ json: [{ provider: "meta", name: "Facebook and Instagram", configured: false, source: "none", client_id: null, has_secret: false, id_label: "App ID", secret_label: "App secret", redirect_uri: "https://api.example.com/connect/meta/callback", redirect_uris: ["https://api.example.com/connect/meta/callback"], docs_url: "https://developers.facebook.com/apps", extra: [{ name: "webhook_verify_token", label: "Webhook verify token (optional)", set: false }] }, { provider: "x", name: "X", configured: true, source: "saved", client_id: "x-id", has_secret: true, id_label: "Client ID", secret_label: "Client secret", redirect_uri: "https://api.example.com/connect/x/callback", redirect_uris: ["https://api.example.com/connect/x/callback"], docs_url: "https://developer.x.com", extra: [] }] });
     if (/\/v1\/admin\/settings\/signup$/.test(p)) return r.fulfill({ json: { mode: "closed", domains: [], source: "env" } });
     if (/\/v1\/admin\/waitlist/.test(p)) return r.fulfill({ json: { total: 0, verified: 0, matched: 0, signups: [] } });
     if (/\/v1\/admin\/users/.test(p)) return r.fulfill({ json: { total: 0, users: [] } });
@@ -320,6 +321,7 @@ const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }
   { name: "Docs comments", url: "/docs/cloud/comments", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "Comments on SocialReins Cloud" })).toBeVisible() },
   { name: "Docs inbox", url: "/docs/self-hosted/inbox", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "Inbox: DMs and conversations, self-hosted" })).toBeVisible() },
   { name: "Admin reports", url: "/admin/reports", ready: async (page) => expect(page.getByRole("heading", { name: "Page reports", level: 1 })).toBeVisible() },
+  { name: "Admin social apps", url: "/admin/settings/apps", ready: async (page) => expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible() },
   { name: "Admin teams", url: "/admin/teams", ready: async (page) => expect(page.getByRole("heading", { name: "Teams", level: 1 })).toBeVisible() },
 ];
 

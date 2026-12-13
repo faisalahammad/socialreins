@@ -167,7 +167,7 @@ export function connectResult(search: string): ConnectResult | null {
   return error ? { provider, error } : null;
 }
 
-export function connectResultText({ provider, error }: ConnectResult, name: string): string {
+export function connectResultText({ provider, error }: ConnectResult, name: string, admin = false): string {
   const platform = name || "the platform";
   switch (error) {
     case null:
@@ -188,7 +188,7 @@ export function connectResultText({ provider, error }: ConnectResult, name: stri
             ? "Allow everything when Pinterest asks, it is all needed to see your boards and create pins."
           : "Tick every permission when YouTube asks, they are all needed to upload and delete videos.";
     case "not_configured":
-      return `${platform} isn't set up on this server.`;
+      return notSetUpText(platform, admin);
     case "unauthorized":
       return `Your session ended. Sign in again, then connect ${platform}.`;
     case "forbidden":
@@ -210,6 +210,14 @@ export function connectResultText({ provider, error }: ConnectResult, name: stri
     default:
       return `Something went wrong connecting ${platform}. Try again.`;
   }
+}
+
+// What to say about a network this server has no app for: connecting needs an app made at that network, with its credentials
+// pasted in the admin console (Social apps). A site admin can do it; anyone else is told whom to ask.
+export function notSetUpText(platform: string, admin: boolean): string {
+  return admin
+    ? `${platform} isn't set up on this server yet. Create an app on ${platform} and paste its credentials under Social apps.`
+    : `${platform} isn't set up on this server yet. Ask the administrator of this server to set up ${platform} (Admin console, Social apps).`;
 }
 
 export type ProviderState = "available" | "coming_soon" | "not_configured";
