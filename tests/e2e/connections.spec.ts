@@ -124,16 +124,19 @@ test("a site admin of a server that is not set up sees the setup banner on the a
         : { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" },
     }),
   );
+  await page.route("**/v1/admin/server-settings", (route) =>
+    route.fulfill({ json: { groups: [{ group: "email", label: "Email", help: "", configured: false, provider: "log", settings: [] }] } }),
+  );
   await page.route("**/v1/admin/settings/apps", (route) =>
     route.fulfill({ json: [{ provider: "x", name: "X", configured: false, source: "none", client_id: null, has_secret: false, id_label: "Client ID", secret_label: "Client secret", redirect_uri: "https://api.example.com/connect/x/callback", redirect_uris: ["https://api.example.com/connect/x/callback"], docs_url: "https://developer.x.com", extra: [] }] }),
   );
   await page.goto("/connections");
   const banner = page.getByTestId("setup-banner");
-  await expect(banner).toContainText("Your server is not fully set up yet: 2 steps left.");
+  await expect(banner).toContainText("Your server is not fully set up yet: 3 steps left.");
   await expect(banner.getByRole("link", { name: "Set up your server" })).toHaveAttribute("href", "/admin");
   named = true;
   await page.reload();
-  await expect(page.getByTestId("setup-banner")).toContainText("1 step left.");
+  await expect(page.getByTestId("setup-banner")).toContainText("2 steps left.");
 });
 
 test("a member who is not a site admin never sees the setup banner", async ({ page }) => {

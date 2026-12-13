@@ -299,3 +299,46 @@ export const adminSourceText: Record<AdminSource, string> = {
 };
 
 export const ADMINS_PATH = "/admin/admins";
+
+// The server settings an admin can save here instead of environment variables (brain's `/v1/admin/server-settings`), by group.
+// `source`: "saved" once set here, "env" while the value comes from the server's own settings, "none" before either. A secret is
+// never returned: `value` is null and `has_value` says one is in use. `restart`: only takes effect after the server restarts.
+export type ServerSetting = {
+  key: string;
+  label: string;
+  help: string;
+  secret: boolean;
+  env: string;
+  restart: boolean;
+  source: "saved" | "env" | "none";
+  has_value: boolean;
+  value: string | null;
+};
+// The email group also says whether a mail provider is set up (`provider`: "resend", "smtp" or "log", where mail only goes to the log).
+export type ServerSettingGroup = { group: string; label: string; help: string; configured?: boolean; provider?: "resend" | "smtp" | "log"; settings: ServerSetting[] };
+export type ServerSettings = { groups: ServerSettingGroup[] };
+export const getServerSettings = () => api<ServerSettings>("/v1/admin/server-settings");
+// Saves several together, all or none, and applies them at once. A blank value clears a setting that is not a secret and keeps a secret.
+// Needs a sign-in from the last 10 minutes (`api` asks the person to confirm and sends it again).
+export const saveServerSettings = (values: Record<string, string>) => api<ServerSettings>("/v1/admin/server-settings", "PUT", { values });
+// The saved value goes; the server's own setting applies again.
+export const removeServerSetting = (key: string) => api<ServerSettings>(`/v1/admin/server-settings/${encodeURIComponent(key)}`, "DELETE");
+export const sendTestMail = (to: string) => api<{ ok: boolean }>("/v1/admin/server-settings/email/test", "POST", { to: to.trim() });
+
+export const groupOf = (s: ServerSettings, group: string) => s.groups.find((g) => g.group === group) ?? null;
+export const EMAIL_PATH = "/admin/settings/email";
+
+export const mailProviderText: Record<NonNullable<ServerSettingGroup["provider"]>, string> = {
+  resend: "Sending mail through Resend",
+  smtp: "Sending mail through your own mail server",
+  log: "Not set up: sign-in links are only written to the server's log",
+};
+
+// What a Save sends: the address always (a blank one clears it); a secret only once something was typed, so a save that does not
+// touch it keeps what is saved.
+export function emailBody(from: string, resendKey: string, smtpUrl: string): Record<string, string> {
+  const values: Record<string, string> = { "mail.from": from.trim() };
+  if (resendKey.trim()) values["mail.resend_api_key"] = resendKey.trim();
+  if (smtpUrl.trim()) values["mail.smtp_url"] = smtpUrl.trim();
+  return values;
+}

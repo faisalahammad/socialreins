@@ -72,6 +72,36 @@ const socialApps = () => [
   }),
 ];
 
+const mailSetting = (key: string, label: string, secret: boolean, env: string, more: Record<string, unknown> = {}) => ({
+  key,
+  label,
+  help: `Help for ${label}.`,
+  secret,
+  env,
+  restart: false,
+  source: "none",
+  has_value: false,
+  value: null as string | null,
+  ...more,
+});
+// The email group brain lists: the key and the mail server address are secrets (never returned), the address is plain.
+const emailGroup = (provider: "resend" | "smtp" | "log", more: Record<string, Record<string, unknown>> = {}) => ({
+  groups: [
+    {
+      group: "email",
+      label: "Email",
+      help: "Mail.",
+      configured: provider !== "log",
+      provider,
+      settings: [
+        mailSetting("mail.resend_api_key", "Resend API key", true, "RESEND_API_KEY", more.key ?? {}),
+        mailSetting("mail.smtp_url", "SMTP address", true, "SMTP_URL", more.smtp ?? {}),
+        mailSetting("mail.from", "Send mail from", false, "MAIL_FROM", more.from ?? {}),
+      ],
+    },
+  ],
+});
+
 const serverAdmins = [
   { email: "me@example.com", source: "env", removable: false },
   { email: "owner@example.com", source: "owner", removable: false },
@@ -106,6 +136,11 @@ async function brain(page: Page, isAdmin = true) {
     admins: { admins: [...serverAdmins, { email: "ann@example.com", source: "saved", removable: true }], notice: null as string | null },
     adminWrites: [] as string[],
     adminError: null as { status: number; error: string } | null,
+    // The server settings brain lists (mail is set up, so nothing is left to set up), each write as "PUT {json}", "DELETE key" or
+    // "TEST to", and the refusal to give next.
+    mailSettings: emailGroup("resend", { key: { source: "env", has_value: true }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
+    settingWrites: [] as string[],
+    settingError: null as { status: number; error: string } | null,
   };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me(isAdmin) }));
   await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
@@ -191,6 +226,31 @@ async function brain(page: Page, isAdmin = true) {
     state.settings = { ...req.postDataJSON(), source: "saved" };
     return route.fulfill({ json: state.settings });
   });
+  await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === "GET") return route.fulfill({ json: state.mailSettings });
+    const body = req.postDataJSON();
+    state.settingWrites.push(
+      req.method() === "PUT" ? `PUT ${JSON.stringify(body.values)}` : req.method() === "DELETE" ? `DELETE ${decodeURIComponent(path.split("/").pop()!)}` : `TEST ${body.to}`,
+    );
+    if (state.settingError) return route.fulfill({ status: state.settingError.status, json: { error: state.settingError.error } });
+    if (req.method() === "POST") return route.fulfill({ json: { ok: true } });
+    const email = state.mailSettings.groups[0];
+    const values: Record<string, string> = req.method() === "PUT" ? body.values : {};
+    const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
+    const settings = email.settings.map((x) => {
+      if (x.key === removed) return { ...x, source: "none", has_value: false, value: null };
+      const v = values[x.key];
+      if (v === undefined) return x;
+      if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
+      return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
+    });
+    const has = (k: string) => settings.find((x) => x.key === k)!.has_value;
+    const provider = has("mail.resend_api_key") ? "resend" : has("mail.smtp_url") ? "smtp" : "log";
+    state.mailSettings = { groups: [{ ...email, configured: provider !== "log", provider, settings }] } as typeof state.mailSettings;
+    return route.fulfill({ json: state.mailSettings });
+  });
   await page.route(/\/v1\/admin\/admins(\/[^/]+)?$/, (route) => {
     const req = route.request();
     if (req.method() === "GET") return route.fulfill({ json: state.admins });
@@ -268,11 +328,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the eight admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the nine admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -732,7 +792,7 @@ test("every admin page tells a non-admin they have no access", async ({ page }) 
   await brain(page, true);
   // brain decides; an admin flag that is stale still gets brain's refusal shown.
   await page.route(/\/v1\/admin\//, (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
-  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps", "/admin/admins"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps", "/admin/settings/email", "/admin/admins"]) {
     await page.goto(path);
     await expect(main(page).getByRole("alert")).toHaveText("You don't have access to the admin panel.");
     await expect(page.getByRole("table")).toHaveCount(0);
@@ -749,6 +809,7 @@ test("a failed load says so on each page", async ({ page }) => {
     ["/admin/waitlist", "The waitlist"],
     ["/admin/settings", "The sign-up settings"],
     ["/admin/settings/apps", "The social apps"],
+    ["/admin/settings/email", "The email settings"],
     ["/admin/admins", "The admins"],
   ]) {
     await page.goto(path);
@@ -766,7 +827,7 @@ test("the tables scroll sideways at phone width instead of widening the page", a
     expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
-  for (const path of ["/admin", "/admin/settings", "/admin/settings/apps", "/admin/admins"]) {
+  for (const path of ["/admin", "/admin/settings", "/admin/settings/apps", "/admin/settings/email", "/admin/admins"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -1048,16 +1109,19 @@ test("the admin home lists what a new server still needs, each step with its pag
   const state = await brain(page);
   state.admins = { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" };
   state.apps = state.apps.map((a) => ({ ...a, configured: false, source: "none" }));
+  state.mailSettings = emailGroup("log");
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(2);
+  await expect(steps).toHaveCount(3);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
-  await expect(steps.nth(1)).toContainText("Set up a social network");
-  await expect(steps.nth(1).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/apps");
+  await expect(steps.nth(1)).toContainText("Set up email");
+  await expect(steps.nth(1).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/email");
+  await expect(steps.nth(2)).toContainText("Set up a social network");
+  await expect(steps.nth(2).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/apps");
   // Naming an admin ticks the first step, and a network with an app the second.
   await steps.nth(0).getByRole("link", { name: /Set up/ }).click();
   await page.getByLabel("Email address").fill("me@example.com");
@@ -1066,6 +1130,7 @@ test("the admin home lists what a new server still needs, each step with its pag
   await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Overview" }).click();
   await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(0)).toContainText("Done");
   await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(1)).toContainText("Needs setup");
+  await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(2)).toContainText("Needs setup");
 });
 
 test("the admin home says so when everything is set up", async ({ page }) => {
@@ -1073,5 +1138,92 @@ test("the admin home says so when everything is set up", async ({ page }) => {
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list).toContainText("Everything this server needs is set up.");
-  await expect(list.getByRole("listitem")).toContainText(["Done", "Done"]);
+  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done"]);
+});
+
+test("email: how mail goes now, the steps, and which values come from the server", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/settings/email");
+  await expect(page.getByRole("heading", { name: "Email", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("mail-status")).toHaveText("Sending mail through Resend");
+  await expect(page.getByRole("link", { name: "resend.com" })).toHaveAttribute("href", "https://resend.com");
+  await expect(page.getByLabel("Resend API key")).toHaveValue("");
+  await expect(page.getByLabel("Resend API key")).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("Resend API key")).toHaveAttribute("placeholder", "Set in the server's settings. Paste one to replace it.");
+  await expect(page.getByLabel("Send mail from")).toHaveValue("Env <env@example.com>");
+  // Nothing is saved here yet, so there is nothing to remove.
+  await expect(page.getByRole("button", { name: /^Remove the saved/ })).toHaveCount(0);
+});
+
+test("email: saving a key and an address turns mail on, and the key is never sent back", async ({ page }) => {
+  const state = await brain(page);
+  state.mailSettings = emailGroup("log");
+  await page.goto("/admin/settings/email");
+  await expect(page.getByTestId("mail-status")).toContainText("Not set up");
+  await expect(page.getByRole("button", { name: "Send test email" })).toBeDisabled();
+  await page.getByLabel("Resend API key").fill(" re_live_123 ");
+  await page.getByLabel("Send mail from").fill(" Hi <hi@example.com> ");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Mail uses these settings now.");
+  expect(state.settingWrites).toEqual(['PUT {"mail.from":"Hi <hi@example.com>","mail.resend_api_key":"re_live_123"}']);
+  await expect(page.getByTestId("mail-status")).toHaveText("Sending mail through Resend");
+  await expect(page.getByLabel("Resend API key")).toHaveValue("");
+  await expect(page.getByLabel("Resend API key")).toHaveAttribute("placeholder", "Saved. Leave blank to keep it.");
+  await expect(page.getByLabel("Send mail from")).toHaveValue("Hi <hi@example.com>");
+  // Only the address changes: the key is not sent.
+  await page.getByLabel("Send mail from").fill("Other <other@example.com>");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  expect(state.settingWrites.at(-1)).toBe('PUT {"mail.from":"Other <other@example.com>"}');
+  await expect(page.getByRole("button", { name: "Send test email" })).toBeEnabled();
+});
+
+test("email: a saved key can be removed after asking, which turns mail back to the log", async ({ page }) => {
+  const state = await brain(page);
+  state.mailSettings = emailGroup("resend", { key: { source: "saved", has_value: true }, from: { source: "saved", has_value: true, value: "hi@example.com" } });
+  await page.goto("/admin/settings/email");
+  await page.getByRole("button", { name: "Remove the saved Resend key" }).click();
+  const ask = page.getByRole("dialog", { name: "Remove the saved Resend key?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(state.settingWrites).toEqual([]);
+  await page.getByRole("button", { name: "Remove the saved Resend key" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
+  await expect(page.getByTestId("mail-status")).toContainText("Not set up");
+  expect(state.settingWrites).toEqual(["DELETE mail.resend_api_key"]);
+});
+
+test("email: the test email goes to the admin's own address by default and says how it went", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/email");
+  await expect(page.getByLabel("Send it to")).toHaveValue("me@example.com");
+  await page.getByRole("button", { name: "Send test email" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Test email sent" })).toContainText("Test email sent to me@example.com. Check that inbox");
+  expect(state.settingWrites).toEqual(["TEST me@example.com"]);
+
+  state.settingError = { status: 502, error: "mail_failed" };
+  await page.getByLabel("Send it to").fill("you@example.com");
+  await page.getByRole("button", { name: "Send test email" }).click();
+  await expect(main(page).getByRole("alert")).toContainText("The mail provider did not take the test email.");
+});
+
+test("email: a stale sign-in and brain's refusals are explained, and nothing typed is lost", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/email");
+  await page.getByLabel("Resend API key").fill("re_live_123");
+  state.settingError = { status: 403, error: "reauth_required" };
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("You did not confirm it is you");
+  await expect(page.getByLabel("Resend API key")).toHaveValue("re_live_123");
+
+  state.settingError = { status: 422, error: "mail_from_required" };
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toHaveText("Add the address mail comes from. Your mail provider needs it.");
+  await expect(page.getByLabel("Send mail from")).toHaveAttribute("aria-invalid", "true");
+
+  state.settingError = { status: 422, error: "invalid_value" };
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("Check what you typed.");
 });

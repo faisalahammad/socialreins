@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  EMAIL_PATH,
+  emailBody,
+  getServerSettings,
+  groupOf,
+  mailProviderText,
+  removeServerSetting,
+  saveServerSettings,
+  sendTestMail,
   addAdmin,
   ADMINS_PATH,
   adminSourceText,
@@ -316,5 +324,67 @@ describe("admin admins", () => {
     expect(Object.keys(adminSourceText).sort()).toEqual(["env", "first_user", "owner", "saved"]);
     expect(adminSourceText.first_user).toBe("The first account on this server");
     expect(ADMINS_PATH).toBe("/admin/admins");
+  });
+});
+
+describe("admin server settings", () => {
+  const all = {
+    groups: [
+      {
+        group: "email",
+        label: "Email",
+        help: "",
+        configured: false,
+        provider: "log",
+        settings: [{ key: "mail.from", label: "Send mail from", help: "", secret: false, env: "MAIL_FROM", restart: false, source: "none", has_value: false, value: null }],
+      },
+    ],
+  };
+
+  it("reads the settings, and finds a group", async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json(all));
+    vi.stubGlobal("fetch", fetch);
+    const got = await getServerSettings();
+    expect(got).toEqual(all);
+    expect(fetch).toHaveBeenCalledWith(`${apiUrl}/v1/admin/server-settings`, expect.objectContaining({ credentials: "include" }));
+    if (typeof got === "string") throw new Error("failed");
+    expect(groupOf(got, "email")?.label).toBe("Email");
+    expect(groupOf(got, "storage")).toBeNull();
+  });
+
+  it("saves values together, removes one by its key, and sends a test mail with the address trimmed", async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json(all));
+    vi.stubGlobal("fetch", fetch);
+    await saveServerSettings({ "mail.from": "a@example.com" });
+    expect(fetch).toHaveBeenLastCalledWith(
+      `${apiUrl}/v1/admin/server-settings`,
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ values: { "mail.from": "a@example.com" } }) }),
+    );
+    await removeServerSetting("mail.resend_api_key");
+    expect(fetch).toHaveBeenLastCalledWith(`${apiUrl}/v1/admin/server-settings/mail.resend_api_key`, expect.objectContaining({ method: "DELETE" }));
+    await sendTestMail("  me@example.com ");
+    expect(fetch).toHaveBeenLastCalledWith(
+      `${apiUrl}/v1/admin/server-settings/email/test`,
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ to: "me@example.com" }) }),
+    );
+  });
+
+  it.each(["reauth_required", "invalid_value", "mail_from_required", "mail_not_configured", "mail_failed"])("keeps brain's %s", async (error) => {
+    const status = error === "reauth_required" ? 403 : error === "mail_failed" ? 502 : 422;
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ error }, { status }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await saveServerSettings({ "mail.from": "a@example.com" })).toBe(error);
+  });
+
+  it("sends the address always and a secret only once it was typed", () => {
+    expect(emailBody(" Hi <hi@example.com> ", "", "")).toEqual({ "mail.from": "Hi <hi@example.com>" });
+    expect(emailBody("", " re_key ", "")).toEqual({ "mail.from": "", "mail.resend_api_key": "re_key" });
+    expect(emailBody("a@example.com", "", " smtps://u:p@h ")).toEqual({ "mail.from": "a@example.com", "mail.smtp_url": "smtps://u:p@h" });
+  });
+
+  it("says what mail does now, and has a page address", () => {
+    expect(Object.keys(mailProviderText).sort()).toEqual(["log", "resend", "smtp"]);
+    expect(mailProviderText.log).toMatch(/Not set up/);
+    expect(EMAIL_PATH).toBe("/admin/settings/email");
   });
 });

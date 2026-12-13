@@ -100,6 +100,7 @@ const adminNav: NavGroup[] = [
       // Social apps lives under /admin/settings too, so this one is active on its own address only.
       { href: "/admin/settings", label: "Sign-up settings", icon: "settings", exact: true },
       { href: "/admin/settings/apps", label: "Social apps", icon: "settings" },
+      { href: "/admin/settings/email", label: "Email", icon: "settings" },
       { href: "/admin/admins", label: "Admins", icon: "user" },
     ],
   },

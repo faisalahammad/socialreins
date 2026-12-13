@@ -1,4 +1,4 @@
-import { ADMINS_PATH, SOCIAL_APPS_PATH, type AdminList, type SocialApp } from "@/lib/admin";
+import { ADMINS_PATH, EMAIL_PATH, SOCIAL_APPS_PATH, groupOf, type AdminList, type ServerSettings, type SocialApp } from "@/lib/admin";
 
 // "Set up your server": what a new install still needs, one step each, shown to site admins on the admin home and as a banner
 // in the app until the required ones are done. A later settings group (email, storage, AI, billing) adds its step here.
@@ -13,7 +13,7 @@ export type SetupStep = {
   required: boolean;
 };
 
-export function setupSteps(admins: AdminList, apps: SocialApp[]): SetupStep[] {
+export function setupSteps(admins: AdminList, apps: SocialApp[], settings: ServerSettings): SetupStep[] {
   return [
     {
       id: "admins",
@@ -21,6 +21,14 @@ export function setupSteps(admins: AdminList, apps: SocialApp[]): SetupStep[] {
       text: "Until you name an admin, the first account on the server is the admin. Add your own email, and anyone who should help.",
       done: admins.notice !== "first_user",
       href: ADMINS_PATH,
+      required: true,
+    },
+    {
+      id: "email",
+      title: "Set up email",
+      text: "So sign-in links and notices are emailed. Until then, sign-in links are only written to the server's log.",
+      done: groupOf(settings, "email")?.configured === true,
+      href: EMAIL_PATH,
       required: true,
     },
     {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { listAdmins, listSocialApps } from "@/lib/admin";
+import { getServerSettings, listAdmins, listSocialApps } from "@/lib/admin";
 import { isFailure } from "@/components/team-ui";
 import { setupLeft, setupSteps, type SetupStep } from "@/lib/setup";
 
@@ -12,8 +12,8 @@ let cache: Promise<SetupStep[] | null> | null = null;
 const listeners = new Set<() => void>();
 
 function load(): Promise<SetupStep[] | null> {
-  cache ??= Promise.all([listAdmins(), listSocialApps()]).then(([admins, apps]) =>
-    isFailure(admins) || isFailure(apps) ? null : setupSteps(admins, apps),
+  cache ??= Promise.all([listAdmins(), listSocialApps(), getServerSettings()]).then(([admins, apps, settings]) =>
+    isFailure(admins) || isFailure(apps) || isFailure(settings) ? null : setupSteps(admins, apps, settings),
   );
   return cache;
 }
