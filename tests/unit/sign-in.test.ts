@@ -12,7 +12,7 @@ describe("getProviders", () => {
   it("reads /auth/providers with credentials", async () => {
     const fetch = vi.fn(async () => Response.json({ google: true }));
     vi.stubGlobal("fetch", fetch);
-    expect(await getProviders()).toEqual({ google: true, turnstileSiteKey: null, signup: null });
+    expect(await getProviders()).toEqual({ google: true, turnstileSiteKey: null, signup: null, mail: null });
     expect(call(fetch, 0)[0]).toBe(`${apiUrl}/auth/providers`);
     expect(call(fetch, 0)[1]).toMatchObject({ credentials: "include" });
   });
@@ -25,7 +25,7 @@ describe("getProviders", () => {
       reply(500),
     ]) {
       vi.stubGlobal("fetch", fetch);
-      expect(await getProviders(0)).toEqual({ google: false, turnstileSiteKey: null, signup: null });
+      expect(await getProviders(0)).toEqual({ google: false, turnstileSiteKey: null, signup: null, mail: null });
       expect(fetch).toHaveBeenCalledTimes(1);
     }
   });
@@ -43,21 +43,28 @@ describe("getProviders", () => {
 
   it("reads the Turnstile site key, null when off or not a string", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ google: false, turnstile_site_key: "0xKEY" })));
-    expect(await getProviders(0)).toEqual({ google: false, turnstileSiteKey: "0xKEY", signup: null });
+    expect(await getProviders(0)).toEqual({ google: false, turnstileSiteKey: "0xKEY", signup: null, mail: null });
     for (const key of [null, "", 7]) {
       vi.stubGlobal("fetch", vi.fn(async () => Response.json({ google: true, turnstile_site_key: key })));
-      expect(await getProviders(0)).toEqual({ google: true, turnstileSiteKey: null, signup: null });
+      expect(await getProviders(0)).toEqual({ google: true, turnstileSiteKey: null, signup: null, mail: null });
+    }
+  });
+
+  it("reads whether sign-in links are emailed, null when brain does not say", async () => {
+    for (const [sent, want] of [[false, false], [true, true], ["no", null], [undefined, null]] as const) {
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ google: false, mail: sent })));
+      expect((await getProviders(0)).mail).toBe(want);
     }
   });
 
   it("retries a network failure once", async () => {
     let fetch = vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(Response.json({ google: true }));
     vi.stubGlobal("fetch", fetch);
-    expect(await getProviders(0)).toEqual({ google: true, turnstileSiteKey: null, signup: null });
+    expect(await getProviders(0)).toEqual({ google: true, turnstileSiteKey: null, signup: null, mail: null });
     expect(fetch).toHaveBeenCalledTimes(2);
     fetch = vi.fn().mockRejectedValue(new TypeError("offline"));
     vi.stubGlobal("fetch", fetch);
-    expect(await getProviders(0)).toEqual({ google: false, turnstileSiteKey: null, signup: null });
+    expect(await getProviders(0)).toEqual({ google: false, turnstileSiteKey: null, signup: null, mail: null });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -69,7 +76,7 @@ describe("getProviders", () => {
     await vi.advanceTimersByTimeAsync(1999);
     expect(fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
-    expect(await pending).toEqual({ google: true, turnstileSiteKey: null, signup: null });
+    expect(await pending).toEqual({ google: true, turnstileSiteKey: null, signup: null, mail: null });
     vi.useRealTimers();
   });
 

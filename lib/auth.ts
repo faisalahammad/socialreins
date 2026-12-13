@@ -545,11 +545,12 @@ async function once<T>(path: string, method: string, body: unknown, ms: number):
 }
 
 export type SignupMode = "open" | "closed" | "domains";
-export type Providers = { google: boolean; turnstileSiteKey: string | null; signup: SignupMode | null };
+export type Providers = { google: boolean; turnstileSiteKey: string | null; signup: SignupMode | null; mail: boolean | null };
 
 // Sign-in methods this brain offers besides email links and passkeys; self-hosters may skip Google.
 // turnstileSiteKey is null when brain has Turnstile off, so forms submit without a token.
 // signup is the admin's sign-up setting, null when brain is older or can't say (the page then says nothing about it).
+// mail is false when sign-in links are only written to the server's log (no mail provider yet), null when brain is older or can't say.
 // A network failure is retried once after `retryMs`; any answer from brain, even an error, is final.
 export async function getProviders(retryMs = 2000): Promise<Providers> {
   let res = await request("/auth/providers");
@@ -557,7 +558,7 @@ export async function getProviders(retryMs = 2000): Promise<Providers> {
     await new Promise((done) => setTimeout(done, retryMs));
     res = await request("/auth/providers");
   }
-  if (typeof res === "string" || !res.ok) return { google: false, turnstileSiteKey: null, signup: null };
+  if (typeof res === "string" || !res.ok) return { google: false, turnstileSiteKey: null, signup: null, mail: null };
   const body = await res.json().catch(() => null);
   const key: unknown = body?.turnstile_site_key;
   const signup: unknown = body?.signup;
@@ -565,6 +566,7 @@ export async function getProviders(retryMs = 2000): Promise<Providers> {
     google: body?.google === true,
     turnstileSiteKey: typeof key === "string" && key ? key : null,
     signup: signup === "open" || signup === "closed" || signup === "domains" ? signup : null,
+    mail: typeof body?.mail === "boolean" ? body.mail : null,
   };
 }
 

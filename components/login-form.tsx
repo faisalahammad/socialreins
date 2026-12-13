@@ -76,6 +76,7 @@ export function LoginForm({
   const login = mode === "login";
   const [google, setGoogle] = useState(false);
   const [signup, setSignup] = useState<SignupMode | null>(null);
+  const [mail, setMail] = useState<boolean | null>(null);
   const [passkey, setPasskey] = useState<"idle" | "pending" | Failure | "cancelled">("idle");
   // Only known after hydration, so the server HTML never shows a button the browser can't use.
   const passkeys = useSyncExternalStore(noSubscribe, hasWebAuthn, () => false);
@@ -85,6 +86,7 @@ export function LoginForm({
     getProviders().then((p) => {
       setGoogle(p.google);
       setSignup(p.signup);
+      setMail(p.mail);
     });
   }, []);
 
@@ -114,6 +116,12 @@ export function LoginForm({
             join the waitlist
           </Link>{" "}
           and we&apos;ll email you an invite.
+        </p>
+      )}
+      {mail === false && (
+        <p role="note" className="waitlist-done" data-testid="mail-off">
+          Email is not set up on this server, so sign-in links are not emailed. Ask the administrator of this server to set up email. An
+          administrator can find the link in the server&apos;s log until then.
         </p>
       )}
       {linkError !== null && !tried && (

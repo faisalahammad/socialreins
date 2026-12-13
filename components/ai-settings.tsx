@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { TeamLink } from "@/components/team-link";
+import { AdminLink } from "@/components/admin-link";
+import { AI_PATH } from "@/lib/admin";
 import { manages } from "@/lib/teams";
 import { getAi, keyInput, MAX_VOICE, removeAiKey, saveAi, setAiKey, testAiKey, testText, usageText, writeVoice, type AiKey, type AiSettings, type Provider, type ReplyMode, type Source } from "@/lib/ai";
 import { isFailure, linkButton, Status, useAction } from "@/components/team-ui";
@@ -96,6 +98,7 @@ function ReadOnly({ s }: { s: AiSettings }) {
 }
 
 function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) => void }) {
+  const { user } = useSession();
   const [source, setSource] = useState<Source>(s.source);
   const [tone, setTone] = useState(s.tone ?? "");
   const [mode, setMode] = useState<ReplyMode>(s.features.comment_replies.mode);
@@ -132,7 +135,21 @@ function SettingsForm({ s, onSaved }: { s: AiSettings; onSaved: (s: AiSettings) 
                 <input type="radio" name="ai-source" className="mt-1" checked={source === x.value} disabled={busy || unavailable} onChange={() => setSource(x.value)} />
                 <span className="grid gap-0.5">
                   <span className="font-bold">{x.label}</span>
-                  <span className="hint">{unavailable ? "Not set up on this server." : x.text}</span>
+                  <span className="hint">
+                    {!unavailable ? (
+                      x.text
+                    ) : user.is_admin ? (
+                      <>
+                        AI is not set up on this server.{" "}
+                        <AdminLink href={AI_PATH} className="font-bold underline decoration-2 underline-offset-4">
+                          Add an AI key in the admin console
+                        </AdminLink>
+                        .
+                      </>
+                    ) : (
+                      "AI is not set up on this server. Ask the administrator of this server to set up AI."
+                    )}
+                  </span>
                 </span>
               </label>
             );

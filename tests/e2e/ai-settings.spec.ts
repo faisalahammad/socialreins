@@ -2,23 +2,24 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 type Role = "owner" | "admin" | "member";
-const me = (role: Role) => ({
+const me = (role: Role, admin = false) => ({
   id: "u-me",
   email: "me@example.com",
   name: "Me",
   username: null,
   current_team: { id: "t1", name: "Acme", code: "acme22", role },
+  is_admin: admin,
 });
 type Key = { provider: string; base_url: string | null; model: string | null; last4: string; updated_at: string };
 
 // A small in-memory brain for the AI settings and the team key: what each PUT sends is kept, and a saved key makes the source "own", as brain does.
-async function brain(page: Page, role: Role, opts: { reauth?: boolean; examples?: number } = {}) {
+async function brain(page: Page, role: Role, opts: { reauth?: boolean; examples?: number; admin?: boolean; noOurs?: boolean } = {}) {
   const state = {
     settings: {
       source: "off",
       tone: null as string | null,
       features: { comment_replies: { mode: "off", skip_handled: true } },
-      ours_available: true,
+      ours_available: !opts.noOurs,
       metered: false,
       usage: null as { used: number; cap: number } | null,
       key: null as Key | null,
@@ -32,7 +33,7 @@ async function brain(page: Page, role: Role, opts: { reauth?: boolean; examples?
     keys: [] as unknown[],
     tests: 0,
   };
-  await page.route("**/auth/me", (route) => route.fulfill({ json: me(role) }));
+  await page.route("**/auth/me", (route) => route.fulfill({ json: me(role, opts.admin) }));
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [] }));
   await page.route(/\/v1\/team\/ai$/, (route) => {
     const req = route.request();
@@ -158,6 +159,23 @@ test("automatic replies skip handled comments by default and link to their autom
   await expect(page.getByRole("status")).toHaveText("Saved the AI settings.");
   expect(state.puts.at(-1)).toMatchObject({ features: { comment_replies: { mode: "auto", skip_handled: false } } });
   await expect(page.getByRole("link", { name: "AI comment replies" })).toHaveAttribute("href", "/t/acme22/automations/7");
+});
+
+test("a site admin on a server with no AI key is sent to the admin console", async ({ page }) => {
+  await brain(page, "owner", { admin: true, noOurs: true });
+  await page.goto("/ai");
+  const ours = page.getByRole("radio", { name: /SocialReins AI/ });
+  await expect(ours).toBeDisabled();
+  await expect(page.getByText("AI is not set up on this server.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add an AI key in the admin console" })).toHaveAttribute("href", "/admin/settings/ai");
+});
+
+test("anyone else on a server with no AI key is told to ask the administrator", async ({ page }) => {
+  await brain(page, "owner", { noOurs: true });
+  await page.goto("/ai");
+  await expect(page.getByRole("radio", { name: /SocialReins AI/ })).toBeDisabled();
+  await expect(page.getByText("Ask the administrator of this server to set up AI.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add an AI key in the admin console" })).toHaveCount(0);
 });
 
 test("an own compatible key is saved without echoing it, tested and removed", async ({ page }) => {

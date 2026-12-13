@@ -183,3 +183,19 @@ test("sign up says plainly when sign-up is closed and points to the waitlist, an
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByText("Sign-up is closed")).toHaveCount(0);
 });
+
+test("a server whose mail only goes to its log says so on the sign-in page", async ({ page }) => {
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, mail: false } }));
+  await page.goto("/login");
+  await expect(page.getByTestId("mail-off")).toContainText("Email is not set up on this server");
+  await expect(page.getByTestId("mail-off")).toContainText("Ask the administrator of this server to set up email.");
+});
+
+test("no mail note when mail works or brain does not say", async ({ page }) => {
+  for (const json of [{ google: false, mail: true }, { google: false }]) {
+    await page.route("**/auth/providers", (route) => route.fulfill({ json }));
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("mail-off")).toHaveCount(0);
+  }
+});
