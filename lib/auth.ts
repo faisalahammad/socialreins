@@ -147,6 +147,8 @@ export const codes = [
   "invalid_client_id",
   "invalid_client_secret",
   "invalid_extra",
+  "set_by_server",
+  "last_admin",
   "client_secret_required",
   "invalid_storage_budget",
   "too_many_sets",

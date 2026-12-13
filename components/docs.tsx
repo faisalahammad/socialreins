@@ -116,7 +116,7 @@ function Start({ mode }: { mode: Mode }) {
           <C>WEB_URL</C> and <C>BRAIN_URL</C>: where people will reach the app and the API. The defaults, <C>http://localhost:3000</C> and <C>http://localhost:8080</C>, work on your own machine.
         </li>
         <li>
-          For a personal install, set <C>REGISTRATION_DISABLED=true</C> and <C>OWNER_EMAIL</C> to your email, so only you and the people you invite can sign up. Without <C>OWNER_EMAIL</C>, whoever signs up first owns the install.
+          For a personal install, set <C>REGISTRATION_DISABLED=true</C> and <C>OWNER_EMAIL</C> to your email, so only you and the people you invite can sign up. Without <C>OWNER_EMAIL</C> or <C>ADMIN_EMAILS</C>, the first account to sign up is the admin, until you name admins in the Admin console (Admins).
         </li>
       </ul>
       <h2>3. Start it</h2>
@@ -147,7 +147,7 @@ function Start({ mode }: { mode: Mode }) {
       </p>
       <ol className="list-decimal pl-6">
         <li>
-          Sign in with your <C>OWNER_EMAIL</C> (or an email in <C>ADMIN_EMAILS</C>), open the account menu and choose Admin console, then Social apps.
+          Sign in (with your <C>OWNER_EMAIL</C>, or an email in <C>ADMIN_EMAILS</C>, or, on a new server with neither, the first account to sign up is the admin), open the account menu and choose Admin console. The Set up your server list shows what is left. Under Admins, add your own email and anyone who should help, then open Social apps.
         </li>
         <li>
           For each network you want, create an app at its developer site and paste the redirect URL shown on its card. The{" "}

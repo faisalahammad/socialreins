@@ -72,6 +72,11 @@ const socialApps = () => [
   }),
 ];
 
+const serverAdmins = [
+  { email: "me@example.com", source: "env", removable: false },
+  { email: "owner@example.com", source: "owner", removable: false },
+];
+
 async function brain(page: Page, isAdmin = true) {
   const state = {
     signups: [
@@ -97,6 +102,10 @@ async function brain(page: Page, isAdmin = true) {
     apps: socialApps(),
     appWrites: [] as string[],
     appError: null as { status: number; error: string } | null,
+    // The admins brain lists (named here, so nothing is left to set up), each write as "POST {json}" or "DELETE email", and the refusal to give next.
+    admins: { admins: [...serverAdmins, { email: "ann@example.com", source: "saved", removable: true }], notice: null as string | null },
+    adminWrites: [] as string[],
+    adminError: null as { status: number; error: string } | null,
   };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me(isAdmin) }));
   await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
@@ -182,6 +191,24 @@ async function brain(page: Page, isAdmin = true) {
     state.settings = { ...req.postDataJSON(), source: "saved" };
     return route.fulfill({ json: state.settings });
   });
+  await page.route(/\/v1\/admin\/admins(\/[^/]+)?$/, (route) => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({ json: state.admins });
+    const sent = req.method() === "POST" ? req.postDataJSON().email : decodeURIComponent(new URL(req.url()).pathname.split("/").pop()!);
+    // brain lowercases an address; the write is recorded as it was sent.
+    const email = sent.toLowerCase();
+    state.adminWrites.push(req.method() === "POST" ? `POST ${JSON.stringify({ email: sent })}` : `DELETE ${sent}`);
+    if (state.adminError) return route.fulfill({ status: state.adminError.status, json: { error: state.adminError.error } });
+    const list = state.admins.admins;
+    state.admins = {
+      notice: null,
+      admins:
+        req.method() === "POST"
+          ? [...list.filter((a) => a.email !== email), { email, source: "saved", removable: true }]
+          : list.filter((a) => a.email !== email),
+    };
+    return route.fulfill({ json: state.admins });
+  });
   await page.route(/\/v1\/admin\/settings\/apps(\/[^/]+)?$/, (route) => {
     const req = route.request();
     const name = new URL(req.url()).pathname.split("/").pop()!;
@@ -241,11 +268,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the seven admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the eight admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -705,7 +732,7 @@ test("every admin page tells a non-admin they have no access", async ({ page }) 
   await brain(page, true);
   // brain decides; an admin flag that is stale still gets brain's refusal shown.
   await page.route(/\/v1\/admin\//, (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
-  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps", "/admin/admins"]) {
     await page.goto(path);
     await expect(main(page).getByRole("alert")).toHaveText("You don't have access to the admin panel.");
     await expect(page.getByRole("table")).toHaveCount(0);
@@ -722,6 +749,7 @@ test("a failed load says so on each page", async ({ page }) => {
     ["/admin/waitlist", "The waitlist"],
     ["/admin/settings", "The sign-up settings"],
     ["/admin/settings/apps", "The social apps"],
+    ["/admin/admins", "The admins"],
   ]) {
     await page.goto(path);
     await expect(main(page).getByRole("alert")).toHaveText(`${what} couldn't be loaded. Something went wrong. Try again in a moment.`);
@@ -738,7 +766,7 @@ test("the tables scroll sideways at phone width instead of widening the page", a
     expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
-  for (const path of ["/admin", "/admin/settings", "/admin/settings/apps"]) {
+  for (const path of ["/admin", "/admin/settings", "/admin/settings/apps", "/admin/admins"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -941,4 +969,109 @@ test("social apps: a stale sign-in and brain's refusals are explained", async ({
   await x.getByRole("button", { name: "Save" }).click();
   await expect(x.getByRole("status")).toHaveText("Saved. X can be connected now.");
   await expect(x.getByRole("alert")).toHaveCount(0);
+});
+
+test("admins: who they are, where each comes from, and only the ones named here can go", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/admins");
+  await expect(page.getByRole("heading", { name: "Admins", level: 1 })).toBeVisible();
+  const rows = page.getByRole("region", { name: "Admins" }).getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("me@example.com");
+  await expect(rows.nth(0)).toContainText("Set in the server's settings (ADMIN_EMAILS)");
+  await expect(rows.nth(1)).toContainText("The owner set in the server's settings (OWNER_EMAIL)");
+  await expect(rows.nth(2)).toContainText("Named here");
+  await expect(rows.nth(0).getByRole("button")).toHaveCount(0);
+  await expect(rows.nth(2).getByRole("button", { name: "Remove ann@example.com" })).toBeVisible();
+  await expect(page.getByTestId("first-user-notice")).toHaveCount(0);
+});
+
+test("admins: the first account is told to name an admin", async ({ page }) => {
+  const state = await brain(page);
+  state.admins = { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" };
+  await page.goto("/admin/admins");
+  await expect(page.getByTestId("first-user-notice")).toContainText("Nobody is named as an admin yet, so the first account on this server is the admin.");
+  await expect(page.getByRole("region", { name: "Admins" }).getByRole("listitem")).toContainText("The first account on this server");
+  await page.getByLabel("Email address").fill("me@example.com");
+  await page.getByRole("button", { name: "Add admin" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "is an admin now." })).toHaveText("me@example.com is an admin now.");
+  await expect(page.getByTestId("first-user-notice")).toHaveCount(0);
+  expect(state.adminWrites).toEqual(['POST {"email":"me@example.com"}']);
+});
+
+test("admins: add one, then remove it after asking", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/admins");
+  const rows = page.getByRole("region", { name: "Admins" }).getByRole("listitem");
+  await page.getByLabel("Email address").fill("  Bea@Example.com ");
+  await page.getByRole("button", { name: "Add admin" }).click();
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByLabel("Email address")).toHaveValue("");
+  expect(state.adminWrites).toEqual(['POST {"email":"Bea@Example.com"}']);
+
+  await page.getByRole("button", { name: "Remove bea@example.com" }).click();
+  const ask = page.getByRole("dialog", { name: "Remove bea@example.com as an admin?" });
+  await expect(ask).toContainText("They can no longer open the admin console.");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(state.adminWrites).toHaveLength(1);
+  await page.getByRole("button", { name: "Remove bea@example.com" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
+  await expect(rows).toHaveCount(3);
+  expect(state.adminWrites.at(-1)).toBe("DELETE bea@example.com");
+});
+
+test("admins: a stale sign-in and brain's refusals are explained", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/admins");
+  await page.getByLabel("Email address").fill("a@b");
+  state.adminError = { status: 403, error: "reauth_required" };
+  await page.getByRole("button", { name: "Add admin" }).click();
+  const confirmYou = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(confirmYou.getByRole("button", { name: "Email me a link" })).toBeVisible();
+  await confirmYou.getByRole("button", { name: "Cancel" }).click();
+  await expect(main(page).getByRole("alert")).toContainText("You did not confirm it is you");
+  await expect(page.getByLabel("Email address")).toHaveValue("a@b");
+
+  state.adminError = { status: 422, error: "invalid_email" };
+  await page.getByRole("button", { name: "Add admin" }).click();
+  await expect(main(page).getByRole("alert")).toHaveText("That doesn't look like an email address. Check it and try again.");
+  await expect(page.getByLabel("Email address")).toHaveAttribute("aria-invalid", "true");
+
+  state.adminError = { status: 422, error: "last_admin" };
+  await page.getByRole("button", { name: "Remove ann@example.com" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("That is the only admin you have named. Name someone else first.");
+});
+
+test("the admin home lists what a new server still needs, each step with its page", async ({ page }) => {
+  const state = await brain(page);
+  state.admins = { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" };
+  state.apps = state.apps.map((a) => ({ ...a, configured: false, source: "none" }));
+  await page.goto("/admin");
+  const list = page.getByTestId("setup-checklist");
+  await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
+  const steps = list.getByRole("listitem");
+  await expect(steps).toHaveCount(2);
+  await expect(steps.nth(0)).toContainText("Name who runs this server");
+  await expect(steps.nth(0)).toContainText("Needs setup");
+  await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
+  await expect(steps.nth(1)).toContainText("Set up a social network");
+  await expect(steps.nth(1).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/apps");
+  // Naming an admin ticks the first step, and a network with an app the second.
+  await steps.nth(0).getByRole("link", { name: /Set up/ }).click();
+  await page.getByLabel("Email address").fill("me@example.com");
+  await page.getByRole("button", { name: "Add admin" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "is an admin now." })).toBeVisible();
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(0)).toContainText("Done");
+  await expect(page.getByTestId("setup-checklist").getByRole("listitem").nth(1)).toContainText("Needs setup");
+});
+
+test("the admin home says so when everything is set up", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin");
+  const list = page.getByTestId("setup-checklist");
+  await expect(list).toContainText("Everything this server needs is set up.");
+  await expect(list.getByRole("listitem")).toContainText(["Done", "Done"]);
 });

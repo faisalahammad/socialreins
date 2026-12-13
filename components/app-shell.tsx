@@ -18,6 +18,7 @@ import { ShortcutsProvider } from "@/components/shortcuts";
 import { AttentionProvider, useAttention } from "@/components/attention";
 import { commentsWaiting, messagesWaiting } from "@/lib/attention";
 import { Icon, type IconName } from "@/components/ui";
+import { SetupBanner } from "@/components/admin-setup";
 
 type Session = { user: User; setUser: (u: User) => void; setTeam: (t: Team) => void; refresh: () => Promise<void> };
 const SessionContext = createContext<Session | null>(null);
@@ -99,6 +100,7 @@ const adminNav: NavGroup[] = [
       // Social apps lives under /admin/settings too, so this one is active on its own address only.
       { href: "/admin/settings", label: "Sign-up settings", icon: "settings", exact: true },
       { href: "/admin/settings/apps", label: "Social apps", icon: "settings" },
+      { href: "/admin/admins", label: "Admins", icon: "user" },
     ],
   },
 ];
@@ -367,6 +369,7 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
             titleRef={setTitleSlot}
           />
           <main id="main" tabIndex={-1} className="app-main mx-auto w-full max-w-7xl px-4 py-6 focus:outline-none sm:px-8 md:py-8">
+            {typeof me === "object" && me?.user.is_admin === true && !admin && <SetupBanner />}
             <TitleSlot.Provider value={titleSlot}>{content}</TitleSlot.Provider>
           </main>
         </div>

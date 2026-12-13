@@ -279,3 +279,23 @@ export function appBody(id: string, secret: string, extra: string | null): Socia
 
 // Where to open the page that sets the apps up, from a message about a network that is not set up.
 export const SOCIAL_APPS_PATH = "/admin/settings/apps";
+
+// The site admins (brain's `/v1/admin/admins`): `ADMIN_EMAILS`, `OWNER_EMAIL`, the people named here and, while nobody is named, the
+// oldest account. `source`: "env" and "owner" come from the server's settings and cannot be removed here; "saved" were named
+// here; "first_user" is the stand-in while nobody is named (`notice` is then "first_user" and the page asks for a name).
+export type AdminSource = "env" | "owner" | "saved" | "first_user";
+export type SiteAdmin = { email: string; source: AdminSource; removable: boolean };
+export type AdminList = { admins: SiteAdmin[]; notice: "first_user" | null };
+export const listAdmins = () => api<AdminList>("/v1/admin/admins");
+// Both need a sign-in from the last 10 minutes (`api` asks the person to confirm and sends it again).
+export const addAdmin = (email: string) => api<AdminList>("/v1/admin/admins", "POST", { email: email.trim() });
+export const removeAdmin = (email: string) => api<AdminList>(`/v1/admin/admins/${encodeURIComponent(email)}`, "DELETE");
+
+export const adminSourceText: Record<AdminSource, string> = {
+  env: "Set in the server's settings (ADMIN_EMAILS)",
+  owner: "The owner set in the server's settings (OWNER_EMAIL)",
+  saved: "Named here",
+  first_user: "The first account on this server",
+};
+
+export const ADMINS_PATH = "/admin/admins";

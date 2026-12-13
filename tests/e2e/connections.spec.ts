@@ -114,6 +114,41 @@ test("lists accounts and the provider grid", { tag: "@cross-browser" }, async ({
   await expect(link).toHaveAttribute("rel", "noopener noreferrer");
 });
 
+test("a site admin of a server that is not set up sees the setup banner on the app's pages, and no one else does", async ({ page }) => {
+  await signedIn(page, "owner", [alice], true);
+  let named = false;
+  await page.route("**/v1/admin/admins", (route) =>
+    route.fulfill({
+      json: named
+        ? { admins: [{ email: "me@example.com", source: "saved", removable: true }], notice: null }
+        : { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" },
+    }),
+  );
+  await page.route("**/v1/admin/settings/apps", (route) =>
+    route.fulfill({ json: [{ provider: "x", name: "X", configured: false, source: "none", client_id: null, has_secret: false, id_label: "Client ID", secret_label: "Client secret", redirect_uri: "https://api.example.com/connect/x/callback", redirect_uris: ["https://api.example.com/connect/x/callback"], docs_url: "https://developer.x.com", extra: [] }] }),
+  );
+  await page.goto("/connections");
+  const banner = page.getByTestId("setup-banner");
+  await expect(banner).toContainText("Your server is not fully set up yet: 2 steps left.");
+  await expect(banner.getByRole("link", { name: "Set up your server" })).toHaveAttribute("href", "/admin");
+  named = true;
+  await page.reload();
+  await expect(page.getByTestId("setup-banner")).toContainText("1 step left.");
+});
+
+test("a member who is not a site admin never sees the setup banner", async ({ page }) => {
+  await signedIn(page, "owner");
+  let asked = 0;
+  await page.route("**/v1/admin/**", (route) => {
+    asked++;
+    return route.fulfill({ status: 403, json: { error: "forbidden" } });
+  });
+  await page.goto("/connections");
+  await expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("setup-banner")).toHaveCount(0);
+  expect(asked).toBe(0);
+});
+
 test("a network this server has no app for tells a member to ask the administrator", async ({ page }) => {
   await signedIn(page, "owner");
   await page.goto("/connections");

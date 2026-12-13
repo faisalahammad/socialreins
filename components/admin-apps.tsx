@@ -6,6 +6,7 @@ import { appBody, appStatusText, listSocialApps, removeSocialApp, saveSocialApp,
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
+import { setupChanged } from "@/components/admin-setup";
 
 // What the app is called at the network, where that helps. The rest of the steps are the same everywhere.
 const kind: Record<string, string> = {
@@ -54,6 +55,7 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
 
   const show = (a: SocialApp) => {
     onChange(a);
+    setupChanged();
     setClientId(a.client_id ?? "");
     setSecret("");
     setExtra("");

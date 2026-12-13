@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  addAdmin,
+  ADMINS_PATH,
+  adminSourceText,
+  listAdmins,
+  removeAdmin,
   appBody,
   appStatusText,
   approvalText,
@@ -276,5 +281,40 @@ describe("admin social apps", () => {
 
   it("links to the page that sets the apps up", () => {
     expect(SOCIAL_APPS_PATH).toBe("/admin/settings/apps");
+  });
+});
+
+describe("admin admins", () => {
+  const list = { admins: [{ email: "boss@example.com", source: "saved", removable: true }], notice: null };
+
+  it("lists the admins", async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json(list));
+    vi.stubGlobal("fetch", fetch);
+    expect(await listAdmins()).toEqual(list);
+    expect(fetch).toHaveBeenCalledWith(`${apiUrl}/v1/admin/admins`, expect.objectContaining({ credentials: "include" }));
+  });
+
+  it("names an admin with the address trimmed, and removes one by its address", async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json(list));
+    vi.stubGlobal("fetch", fetch);
+    expect(await addAdmin("  Boss@Example.com ")).toEqual(list);
+    expect(fetch).toHaveBeenLastCalledWith(
+      `${apiUrl}/v1/admin/admins`,
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ email: "Boss@Example.com" }) }),
+    );
+    expect(await removeAdmin("boss+a@example.com")).toEqual(list);
+    expect(fetch).toHaveBeenLastCalledWith(`${apiUrl}/v1/admin/admins/boss%2Ba%40example.com`, expect.objectContaining({ method: "DELETE" }));
+  });
+
+  it.each(["reauth_required", "invalid_email", "set_by_server", "last_admin"])("keeps brain's %s", async (error) => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ error }, { status: error === "reauth_required" ? 403 : 422 }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await removeAdmin("a@example.com")).toBe(error);
+  });
+
+  it("says where each admin comes from, and has a page address", () => {
+    expect(Object.keys(adminSourceText).sort()).toEqual(["env", "first_user", "owner", "saved"]);
+    expect(adminSourceText.first_user).toBe("The first account on this server");
+    expect(ADMINS_PATH).toBe("/admin/admins");
   });
 });

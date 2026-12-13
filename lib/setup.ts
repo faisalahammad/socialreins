@@ -1,0 +1,38 @@
+import { ADMINS_PATH, SOCIAL_APPS_PATH, type AdminList, type SocialApp } from "@/lib/admin";
+
+// "Set up your server": what a new install still needs, one step each, shown to site admins on the admin home and as a banner
+// in the app until the required ones are done. A later settings group (email, storage, AI, billing) adds its step here.
+export type SetupStep = {
+  id: string;
+  title: string;
+  // What it is for, in a sentence a non-technical person follows.
+  text: string;
+  done: boolean;
+  href: string;
+  // A required step that is not done keeps the banner up; the others are only listed.
+  required: boolean;
+};
+
+export function setupSteps(admins: AdminList, apps: SocialApp[]): SetupStep[] {
+  return [
+    {
+      id: "admins",
+      title: "Name who runs this server",
+      text: "Until you name an admin, the first account on the server is the admin. Add your own email, and anyone who should help.",
+      done: admins.notice !== "first_user",
+      href: ADMINS_PATH,
+      required: true,
+    },
+    {
+      id: "apps",
+      title: "Set up a social network",
+      text: "To connect a social account, create an app on that network and paste its credentials. Each network needs its own app.",
+      done: apps.some((a) => a.configured),
+      href: SOCIAL_APPS_PATH,
+      required: true,
+    },
+  ];
+}
+
+// The required steps still to do: what the banner counts.
+export const setupLeft = (steps: SetupStep[]) => steps.filter((s) => s.required && !s.done);
