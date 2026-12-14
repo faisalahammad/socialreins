@@ -77,6 +77,13 @@ export default function Status() {
           <Checks />
         </Suspense>
         <p className="text-ink-soft">
+          Which networks have approved SocialReins?{" "}
+          <Link href="/app-status" className="font-semibold text-ink underline">
+            See the app status
+          </Link>
+          .
+        </p>
+        <p className="text-ink-soft">
           Something wrong that this page does not show? Write to{" "}
           <a href="mailto:info@socialreins.com" className="font-semibold text-ink underline">
             info@socialreins.com

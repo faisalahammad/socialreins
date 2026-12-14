@@ -1109,6 +1109,12 @@ function Networks({ mode }: { mode: Mode }) {
         <li>YouTube counts every read and write against Google&apos;s daily quota, so its inbox stays off until it is turned on for a channel.</li>
       </ul>
       <p>Bluesky reviews nothing and charges nothing, so its inbox and automations are live.</p>
+      <p>
+        <Link href="/app-status" className={link}>
+          App status
+        </Link>{" "}
+        shows which networks have approved the SocialReins Cloud apps, and what we are still waiting for.
+      </p>
       {mode === "self-hosted" ? (
         <p>
           On your own server a network also needs your own developer app and its keys before it appears at all, which the{" "}

@@ -122,6 +122,13 @@ export function NetworkPage({ slug }: { slug: string }) {
           </Link>
           .
         </p>
+        <p>
+          Has {n.name} approved SocialReins? See the{" "}
+          <Link href="/app-status" className={link}>
+            app status
+          </Link>
+          .
+        </p>
         <nav aria-label="Other networks">
           <ul className="!flex !list-none flex-wrap !gap-x-4 !gap-y-1 !pl-0">
             {networks

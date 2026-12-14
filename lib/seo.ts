@@ -1,4 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
+import { appStatusIndexed, appStatusPage } from "@/lib/app-status";
 import { lastChange } from "@/lib/changelog";
 import { rivals } from "@/lib/compare";
 import { features } from "@/lib/features";
@@ -197,6 +198,7 @@ export const seoPages: SeoPage[] = [
     changeFrequency: "weekly",
     lastModified: lastChange,
   },
+  ...(appStatusIndexed ? [appStatusPage] : []),
   {
     path: "/post-types",
     title: "What you can post where: SocialReins",
@@ -343,7 +345,9 @@ export const seoPages: SeoPage[] = [
 ];
 
 export function seoPage(path: string): SeoPage {
-  const page = seoPages.find((p) => p.path === path);
+  // /app-status is in the table (so in the sitemap and llms.txt) only once lib/app-status.ts offers it to search engines;
+  // its page still takes its title and description from here either way.
+  const page = seoPages.find((p) => p.path === path) ?? (path === appStatusPage.path ? appStatusPage : undefined);
   if (!page) throw new Error(`No SEO entry for ${path}; add it to seoPages in lib/seo.ts`);
   return page;
 }

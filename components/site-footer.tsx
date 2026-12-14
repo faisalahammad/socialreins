@@ -33,6 +33,7 @@ const columns: { title: string; items: Item[] }[] = [
       { href: "/docs", name: "Docs" },
       { href: "/guides", name: "Guides" },
       { href: "/status", name: "Status" },
+      { href: "/app-status", name: "App status" },
       { href: "/contact", name: "Contact" },
       { href: repo, name: "SocialReins on GitHub", external: true },
       { href: "https://github.com/sponsors/HarunRRayhan", name: "Sponsor", external: true },
