@@ -163,7 +163,7 @@ test("an empty list says who gets a newsletter, with the count and a link to Pub
   await expect(page.getByText("A newsletter is one email to the people who signed up on your public pages and confirmed their address.")).toBeVisible();
   await expect(page.getByTestId("audience")).toContainText("2 confirmed subscribers.");
   await expect(page.getByTestId("audience")).toContainText("The newsletter sign-up is switched off");
-  await page.getByRole("link", { name: "Team, Public pages" }).click();
+  await page.getByRole("link", { name: "Publishing rules, Public pages" }).click();
   await expect(page).toHaveURL(/\/t\/acme22\/team\/public-pages$/);
 });
 
@@ -531,7 +531,7 @@ test("a paused newsletter says why and resumes, and Cancel asks first", async ({
   await expect(alert(page).filter({ hasText: "not paused" })).toHaveText("This newsletter is not paused. Reload to see it.");
 });
 
-test("Team, Public pages marks who unsubscribed and keeps them out of the CSV", async ({ page }) => {
+test("Publishing rules, Public pages marks who unsubscribed and keeps them out of the CSV", async ({ page }) => {
   await brain(page);
   await page.goto("/team/public-pages");
   await expect(page.getByText("2 confirmed, 1 waiting for the email link, 1 unsubscribed.")).toBeVisible();

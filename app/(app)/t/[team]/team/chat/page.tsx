@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "SocialReins chat alerts" };
 
 export default function Page() {
   return (
-    <TeamArea>
+    <TeamArea menu="developers">
       <PageHeader title="Chat alerts" />
       <ChatChannels />
     </TeamArea>

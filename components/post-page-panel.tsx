@@ -12,7 +12,7 @@ import { Icon } from "@/components/ui";
 const messages = {
   ...postMessages,
   details_too_long: `The details are too long: at most ${DETAILS_MAX.toLocaleString("en")} characters.`,
-  public_pages_off: "Public pages are switched off for this team. Switch them on under Team first.",
+  public_pages_off: "Public pages are switched off for this team. Switch them on under Publishing rules first.",
 };
 
 // The public page of a saved post (of the whole post, when it has a version per platform): a switch and
@@ -40,7 +40,7 @@ export function PostPagePanel({ id }: { id: string }) {
       <p className="hint">
         A post can have a public page with extra details and links. Switch public pages on under{" "}
         <Link href="/team/public-pages" className="font-bold underline">
-          Team, Public pages
+          Publishing rules, Public pages
         </Link>
         .
       </p>

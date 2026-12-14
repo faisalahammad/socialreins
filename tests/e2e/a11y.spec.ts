@@ -319,7 +319,7 @@ const darkPages: DarkPage[] = [
   { name: "Admin social apps", url: "/admin/settings/apps", ready: async (page) => expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible(), brain: adminBrain },
 ];
 
-// The Team tabs, one address each. They share the shell and the tab rail, so one scan of each is the whole set;
+// The tabs of the Team, Publishing rules and Developers menus, one address each (Accounts is a page of its own). They share the shell and the tab rail, so one scan of each is the whole set;
 // they are grouped into a single test rather than ten, since the rail is the only markup they differ in.
 const tabPages: DarkPage[] = [
   { name: "General", url: "/team", ready: async (page) => expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible() },

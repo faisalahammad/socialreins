@@ -222,7 +222,7 @@ const main = (page: Page) => page.locator("#main");
 
 // A deliberate sideways scroller, with the reason the page keeps it. Each must also be named and reachable.
 const scrollAllowlist = [
-  { selector: 'nav[aria-label="Team"]', reason: "the Team tabs stay on one line and scroll sideways on a phone; each tab is a link, and the current one is brought into view" },
+  { selector: ':is(nav[aria-label="Team"], nav[aria-label="Publishing rules"], nav[aria-label="Developers"])', reason: "a menu's tabs stay on one line and scroll sideways on a phone; each tab is a link, and the current one is brought into view" },
   { selector: 'ul[aria-label="Status"]', reason: "the Posts status chips stay on one line and scroll sideways on a phone; each chip is a focusable button" },
   { selector: "div.card.overflow-x-auto", reason: "a wide table keeps its columns and scrolls sideways inside its card, which is named and holds focusable links" },
   { selector: 'div[role="region"][aria-label].overflow-x-auto', reason: "a docs table keeps its columns and scrolls sideways on a phone; its wrapper is a named region that takes focus, so it scrolls from the keyboard" },
@@ -305,7 +305,7 @@ const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }
   { name: "Accounts", url: "/connections", ready: async (page) => expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible() },
   { name: "Sets", url: "/sets", ready: async (page) => expect(page.getByRole("heading", { name: "Sets", level: 1 })).toBeVisible() },
   { name: "Team", url: "/team", ready: async (page) => expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible() },
-  // The Team tabs, one address each: the tab rail scrolls on a phone, so each is checked where it is current.
+  // Each menu's tabs, one address each: the tab rail scrolls on a phone, so each is checked where it is current.
   { name: "Team members", url: "/team/members", ready: async (page) => expect(page.getByRole("heading", { name: "Members", level: 1 })).toBeVisible() },
   { name: "Team approvals", url: "/team/approvals", ready: async (page) => expect(page.getByRole("heading", { name: "Approvals", level: 1 })).toBeVisible() },
   { name: "Team public pages", url: "/team/public-pages", ready: async (page) => expect(page.getByRole("heading", { name: "Public pages", level: 1 })).toBeVisible() },

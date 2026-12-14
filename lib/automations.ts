@@ -1081,7 +1081,7 @@ export const reasonWhy: Record<string, string> = {
   x_usage_capped: "X refused more calls for now. Press Resume in the account's X inbox settings once its cap resets.",
   x_budget: "Each X account has a monthly budget (Accounts, the X account's settings) that pays for reading and for what automations write. Automations start again on the 1st (UTC), or when you raise it.",
   x_reconnect_required: "Open the account's X inbox settings and use Reconnect: X asks again for the direct message, like and hide permissions.",
-  paused: "Someone switched on Pause all automations on the Team page. Nothing is sent, and flows waiting at a wait end, until it is switched off.",
+  paused: "Someone switched on Pause all automations under Publishing rules. Nothing is sent, and flows waiting at a wait end, until it is switched off.",
   threads_no_dm: "Threads has no direct messages and no private reply to a comment, so an automation on a Threads account answers with a public reply only. Keep a public reply in the automation.",
   threads_replies_closed: "Threads lets the author of a post choose who may reply to it. This one takes replies from its own author only.",
   threads_permission_missing: "The account was connected before SocialReins asked Threads to let it read and send replies. Reconnect it under Accounts and accept the new permissions.",

@@ -589,7 +589,7 @@ function PausedNotice() {
       <strong>All automations are paused.</strong> Nothing is sent, whatever each switch says.{" "}
       {manages(user.current_team.role) && (
         <Link href="/team/automations" className="underline">
-          Switch it off in Team, Pause automations
+          Switch it off in Publishing rules, Pause automations
         </Link>
       )}
     </p>

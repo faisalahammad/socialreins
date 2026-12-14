@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "SocialReins AI settings" };
 
 export default function Page() {
   return (
-    <TeamArea>
+    <TeamArea menu="publishing">
       <PageHeader title="AI" />
       <AiSettingsPage />
     </TeamArea>

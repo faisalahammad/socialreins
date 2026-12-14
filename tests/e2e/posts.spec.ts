@@ -503,8 +503,8 @@ test("publish now polls until the post is published", async ({ page }) => {
   await page.getByRole("button", { name: "Publish now" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Publishing. This page updates by itself." })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: /^Published on / })).toBeVisible({ timeout: 10_000 });
-  // No "publishing" message is left behind once the post is out.
-  await expect(page.getByText(/Publishing|Sent to Bluesky/)).toHaveCount(0);
+  // No "publishing" message is left behind once the post is out (the Publishing rules links are not one).
+  await expect(page.getByText(/Publishing(?! rules)|Sent to Bluesky/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "View on Bluesky" })).toHaveAttribute("href", "https://bsky.app/profile/alice.bsky.social/post/1");
   await expect(page.getByRole("region", { name: "Bluesky Published" }).getByText("Alice", { exact: true })).toBeVisible();
   expect(polls).toBe(2);

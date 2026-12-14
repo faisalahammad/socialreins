@@ -65,7 +65,7 @@ async function brain(page: Page, role: Role, labels: Label[]) {
   return state;
 }
 
-test("an owner adds, recolours and deletes a label under Team, Labels; a member sees no controls", async ({ page }) => {
+test("an owner adds, recolours and deletes a label under Publishing rules, Labels; a member sees no controls", async ({ page }) => {
   const state = await brain(page, "owner", [spring]);
   await page.goto("/t/acme22/team/labels");
   const list = page.getByRole("list", { name: "Labels" });
@@ -98,7 +98,7 @@ test("an owner adds, recolours and deletes a label under Team, Labels; a member 
   await page.reload();
   await expect(page.getByText("Only team owners and admins can manage labels.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add label" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Labels" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Publishing rules" }).getByRole("link", { name: "Labels" })).toHaveCount(0);
 });
 
 test("the post list shows labels and filters by one, kept in the address", async ({ page }) => {

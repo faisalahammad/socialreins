@@ -58,7 +58,7 @@ export const guides: Guide[] = [
     slug: "social-media-approval-workflow",
     title: "Self-hosted approvals before team posts go live",
     description:
-      "How to run a post approval workflow in SocialReins: the roles, the switch on the Team page, what a reviewer sees, and a rhythm that keeps work moving.",
+      "How to run a post approval workflow in SocialReins: the roles, the switch under Publishing rules, what a reviewer sees, and a rhythm that keeps work moving.",
     keywords: ["social media approval workflow", "post approvals", "content review process", "small marketing team"],
     intro:
       "SocialReins is a self-hosted, open-source scheduler that can hold a team member's post for review: it stays unpublished until an owner or admin approves it or asks for changes. Here is how the switch, the badges and the review work, and how to keep it from becoming a bottleneck.",
@@ -246,7 +246,7 @@ export const guides: Guide[] = [
       {
         question: "Can an automation answer the same person twice?",
         answer:
-          "Each comment or message is acted on once, and you choose whether an automation answers each person once or every time they comment. A cool-down, a daily limit and the pause switch on the Team page keep one conversation from running away.",
+          "Each comment or message is acted on once, and you choose whether an automation answers each person once or every time they comment. A cool-down, a daily limit and the pause switch under Publishing rules keep one conversation from running away.",
       },
       {
         question: "What happens when a network refuses a DM?",

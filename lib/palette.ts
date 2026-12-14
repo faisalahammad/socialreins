@@ -3,6 +3,8 @@ export type Command = {
   id: string;
   group: "Pages" | "Actions" | "Posts" | "Accounts" | "Sets" | "Lists" | "Automations" | "Search";
   label: string;
+  // The menu a page sits in, shown before the label ("Team > Members") and matched like it.
+  menu?: string;
   href?: string;
   // team, set and theme open the top bar's own menus; pickset makes `value` the picked set; keys opens the keyboard help.
   run?: "team" | "set" | "theme" | "pickset" | "keys";
@@ -45,11 +47,11 @@ export function searchRows(typed: string): Command[] {
   ];
 }
 
-// Every word typed must be in the label or the keywords, in any order and any case. Nothing typed lists everything.
+// Every word typed must be in the menu, the label or the keywords, in any order and any case. Nothing typed lists everything.
 export function matchCommands(all: Command[], query: string): Command[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return all.filter((c) => {
-    const text = `${c.label} ${c.keywords ?? ""}`.toLowerCase();
+    const text = `${c.menu ?? ""} ${c.label} ${c.keywords ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }

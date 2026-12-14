@@ -58,12 +58,12 @@ test("the sidebar links to Analytics at the end of Publish", async ({ page }) =>
   await page.route(/\/v1\/posts(\?.*)?$/, (r) => r.fulfill({ json: [] }));
   await page.goto("/posts");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
-  await expect(links.nth(4)).toHaveText("Library");
-  await expect(links.nth(5)).toHaveText("Analytics");
-  await links.nth(5).click();
+  await expect(links.nth(5)).toHaveText("Library");
+  await expect(links.nth(6)).toHaveText("Analytics");
+  await links.nth(6).click();
   await expect(page).toHaveURL("/t/acme22/analytics");
   await expect(page.getByRole("heading", { name: "Analytics", level: 1 })).toBeVisible();
-  await expect(links.nth(5)).toHaveAttribute("aria-current", "page");
+  await expect(links.nth(6)).toHaveAttribute("aria-current", "page");
 });
 
 test("analytics shows totals, the chart with its table, networks and top posts", async ({ page }) => {

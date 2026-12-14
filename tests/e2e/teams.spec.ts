@@ -200,8 +200,12 @@ test("a member sees no management controls and can leave", async ({ page }) => {
   // General shows a member the team's address, with nothing to change.
   await expect(page.getByRole("region", { name: "Name and address" })).toContainText("/t/acme22");
   await expect(page.getByRole("region", { name: "Name and address" }).getByRole("textbox")).toHaveCount(0);
-  // A member's tabs hold only what a member can open.
-  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link")).toHaveText(["General", "Members", "Accounts", "Plans", "Client review", "AI"]);
+  // A member's tabs hold only what a member can open, in each menu: Developers has nothing for a member, so it is not offered.
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link")).toHaveText(["General", "Members", "Plans"]);
+  await page.goto("/team/approvals");
+  await expect(page.getByRole("navigation", { name: "Publishing rules" }).getByRole("link")).toHaveText(["Client review", "AI"]);
+  await expect(page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Developers", exact: true })).toHaveCount(0);
+  await page.goto("/team");
   await page.goto("/team/members");
   await expect(page.getByRole("heading", { name: "Pending invitations" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add member" })).toHaveCount(0);
@@ -511,23 +515,17 @@ test("link tags are off until the team turns them on, and save as typed with the
   await expect(save).toBeDisabled();
 });
 
-test("Team is tabbed: each tab has its own address, and Back goes to the tab before", { tag: "@cross-browser" }, async ({ page }) => {
+test("each menu has its own tabs, each tab its own address, and Back goes to the tab before", { tag: "@cross-browser" }, async ({ page }) => {
   await signedIn(page, "owner");
   await page.goto("/team");
+  // Team holds the team's own pages, Danger zone last; Accounts is not one of them.
   const tabs = page.getByRole("navigation", { name: "Team" });
-  await expect(tabs.getByRole("link")).toHaveText([
-    "General", "Members", "Accounts", "Plans", "Approvals", "Client review", "Link tags", "Labels", "Public pages", "Pause automations", "AI", "API tokens", "Webhooks", "Chat alerts", "Danger zone",
-  ]);
+  await expect(tabs.getByRole("link")).toHaveText(["General", "Members", "Plans", "Danger zone"]);
   await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   for (const [name, url] of [
     ["Members", "/t/acme22/team/members"],
-    ["Approvals", "/t/acme22/team/approvals"],
-    ["Link tags", "/t/acme22/team/link-tags"],
-    ["Public pages", "/t/acme22/team/public-pages"],
-    ["Pause automations", "/t/acme22/team/automations"],
-    ["API tokens", "/t/acme22/team/tokens"],
-    ["Webhooks", "/t/acme22/team/webhooks"],
-    ["Accounts", "/t/acme22/connections"],
+    ["Plans", "/t/acme22/billing"],
+    ["Danger zone", "/t/acme22/team/danger"],
   ]) {
     await tabs.getByRole("link", { name, exact: true }).click();
     await expect(page, name).toHaveURL(url);
@@ -535,7 +533,35 @@ test("Team is tabbed: each tab has its own address, and Back goes to the tab bef
     await expect(tabs.locator("[aria-current]"), name).toHaveCount(1);
   }
   await page.goBack();
+  await expect(page).toHaveURL("/t/acme22/billing");
+
+  // Publishing rules, with its own tabs.
+  await page.goto("/team/approvals");
+  const rules = page.getByRole("navigation", { name: "Publishing rules" });
+  await expect(rules.getByRole("link")).toHaveText(["Approvals", "Client review", "Link tags", "Labels", "Public pages", "Pause automations", "AI"]);
+  for (const [name, url] of [
+    ["Link tags", "/t/acme22/team/link-tags"],
+    ["Public pages", "/t/acme22/team/public-pages"],
+    ["Pause automations", "/t/acme22/team/automations"],
+    ["Client review", "/t/acme22/review"],
+    ["AI", "/t/acme22/ai"],
+  ]) {
+    await rules.getByRole("link", { name, exact: true }).click();
+    await expect(page, name).toHaveURL(url);
+    await expect(rules.getByRole("link", { name, exact: true }), name).toHaveAttribute("aria-current", "page");
+    await expect(rules.locator("[aria-current]"), name).toHaveCount(1);
+  }
+
+  // Developers, with its own.
+  await page.goto("/team/tokens");
+  const developers = page.getByRole("navigation", { name: "Developers" });
+  await expect(developers.getByRole("link")).toHaveText(["API tokens", "Webhooks", "Chat alerts"]);
+  await developers.getByRole("link", { name: "Webhooks" }).click();
   await expect(page).toHaveURL("/t/acme22/team/webhooks");
+  await expect(developers.getByRole("link", { name: "Webhooks" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page).toHaveURL("/t/acme22/team/tokens");
+
   // One topic per tab: Members holds no team name, approvals or delete.
   await page.goto("/team/members");
   await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
@@ -575,13 +601,13 @@ test("a member who opens a managers' tab by its address is told who can change i
   await expect(page.getByText("Only a team owner can delete the team.")).toBeVisible();
 });
 
-test("the Team tabs scroll in a row on a 360 wide phone, without widening the page", async ({ page }) => {
+test("a menu's tabs scroll in a row on a 360 wide phone, without widening the page", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await signedIn(page, "owner");
-  await page.goto("/team/webhooks");
-  const tabs = page.getByRole("navigation", { name: "Team" });
-  // The current tab is brought into view, though it is the tenth.
-  await expect(tabs.getByRole("link", { name: "Webhooks" })).toBeInViewport();
+  await page.goto("/team/automations");
+  const tabs = page.getByRole("navigation", { name: "Publishing rules" });
+  // The current tab is brought into view, though it is the sixth.
+  await expect(tabs.getByRole("link", { name: "Pause automations" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto("/team/members");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

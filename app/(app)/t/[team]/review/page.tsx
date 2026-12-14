@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Client review on SocialReins" };
 
 export default function Page() {
   return (
-    <TeamArea wide>
+    <TeamArea menu="publishing" wide>
       <PageHeader title="Client review" />
       <ReviewLinks />
     </TeamArea>

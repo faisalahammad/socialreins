@@ -13,6 +13,7 @@ import { listConnections } from "@/lib/connections";
 import { listLists } from "@/lib/lists";
 import { listSets } from "@/lib/sets";
 import { splitTeamPath } from "@/lib/team-path";
+import { menuCommands } from "@/lib/team-menus";
 import type {} from "@/lib/status";
 
 const never = () => () => {};
@@ -23,14 +24,9 @@ const account: Command[] = [
   { id: "p-security", group: "Pages", label: "Sign-in and security", href: "/security", keywords: "password passkeys" },
   { id: "p-billing", group: "Pages", label: "Plans", href: "/billing", keywords: "billing upgrade" },
 ];
-// manage: owners and admins only, like the Team tabs these open (components/team-tabs.tsx).
-// The tabs people look for by name; "settings" finds them, as the old Settings page did.
+// manage: owners and admins only, like the menu pages these open (lib/team-menus.ts, whose pages the palette lists as "Team > Members").
 const teamPages: Command[] = [
-  { id: "p-tokens", group: "Pages", label: "API tokens", href: "/team/tokens", keywords: "settings developers key", manage: true },
-  { id: "p-webhooks", group: "Pages", label: "Webhooks", href: "/team/webhooks", keywords: "settings developers events", manage: true },
-  { id: "p-chat", group: "Pages", label: "Chat alerts", href: "/team/chat", keywords: "slack discord notifications channel team alerts", manage: true },
   { id: "p-testimonials", group: "Pages", label: "Testimonials", href: "/testimonials", keywords: "quotes wall reviews customers" },
-  { id: "p-review", group: "Pages", label: "Client review", href: "/review", keywords: "approval share link clients" },
 ];
 const actions: Command[] = [
   { id: "a-post", group: "Actions", label: "New post", href: "/posts/new", keywords: "write compose create" },
@@ -63,9 +59,10 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
   const team = useSession().user.current_team;
   const manager = manages(team.role);
   const all: Command[] = [
-    ...pages.filter((p) => !p.href.includes("#")).map((p): Command => ({ id: `p-${p.href}`, group: "Pages", label: p.label, href: p.href })),
-    ...account,
-    ...(admin ? [] : [...teamPages, ...actions].filter((c) => !c.manage || manager)),
+    ...pages.filter((p) => !p.href.includes("#")).map((p): Command => ({ id: `p-${p.href}`, group: "Pages", label: p.label, href: p.href, keywords: p.keywords })),
+    // Plans is a page of the Team menu, so the team's own list has it; the admin console has no team menus.
+    ...(admin ? account : account.filter((c) => c.id !== "p-billing")),
+    ...(admin ? [] : [...menuCommands(team.role), ...teamPages, ...actions].filter((c) => !c.manage || manager)),
   ];
   const typed = query.trim();
   // Nothing typed lists the pages and actions only; what the team has (accounts, sets, lists, automations) shows once you type.
@@ -189,7 +186,10 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
                   onPointerMove={() => i !== picked && setAt(i)}
                   onClick={() => go(c)}
                 >
-                  <span className="min-w-0 truncate">{c.label}</span>
+                  <span className="min-w-0 truncate">
+                    {c.menu && <span className="text-[var(--faint)]">{c.menu} &gt; </span>}
+                    {c.label}
+                  </span>
                   <span aria-hidden="true" className="shrink-0 text-xs text-[var(--faint)]">{c.group}</span>
                 </li>
               ))}

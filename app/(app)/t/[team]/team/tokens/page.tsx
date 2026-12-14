@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "SocialReins API tokens" };
 
 export default function Page() {
   return (
-    <TeamArea>
+    <TeamArea menu="developers">
       <PageHeader title="API tokens" />
       <ApiTokens />
     </TeamArea>

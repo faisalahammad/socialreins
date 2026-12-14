@@ -64,14 +64,13 @@ async function brain(page: Page, role: Role) {
   return state;
 }
 
-test("API tokens are a tab of Team, and the old Settings address leads there", async ({ page }) => {
+test("API tokens are a tab of Developers, and the old Settings address leads there", async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/home");
   await openGroup(page, "Workspace");
-  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Team", exact: true }).click();
-  await expect(page).toHaveURL("/t/acme22/team");
-  await page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "API tokens" }).click();
+  await page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Developers", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/team/tokens");
+  await expect(page.getByRole("navigation", { name: "Developers" }).getByRole("link", { name: "API tokens" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Tokens", exact: true })).toBeVisible();
   // The tab holds tokens only: the webhook has its own.
   await expect(page.getByRole("heading", { name: "Webhook" })).toHaveCount(0);

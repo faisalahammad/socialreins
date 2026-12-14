@@ -468,7 +468,7 @@ function Use({ mode }: { mode: Mode }) {
 
       <h2 id="short-links">Shorten links and count clicks</h2>
       <p>
-        An owner or admin opens Team, Link tags and, under Short links, ticks &quot;Shorten the links in posts and count clicks&quot;. It is off by default. From then on, when a new post publishes, each web link in its text, thread and first comment goes out as a short link that leads to the same place, after any link tags are added. A post can turn it on or off for itself in the composer with &quot;Shorten links and count clicks&quot;, and a post already made or scheduled keeps the setting it was made with. A published post&apos;s page lists its short links with their clicks, and Analytics shows Clicks in the totals, by network and on the top posts. Clicks are counted per link and day, without identifying anyone: crawlers and link previews are not counted.
+        An owner or admin opens Publishing rules, Link tags and, under Short links, ticks &quot;Shorten the links in posts and count clicks&quot;. It is off by default. From then on, when a new post publishes, each web link in its text, thread and first comment goes out as a short link that leads to the same place, after any link tags are added. A post can turn it on or off for itself in the composer with &quot;Shorten links and count clicks&quot;, and a post already made or scheduled keeps the setting it was made with. A published post&apos;s page lists its short links with their clicks, and Analytics shows Clicks in the totals, by network and on the top posts. Clicks are counted per link and day, without identifying anyone: crawlers and link previews are not counted.
       </p>
 
       <h2 id="install-app">Install the app</h2>
@@ -809,7 +809,7 @@ function Ai({ mode }: { mode: Mode }) {
       />
       <h2>One address, no setup: Connect an AI assistant</h2>
       <p>
-        In the app, open Team, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, and shows the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt your agent can follow by itself. Choose Read only to let it look without changing anything. Treat the address like a password: it is shown once, and you can revoke it from the token list.
+        In the app, open Developers, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, and shows the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt your agent can follow by itself. Choose Read only to let it look without changing anything. Treat the address like a password: it is shown once, and you can revoke it from the token list.
       </p>
       <Code>{`${api}/mcp/YOUR_TOKEN`}</Code>
       <h2>Sign in from the assistant</h2>

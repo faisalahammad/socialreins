@@ -287,14 +287,14 @@ async function brain(page: Page, role: Role, opts: { accounts?: unknown[]; items
   return state;
 }
 
-test("sidebar lists Home, Posts, Calendar, Lists, Library and Analytics, then Inbox, Automations and Comments, then Accounts, Sets and Team, then More", { tag: "@cross-browser" }, async ({ page }) => {
+test("sidebar lists Home, Posts, Accounts, Calendar, Lists, Library and Analytics, then Inbox, Automations and Comments, then Sets, Team, Publishing rules and Developers, then More", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/posts");
   await openGroup(page, "Engage");
   await openGroup(page, "Workspace");
   await openGroup(page, "More");
   const links = page.getByRole("navigation", { name: "App" }).getByRole("link");
-  await expect(links).toHaveText(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics", "Inbox", "Automations", "Comments", "Accounts", "Sets", "Team", "Tasks", "Link in bio", "Contacts", "Broadcasts", "Newsletters"]);
+  await expect(links).toHaveText(["Home", "Posts", "Accounts", "Calendar", "Lists", "Library", "Analytics", "Inbox", "Automations", "Comments", "Sets", "Team", "Publishing rules", "Developers", "Tasks", "Link in bio", "Contacts", "Broadcasts", "Newsletters"]);
 });
 
 test("All inboxes lists DMs only, a custom inbox lists what it holds and filters by kind, and either opens an item by URL", { tag: "@cross-browser" }, async ({ page }) => {

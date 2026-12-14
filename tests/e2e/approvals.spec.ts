@@ -107,7 +107,7 @@ test("an owner switches approvals on from Team, Approvals, and a member has no s
   await page.reload();
   await expect(page.getByText("Only team owners and admins can change this.")).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Approvals" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Publishing rules" }).getByRole("link", { name: "Approvals" })).toHaveCount(0);
 });
 
 test("a member sees what waits and what was sent back, and can't publish before approval", async ({ page }) => {

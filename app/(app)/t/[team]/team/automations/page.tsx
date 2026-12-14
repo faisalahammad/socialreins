@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "SocialReins pause automations" };
 
 export default function Page() {
   return (
-    <TeamArea>
+    <TeamArea menu="publishing">
       <PageHeader title="Pause automations" />
       <TeamPauseAutomations />
     </TeamArea>

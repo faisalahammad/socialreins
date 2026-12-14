@@ -6,6 +6,7 @@ import { TeamCode, TeamLink as Link, usePagePath } from "@/components/team-link"
 import { usePathname, useRouter } from "next/navigation";
 import { getMe, getTabTeam, setTabTeam, termsGate, type Failure, type MeResult, type Team, type User } from "@/lib/auth";
 import { loadBilling, type Billing } from "@/lib/billing";
+import { tabAt, teamMenus, visibleTabs, type TeamMenuId } from "@/lib/team-menus";
 import { isTeamSegment, MY_TEAM, splitTeamPath, teamPath, teamSegment } from "@/lib/team-path";
 import { Account } from "@/components/account";
 import { LogoMark } from "@/components/logo";
@@ -44,15 +45,21 @@ export function useTeamBilling(): TeamBilling | null {
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
 // manage: only owners and admins see the link.
 // count: the number of comments waiting shows on the entry, unless the team switched counts off.
-// also: other pages the item holds as its own (Testimonials is a tab of Comments, Client review a tab of Team).
-export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" | "messages"; also?: string[]; exact?: true };
+// also: other pages the item holds as its own (Testimonials is a tab of Comments).
+// menu: one of the team's menus (lib/team-menus.ts). The item holds every page of that menu, links to the first one the role sees,
+// and is left out when the role sees none.
+// keywords: other names the search box finds the page by.
+export type NavItem = { href: string; label: string; icon: IconName; set?: true; manage?: true; count?: "comments" | "messages"; also?: string[]; exact?: true; menu?: TeamMenuId; keywords?: string };
 type NavGroup = { label: string; items: NavItem[] };
+// A team menu's entry: its name and keywords come from the menu, so the sidebar and the search box say the same.
+const menuItem = (id: TeamMenuId, icon: IconName): NavItem => ({ href: teamMenus[id].tabs[0].href, label: teamMenus[id].label, icon, menu: id, keywords: teamMenus[id].keywords });
 const nav: NavGroup[] = [
   { label: "", items: [{ href: "/home", label: "Home", icon: "home", set: true }] },
   {
     label: "Publish",
     items: [
       { href: "/posts", label: "Posts", icon: "compose", set: true },
+      { href: "/connections", label: "Accounts", icon: "accounts", set: true, keywords: "connections networks profiles connect" },
       // Time slots (the queue) is a tab of Calendar, Feeds one of Library (components/page-tabs.tsx).
       { href: "/calendar", label: "Calendar", icon: "posts", set: true },
       { href: "/lists", label: "Lists", icon: "lists", set: true },
@@ -71,9 +78,11 @@ const nav: NavGroup[] = [
   {
     label: "Workspace",
     items: [
-      { href: "/connections", label: "Accounts", icon: "accounts", set: true },
       { href: "/sets", label: "Sets", icon: "sets" },
-      { href: "/team", label: "Team", icon: "team", also: ["/review"] },
+      // Each menu has its own sub-menu of its own pages (components/team-tabs.tsx). Accounts, above, has none.
+      menuItem("team", "team"),
+      menuItem("publishing", "sliders"),
+      menuItem("developers", "terminal"),
     ],
   },
   // The pages used less often, at the bottom of the sidebar under their own heading, so they need no menu.
@@ -232,7 +241,14 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
   const pickedSet = useStored(`current-set:${user?.current_team.id ?? ""}`) ?? "";
   const member = !user || user.current_team.role === "member";
   const allowed = (i: NavItem) => !i.manage || !member;
-  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed) }));
+  const role = user?.current_team.role ?? "member";
+  // A team menu links to its first page the role can open, and is left out when there is none.
+  const forRole = (i: NavItem): NavItem[] => {
+    if (!i.menu) return [i];
+    const first = visibleTabs(teamMenus[i.menu], role)[0];
+    return first ? [{ ...i, href: first.href }] : [];
+  };
+  const groups = admin ? adminNav : nav.map((g) => ({ ...g, items: g.items.filter(allowed).flatMap(forRole) }));
   const session: Session | null = user && {
     user,
     setUser: (u) => setMe({ user: u }),
@@ -500,7 +516,7 @@ function NavSection({ path, group, collapsed, first }: { path: string; group: Na
 
 // A sidebar item is current when its page is.
 const current = (path: string, item: NavItem) =>
-  item.exact ? path === item.href : isActive(path, item.href) || !!item.also?.some((href) => isActive(path, href));
+  item.menu ? tabAt(path)?.menu.id === item.menu : item.exact ? path === item.href : isActive(path, item.href) || !!item.also?.some((href) => isActive(path, href));
 
 function MoreMenu({ item, menu, path, active, collapsed }: { item: NavItem; menu: NavItem[]; path: string; active: boolean; collapsed: boolean }) {
   const button = useRef<HTMLButtonElement>(null);

@@ -174,7 +174,7 @@ export function ApprovalWorkflow() {
         the Team page, and the role is shown beside each person&apos;s name.
       </p>
       <p>
-        The approval feature lives on the Team page, so it is a team-wide setting rather than a setting per set or per
+        The approval feature lives under Publishing rules, Approvals, so it is a team-wide setting rather than a setting per set or per
         network. That matches how small teams usually work: one rule for everyone, rather than a matrix someone has to
         remember.
       </p>
@@ -576,8 +576,8 @@ export function InboxAutomations() {
       </p>
       <p>
         Every run is listed with what was sent and, when something was refused, the reason. A team&apos;s automations can
-        answer 500 comments a day, each automation can have its own daily limit and a cool-down, and one switch on the
-        Team page pauses all of them. Read the run log once a week: a rule that skips half its items is usually a
+        answer 500 comments a day, each automation can have its own daily limit and a cool-down, and one switch under
+        Publishing rules pauses all of them. Read the run log once a week: a rule that skips half its items is usually a
         condition that needs widening, not a network being difficult. The{" "}
         <Link href="/guides/social-media-approval-workflow" className={link}>
           approvals guide
@@ -1272,7 +1272,7 @@ export function BlueskyBrands() {
       </p>
       <p>
         A team&apos;s automations can answer 500 comments a day, and each automation can have its own daily limit and a
-        cool-down, so one person cannot trigger it again and again. One switch on the Team page pauses every automation.
+        cool-down, so one person cannot trigger it again and again. One switch under Publishing rules pauses every automation.
         Test an automation before it goes live: the test shows what would match and what would be sent, and it sends
         nothing. The{" "}
         <Link href="/features/automations" className={link}>
@@ -1738,7 +1738,7 @@ export function UtmAndShortLinks() {
       <p>
         There are two ways to learn which post sent a visitor, and SocialReins has a switch for each. UTM tags add
         parameters to the link, and your analytics tool reads them. Short links go through SocialReins first, and
-        SocialReins counts the clicks. Both are off by default, and both are set for a team under Team, Link tags.
+        SocialReins counts the clicks. Both are off by default, and both are set for a team under Publishing rules, Link tags.
       </p>
 
       <h2>UTM tags</h2>

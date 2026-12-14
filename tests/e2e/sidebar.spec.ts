@@ -28,7 +28,7 @@ test("sidebar groups start closed unless they hold the page, and a choice is rem
   await page.goto("/posts");
   for (const name of ["Publish", "Engage", "Workspace", "More"]) await expect(group(page, name)).toBeVisible();
   // The visible-by-default set: Home and the one group holding the page.
-  expect(await items(page)).toEqual(["Home", "Posts", "Calendar", "Lists", "Library", "Analytics"]);
+  expect(await items(page)).toEqual(["Home", "Posts", "Accounts", "Calendar", "Lists", "Library", "Analytics"]);
   await expect(group(page, "Publish")).toHaveAttribute("aria-expanded", "true");
   for (const name of ["Engage", "Workspace", "More"]) await expect(group(page, name)).toHaveAttribute("aria-expanded", "false");
   // A group opens on demand and remembers it.
@@ -362,7 +362,7 @@ test("the top bar starts with the team switcher, its menu ends with Upgrade, whi
   await expect(page).toHaveURL("/t/acme22/billing");
   await expect(menu).toBeHidden();
   await expect(page.getByRole("heading", { name: "Plans", level: 1 })).toBeVisible();
-  // Plans is a tab of Team, beside AI; the page's own line links to AI too.
+  // Plans is a tab of Team; the page's own line links to AI, which is a page of Publishing rules.
   await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Plans" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "AI", exact: true }).last()).toHaveAttribute("href", "/t/acme22/ai");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Plans");
@@ -533,7 +533,7 @@ test("a folded page keeps its sidebar item current and names itself in a tab", a
     await expect(tab, url).toHaveAttribute("aria-current", "page");
     await expect(nav(page).getByRole("link", { name: item, exact: true }), url).toHaveAttribute("aria-current", "page");
   }
-  // Testimonials is a tab of Comments, and Client review a tab of Team (next to Approvals); neither has a sidebar item.
+  // Testimonials is a tab of Comments, and Client review a tab of Publishing rules (next to Approvals); neither has a sidebar item.
   await expect(nav(page).getByRole("link", { name: "Testimonials", exact: true })).toHaveCount(0);
   await expect(nav(page).getByRole("link", { name: "Client review", exact: true })).toHaveCount(0);
   await page.route(/\/v1\/testimonials(\?.*)?$/, (route) => route.fulfill({ json: { items: [], next_cursor: null } }));
@@ -542,12 +542,14 @@ test("a folded page keeps its sidebar item current and names itself in a tab", a
   await expect(page.getByRole("navigation", { name: "Comments" }).getByRole("link", { name: "Testimonials", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav(page).getByRole("link", { name: "Comments", exact: true })).toHaveAttribute("aria-current", "page");
   await page.goto("/review");
-  await expect(nav(page).getByRole("link", { name: "Team", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Client review" })).toHaveAttribute("aria-current", "page");
+  await expect(nav(page).getByRole("link", { name: "Publishing rules", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav(page).getByRole("link", { name: "Team", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Publishing rules" }).getByRole("link", { name: "Client review" })).toHaveAttribute("aria-current", "page");
   await page.goto("/api-tokens");
   await expect(page).toHaveURL("/t/acme22/team/tokens");
-  await expect(nav(page).getByRole("link", { name: "Team", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "API tokens" })).toHaveAttribute("aria-current", "page");
+  await expect(nav(page).getByRole("link", { name: "Developers", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav(page).getByRole("link", { name: "Team", exact: true })).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Developers" }).getByRole("link", { name: "API tokens" })).toHaveAttribute("aria-current", "page");
 });
 
 test("the lean sidebar and More fit a phone at 390 wide", async ({ page }) => {

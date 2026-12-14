@@ -139,7 +139,7 @@ test("an owner sets the team address: the address bar moves and pages keep worki
   await expect(page.getByRole("heading", { name: "Posts", level: 1 })).toBeVisible();
   await expect.poll(() => sent.some(([path]) => path === "/v1/posts")).toBe(true);
   expect(sent.filter(([path, named]) => named !== "acme22" && !(path === "/auth/me" && named === "acme"))).toEqual([]);
-  await openGroup(page, "Workspace");
+  await openGroup(page, "Publish");
   await page.locator("aside").getByRole("link", { name: "Accounts" }).click();
   await expect(page).toHaveURL("/t/acme/connections");
 });

@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "SocialReins webhooks" };
 
 export default function Page() {
   return (
-    <TeamArea>
+    <TeamArea menu="developers">
       <PageHeader title="Webhooks" />
       <Webhooks />
     </TeamArea>

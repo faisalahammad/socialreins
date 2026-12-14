@@ -129,7 +129,7 @@ export async function ApiDocs() {
       </p>
       <h2>Authentication</h2>
       <p>
-        Send an API token as a bearer token. In the app, open Team, then the API tokens tab, and create one. You must be an owner or admin and have signed in within the last 10 minutes, and a team can hold 20 live tokens. The token is shown once, so copy it then. A token for the whole team starts with{" "}
+        Send an API token as a bearer token. In the app, open Developers, then the API tokens tab, and create one. You must be an owner or admin and have signed in within the last 10 minutes, and a team can hold 20 live tokens. The token is shown once, so copy it then. A token for the whole team starts with{" "}
         <C>sr_team_live_</C>, and one for a single set with <C>sr_set_live_</C>.
       </p>
       <Code>{`curl -H "Authorization: Bearer $SOCIALREINS_TOKEN" \\\n  ${API}/v1/social-sets`}</Code>
@@ -258,7 +258,7 @@ export function McpDocs() {
       />
       <h2>The easiest way: one address</h2>
       <p>
-        In the app, open Team, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, plus the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt for your agent. The address looks like this:
+        In the app, open Developers, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, plus the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt for your agent. The address looks like this:
       </p>
       <Code>{`${API}/mcp/YOUR_TOKEN`}</Code>
       <p>

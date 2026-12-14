@@ -34,7 +34,7 @@ test("Cmd+K or Ctrl+K opens the palette: type to filter, arrows and Enter to go,
   await openKey(page);
   await expect(box(page)).toBeFocused();
   // Every page of the nav, the ones behind More and the account's, then the actions.
-  for (const name of ["Posts", "Calendar", "Tasks", "Newsletters", "Team", "API tokens", "Webhooks", "Testimonials", "Client review", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme", "Keyboard shortcuts"]) {
+  for (const name of ["Posts", "Accounts", "Calendar", "Tasks", "Newsletters", "Team", "Publishing rules", "Developers", "Team > Members", "Developers > API tokens", "Developers > Webhooks", "Publishing rules > Client review", "Testimonials", "Profile", "New post", "Connect account", "Add member", "Switch team", "Switch set", "Toggle theme", "Keyboard shortcuts"]) {
     await expect(palette(page).getByRole("option", { name, exact: true })).toBeAttached();
   }
   await page.keyboard.press("Escape");
@@ -181,11 +181,11 @@ test("Add member opens the dialog on Team, Members, and a member is offered neit
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Add member" })).toHaveCount(0);
   await expect(page).toHaveURL("/t/acme22/team/members");
-  // "settings" still finds what the Settings page held, each at its own tab.
+  // "settings" still finds what the Settings page held, each at its own tab, and the team's own settings.
   await openKey(page);
   await box(page).fill("settings");
-  await expect(palette(page).getByRole("option")).toHaveText([/^API tokens/, /^Webhooks/, /^Search posts/, /^Search comments/, /^Search the inbox/, /^Search contacts/]);
-  await page.keyboard.press("Enter");
+  await expect(palette(page).getByRole("option")).toHaveText([/^Team > General/, /^Developers > API tokens/, /^Developers > Webhooks/, /^Search posts/, /^Search comments/, /^Search the inbox/, /^Search contacts/]);
+  await palette(page).getByRole("option", { name: "Developers > API tokens", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/team/tokens");
 
   await page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role: "member" } } }));
@@ -194,5 +194,51 @@ test("Add member opens the dialog on Team, Members, and a member is offered neit
   await openKey(page);
   await expect(box(page)).toBeFocused();
   await expect(palette(page).getByRole("option", { name: "Team", exact: true })).toBeAttached();
-  for (const name of ["Add member", "API tokens", "Webhooks"]) await expect(palette(page).getByRole("option", { name, exact: true })).toHaveCount(0);
+  // A member is offered the pages a member can open, in each menu, and no menu that holds none of them (Developers).
+  for (const name of ["Team > General", "Team > Members", "Team > Plans", "Publishing rules > Client review", "Publishing rules > AI"]) {
+    await expect(palette(page).getByRole("option", { name, exact: true })).toBeAttached();
+  }
+  for (const name of ["Add member", "Developers", "Developers > API tokens", "Developers > Webhooks", "Team > Danger zone", "Publishing rules > Approvals"]) {
+    await expect(palette(page).getByRole("option", { name, exact: true })).toHaveCount(0);
+  }
+});
+
+test("the search lists every page of the Team, Publishing rules and Developers menus with its menu, by role", async ({ page }) => {
+  const as = (role: string) => page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role } } }));
+  const ownerPages = [
+    "Team > General", "Team > Members", "Team > Plans", "Team > Danger zone",
+    "Publishing rules > Approvals", "Publishing rules > Client review", "Publishing rules > Link tags", "Publishing rules > Labels", "Publishing rules > Public pages", "Publishing rules > Pause automations", "Publishing rules > AI",
+    "Developers > API tokens", "Developers > Webhooks", "Developers > Chat alerts",
+  ];
+  await brain(page);
+  await as("owner");
+  await page.goto("/t/acme22/home");
+  await openKey(page);
+  await expect(palette(page).getByRole("option", { name: /^(Team|Publishing rules|Developers) > / })).toHaveText(ownerPages.map((name) => new RegExp(`^${name}`)));
+  // Accounts is a page of its own, not one of a menu's.
+  await expect(palette(page).getByRole("option", { name: "Accounts", exact: true })).toBeAttached();
+  await expect(palette(page).getByRole("option", { name: /> Accounts/ })).toHaveCount(0);
+  // A menu's name, a page's name and an older name each find it.
+  for (const [typed, found] of [
+    ["publishing", "Publishing rules > Approvals"],
+    ["developers", "Developers > Webhooks"],
+    ["team members", "Team > Members"],
+    ["billing", "Team > Plans"],
+    ["delete team", "Team > Danger zone"],
+    ["connections", "Accounts"],
+    ["utm", "Publishing rules > Link tags"],
+  ]) {
+    await box(page).fill(typed);
+    await expect(palette(page).getByRole("option", { name: found, exact: true }), typed).toBeAttached();
+  }
+  await box(page).fill("pause");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/t/acme22/team/automations");
+  await expect(page.getByRole("navigation", { name: "Publishing rules" }).getByRole("link", { name: "Pause automations" })).toHaveAttribute("aria-current", "page");
+
+  // An admin is offered the managing pages, and Danger zone only an owner.
+  await as("admin");
+  await page.goto("/t/acme22/home");
+  await openKey(page);
+  await expect(palette(page).getByRole("option", { name: /^(Team|Publishing rules|Developers) > / })).toHaveText(ownerPages.filter((n) => n !== "Team > Danger zone").map((name) => new RegExp(`^${name}`)));
 });
