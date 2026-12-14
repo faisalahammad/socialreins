@@ -6,9 +6,12 @@ import type { Failure } from "@/lib/auth";
 import { compPlan, endCompPlan, listTeams, listUsers, MAX_STORAGE_BYTES, pageQuery, parsePage, parseStorageBytes, setStorageBudget, type AdminTeam, type AdminUser, type Page } from "@/lib/admin";
 import { isFailure, linkButton, problemText, roleName, Status, useAction } from "@/components/team-ui";
 import { day, Forbidden, Pager, SearchBox, td, th } from "@/components/admin";
+import { MaskedEmail, MaskedText, useReveal } from "@/components/masked-email";
+import { maskEmailsIn } from "@/lib/mask-email";
 import { storageText } from "@/lib/uploads";
 
 type Rows<R> = { total: number; rows: R[] };
+type Reveal = ReturnType<typeof useReveal>;
 
 const loadUsers = (p: Page) => listUsers(p).then((r) => (isFailure(r) ? r : { total: r.total, rows: r.users }));
 const loadTeams = (p: Page) => listTeams(p).then((r) => (isFailure(r) ? r : { total: r.total, rows: r.teams }));
@@ -27,13 +30,15 @@ function AdminList<R extends { id: string }>({
   searchLabel: string;
   load: (p: Page) => Promise<Rows<R> | Failure>;
   head: string[];
-  row: (r: R) => ReactNode;
+  row: (r: R, reveal: Reveal) => ReactNode;
 }) {
   const page = parsePage(useSearchParams());
   const key = pageQuery(page);
   // The answer remembers its page, so a new page shows loading, not the old rows.
   const [loaded, setLoaded] = useState<{ key: string; data: Rows<R> | Failure } | null>(null);
   const { q, limit, offset } = page;
+  // Whose address is shown in full on this page of rows: nobody's until an eye is pressed (see `useReveal`).
+  const reveal = useReveal(`${base}${key}`);
 
   useEffect(() => {
     let live = true;
@@ -81,7 +86,7 @@ function AdminList<R extends { id: string }>({
                 <tbody>
                   {ok.rows.map((r) => (
                     <tr key={r.id} className="border-t border-ink/10 first:border-t-0">
-                      {row(r)}
+                      {row(r, reveal)}
                     </tr>
                   ))}
                 </tbody>
@@ -105,15 +110,17 @@ export function AdminUsersList() {
       searchLabel="Search by name or email"
       load={loadUsers}
       head={["Name", "Email", "Teams", "Joined", "Last sign-in"]}
-      row={(u) => (
+      row={(u, { isShown, toggle }) => (
         <>
           <th scope="row" className={`${td} text-left font-bold`}>
             <span className="flex flex-wrap items-center gap-2">
-              {u.name || "No name"}
+              {u.name ? <MaskedText text={u.name} shown={isShown(u.id)} onToggle={() => toggle(u.id)} /> : "No name"}
               {u.is_admin && <span className="badge bg-signal-deep text-paper">Admin</span>}
             </span>
           </th>
-          <td className={td}>{u.email}</td>
+          <td className={td}>
+            <MaskedEmail email={u.email} shown={isShown(u.id)} onToggle={() => toggle(u.id)} />
+          </td>
           <td className={td}>
             {u.teams.length === 0 ? (
               <span className="text-ink-soft">None</span>
@@ -121,7 +128,7 @@ export function AdminUsersList() {
               <ul className="grid gap-0.5">
                 {u.teams.map((t) => (
                   <li key={t.id}>
-                    {t.name} <span className="text-ink-soft">({role(t.role)})</span>
+                    <MaskedText text={t.name} shown={isShown(u.id)} onToggle={() => toggle(u.id)} /> <span className="text-ink-soft">({role(t.role)})</span>
                   </li>
                 ))}
               </ul>
@@ -139,7 +146,8 @@ const planNames: Record<string, string> = { scheduler: "Scheduler", automation: 
 const live = (status?: string | null) => status === "trialing" || status === "active" || status === "past_due";
 
 // A team's plan in words, with Comp or End comp. A comp is free (no Stripe, no end); a live paid plan is never replaced here.
-function PlanCell({ team }: { team: AdminTeam }) {
+// `label` is how the team is named in a label: masked when the name is an address, unless it is shown.
+function PlanCell({ team, label }: { team: AdminTeam; label: string }) {
   const [plan, setPlan] = useState({ plan: team.plan ?? null, status: team.plan_status ?? null, provider: team.plan_provider ?? null });
   const action = useAction();
   const comped = plan.provider === "comp" && live(plan.status);
@@ -154,7 +162,7 @@ function PlanCell({ team }: { team: AdminTeam }) {
           type="button"
           className={linkButton}
           disabled={action.busy !== null}
-          aria-label={`${comped ? "End comp for" : "Comp"} ${team.name}`}
+          aria-label={`${comped ? "End comp for" : "Comp"} ${label}`}
           onClick={() =>
             comped
               ? action.run("end", () => endCompPlan(team.id), () => {
@@ -177,7 +185,7 @@ function PlanCell({ team }: { team: AdminTeam }) {
 
 // A team's upload storage in words and bytes, with a box and Save for its own budget. Blank means
 // no override: brain's TEAM_STORAGE_BYTES applies. The text says what is used of what is allowed.
-function StorageCell({ team }: { team: AdminTeam }) {
+function StorageCell({ team, label }: { team: AdminTeam; label: string }) {
   const [storage, setStorage] = useState({ used: team.storage_used, budget: team.storage_budget, override: team.storage_budget_override });
   const [text, setText] = useState(team.storage_budget_override === null ? "" : String(team.storage_budget_override));
   const action = useAction();
@@ -190,7 +198,7 @@ function StorageCell({ team }: { team: AdminTeam }) {
       </span>
       <form
         className="flex flex-wrap items-center gap-1"
-        aria-label={`Upload storage budget for ${team.name} in bytes`}
+        aria-label={`Upload storage budget for ${label} in bytes`}
         onSubmit={(e) => {
           e.preventDefault();
           if (bytes === "invalid") return;
@@ -242,17 +250,19 @@ export function AdminTeamsList() {
       searchLabel="Search by team name"
       load={loadTeams}
       head={["Name", "Owner", "Plan", "Upload storage", "Members", "Accounts", "Posts", "Created"]}
-      row={(t) => (
+      row={(t, { isShown, toggle }) => (
         <>
           <th scope="row" className={`${td} text-left font-bold`}>
-            {t.name}
+            <MaskedText text={t.name} shown={isShown(t.id)} onToggle={() => toggle(t.id)} />
           </th>
-          <td className={td}>{t.owner_email ?? <span className="text-ink-soft">No owner</span>}</td>
           <td className={td}>
-            <PlanCell team={t} />
+            {t.owner_email ? <MaskedEmail email={t.owner_email} shown={isShown(t.id)} onToggle={() => toggle(t.id)} /> : <span className="text-ink-soft">No owner</span>}
           </td>
           <td className={td}>
-            <StorageCell team={t} />
+            <PlanCell team={t} label={isShown(t.id) ? t.name : maskEmailsIn(t.name)} />
+          </td>
+          <td className={td}>
+            <StorageCell team={t} label={isShown(t.id) ? t.name : maskEmailsIn(t.name)} />
           </td>
           <td className={td}>{t.members.toLocaleString()}</td>
           <td className={td}>{t.accounts.toLocaleString()}</td>

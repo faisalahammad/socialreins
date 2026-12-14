@@ -507,7 +507,7 @@ test("users: the table, search and paging in the URL", async ({ page }) => {
   await expect(rows(page)).toHaveCount(2);
   const first = rows(page).nth(0);
   await expect(first.getByRole("rowheader")).toHaveText("User 0Admin");
-  await expect(first).toContainText("user0@example.com");
+  await expect(first).toContainText("us***@ex***.com");
   await expect(first).toContainText("Acme (Owner)");
   await expect(first).toContainText("Globex (Member)");
   await expect(first).toContainText("Nov 1, 2026");
@@ -528,7 +528,7 @@ test("users: the table, search and paging in the URL", async ({ page }) => {
   // A reload keeps the page.
   await page.reload();
   await expect(page).toHaveURL("/admin/users?limit=2&offset=4");
-  await expect(rows(page)).toHaveText([/user4@example\.com/]);
+  await expect(rows(page)).toHaveText([/User 4/]);
   await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Previous" }).click();
   await expect(page).toHaveURL("/admin/users?limit=2&offset=2");
 
@@ -538,7 +538,7 @@ test("users: the table, search and paging in the URL", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link")).toHaveText(["Previous"]);
   await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Previous" }).click();
   await expect(page).toHaveURL("/admin/users?limit=2&offset=4");
-  await expect(rows(page)).toHaveText([/user4@example\.com/]);
+  await expect(rows(page)).toHaveText([/User 4/]);
   await page.goto(`/admin/users?limit=2&offset=${"9".repeat(30)}`);
   await expect(main(page).getByText("Showing 1 to 2 of 5")).toBeVisible();
   await page.goto("/admin/users?limit=2&offset=2");
@@ -548,7 +548,7 @@ test("users: the table, search and paging in the URL", async ({ page }) => {
   await page.getByRole("searchbox", { name: "Search by name or email" }).fill("user3");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/users?q=user3&limit=2");
-  await expect(rows(page)).toHaveText([/user3@example\.com/]);
+  await expect(rows(page)).toHaveText([/User 3/]);
   await expect(main(page).getByText("Showing 1 to 1 of 1")).toBeVisible();
   await page.getByRole("searchbox").fill("nobody");
   await page.getByRole("searchbox").press("Enter");
@@ -580,7 +580,7 @@ test("teams: the table and search", async ({ page }) => {
   await expect(rows(page)).toHaveCount(3);
   await expect(page.getByRole("columnheader")).toHaveText(["Name", "Owner", "Plan", "Upload storage", "Members", "Accounts", "Posts", "Created"]);
   await expect(rows(page).nth(0).getByRole("rowheader")).toHaveText("Acme");
-  await expect(rows(page).nth(0).getByRole("cell")).toHaveText(["ada@example.com", /Scheduler and Automation, comped/, /Upload storage: 1.2 GB of 5 GB/, "3", "4", "1,500", "Oct 1, 2026"]);
+  await expect(rows(page).nth(0).getByRole("cell")).toHaveText(["a***@ex***.com", /Scheduler and Automation, comped/, /Upload storage: 1.2 GB of 5 GB/, "3", "4", "1,500", "Oct 1, 2026"]);
   await expect(rows(page).nth(1)).toContainText("No owner");
   await expect(main(page).getByText("Showing 1 to 3 of 3")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
@@ -862,6 +862,75 @@ test("the waitlist hides every address until its eye is clicked by hand", async 
   await page.getByRole("link", { name: "Previous" }).click();
   await expect(rows(page)).toHaveCount(50);
   expect(await everything()).not.toContain("newest@example.com");
+});
+
+// The same mask and the same eye on every admin table that shows an address: Users, Teams, Admins, Reports, and the waitlist's Name.
+test("every admin table masks its emails, with an eye that shows one row by hand and nothing kept", async ({ page }) => {
+  const state = await brain(page);
+  const everything = async () => (await page.content()) + (await page.locator("body").innerText());
+  const stored = () => page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]));
+
+  // Users: user0 is masked, its eye shows it and only it, and a reload masks it again.
+  await page.goto("/admin/users?limit=2");
+  await expect(rows(page)).toHaveCount(2);
+  expect(await everything()).not.toContain("user0@example.com");
+  expect(await everything()).not.toContain("user1@example.com");
+  const eye = rows(page).nth(0).getByRole("button", { name: "Show email" });
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await eye.click();
+  await expect(rows(page).nth(0)).toContainText("user0@example.com");
+  expect(await everything()).not.toContain("user1@example.com");
+  expect(page.url()).not.toContain("example.com");
+  expect(await stored()).not.toContain("example.com");
+  await rows(page).nth(0).getByRole("button", { name: "Hide email" }).click();
+  expect(await everything()).not.toContain("user0@example.com");
+  await rows(page).nth(0).getByRole("button", { name: "Show email" }).click();
+  await page.reload();
+  await expect(rows(page)).toHaveCount(2);
+  expect(await everything()).not.toContain("user0@example.com");
+  // Search works on the real value: the box takes a real address, and the address carries it, not the mask.
+  await page.getByRole("searchbox", { name: "Search by name or email" }).fill("user0@example.com");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/users\?.*q=user0%40example\.com/);
+  await expect(rows(page).nth(0)).toContainText("us***@ex***.com");
+
+  // Teams: the owner is masked, a team with no owner has no eye.
+  await page.goto("/admin/teams");
+  await expect(rows(page)).toHaveCount(3);
+  expect(await everything()).not.toContain("ada@example.com");
+  expect(await everything()).not.toContain("bob@example.com");
+  await expect(rows(page).nth(1).getByRole("button", { name: /email$/ })).toHaveCount(0);
+  await rows(page).nth(0).getByRole("button", { name: "Show email" }).click();
+  await expect(rows(page).nth(0)).toContainText("ada@example.com");
+  expect(await everything()).not.toContain("bob@example.com");
+
+  // Admins: each address masked, the Remove button and its question named by the mask too.
+  await page.goto("/admin/admins");
+  const admins = page.getByRole("region", { name: "Admins" }).getByRole("listitem");
+  await expect(admins).toHaveCount(3);
+  // The page's own header names the signed-in admin, so the list is read on its own.
+  const listText = async () => (await admins.evaluateAll((els) => els.map((el) => el.outerHTML + el.textContent).join(" ")));
+  for (const email of ["me@example.com", "owner@example.com", "ann@example.com"]) expect(await listText()).not.toContain(email);
+  await admins.nth(2).getByRole("button", { name: "Show email" }).click();
+  await expect(admins.nth(2)).toContainText("ann@example.com");
+  await expect(admins.nth(2).getByRole("button", { name: "Remove ann@example.com" })).toBeVisible();
+  expect(await listText()).not.toContain("me@example.com");
+  expect(await listText()).not.toContain("owner@example.com");
+  expect(state.adminWrites).toEqual([]);
+
+  // The waitlist's Name column: a name that is an address is masked and a plain name is not.
+  state.signups[0] = { ...state.signups[0], name: "typed.name@example.org" };
+  await page.goto("/admin/waitlist");
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).nth(0)).toContainText("ty***@ex***.org");
+  await expect(rows(page).nth(1)).toContainText("Ann Lee");
+  expect(await everything()).not.toContain("typed.name@example.org");
+  await rows(page).nth(0).getByRole("button", { name: "Show email" }).last().click();
+  await expect(rows(page).nth(0)).toContainText("typed.name@example.org");
+  await expect(rows(page).nth(0)).toContainText("newest@example.com");
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3);
+  expect(await everything()).not.toContain("typed.name@example.org");
 });
 
 test("the waitlist pages with Previous and Next, in the address, with its filter and search", async ({ page }) => {
@@ -1320,12 +1389,13 @@ test("admins: who they are, where each comes from, and only the ones named here 
   await expect(page.getByRole("heading", { name: "Admins", level: 1 })).toBeVisible();
   const rows = page.getByRole("region", { name: "Admins" }).getByRole("listitem");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("me@example.com");
+  await expect(rows.nth(0)).toContainText("***@ex***.com");
   await expect(rows.nth(0)).toContainText("Set in the server's settings (ADMIN_EMAILS)");
   await expect(rows.nth(1)).toContainText("The owner set in the server's settings (OWNER_EMAIL)");
   await expect(rows.nth(2)).toContainText("Named here");
-  await expect(rows.nth(0).getByRole("button")).toHaveCount(0);
-  await expect(rows.nth(2).getByRole("button", { name: "Remove ann@example.com" })).toBeVisible();
+  // An admin named in the server's settings has an eye to show the address, and no Remove.
+  await expect(rows.nth(0).getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await expect(rows.nth(2).getByRole("button", { name: "Remove a***@ex***.com" })).toBeVisible();
   await expect(page.getByTestId("first-user-notice")).toHaveCount(0);
 });
 
@@ -1337,7 +1407,7 @@ test("admins: the first account is told to name an admin", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Admins" }).getByRole("listitem")).toContainText("The first account on this server");
   await page.getByLabel("Email address").fill("me@example.com");
   await page.getByRole("button", { name: "Add admin" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "is an admin now." })).toHaveText("me@example.com is an admin now.");
+  await expect(page.getByRole("status").filter({ hasText: "is an admin now." })).toHaveText("***@ex***.com is an admin now.");
   await expect(page.getByTestId("first-user-notice")).toHaveCount(0);
   expect(state.adminWrites).toEqual(['POST {"email":"me@example.com"}']);
 });
@@ -1352,13 +1422,13 @@ test("admins: add one, then remove it after asking", async ({ page }) => {
   await expect(page.getByLabel("Email address")).toHaveValue("");
   expect(state.adminWrites).toEqual(['POST {"email":"Bea@Example.com"}']);
 
-  await page.getByRole("button", { name: "Remove bea@example.com" }).click();
-  const ask = page.getByRole("dialog", { name: "Remove bea@example.com as an admin?" });
+  await page.getByRole("button", { name: "Remove b***@ex***.com" }).click();
+  const ask = page.getByRole("dialog", { name: "Remove b***@ex***.com as an admin?" });
   await expect(ask).toContainText("They can no longer open the admin console.");
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(ask).toHaveCount(0);
   expect(state.adminWrites).toHaveLength(1);
-  await page.getByRole("button", { name: "Remove bea@example.com" }).click();
+  await page.getByRole("button", { name: "Remove b***@ex***.com" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
   await expect(rows).toHaveCount(3);
   expect(state.adminWrites.at(-1)).toBe("DELETE bea@example.com");
@@ -1382,7 +1452,7 @@ test("admins: a stale sign-in and brain's refusals are explained", async ({ page
   await expect(page.getByLabel("Email address")).toHaveAttribute("aria-invalid", "true");
 
   state.adminError = { status: 422, error: "last_admin" };
-  await page.getByRole("button", { name: "Remove ann@example.com" }).click();
+  await page.getByRole("button", { name: "Remove a***@ex***.com" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Yes, remove" }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("That is the only admin you have named. Name someone else first.");
 });

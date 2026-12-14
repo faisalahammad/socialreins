@@ -29,7 +29,7 @@ import {
   type Waitlist,
 } from "@/lib/admin";
 import { ActionsMenu } from "@/components/actions-menu";
-import { MaskedEmail } from "@/components/masked-email";
+import { MaskedEmail, MaskedText, useReveal } from "@/components/masked-email";
 import { maskEmail } from "@/lib/mask-email";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 
@@ -130,19 +130,9 @@ export function Admin() {
   const [howMany, setHowMany] = useState("10");
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  // Whose address is shown in full: by id, and only for the page it was shown on. Never stored anywhere, so every load and every
-  // page starts with all of them masked.
-  const [revealed, setRevealed] = useState<{ key: string; ids: ReadonlySet<string> }>({ key, ids: new Set() });
-  // Another page, filter or search: forget what was shown, so coming back to an earlier page finds it masked again.
-  if (revealed.key !== key) setRevealed({ key, ids: new Set() });
+  // Whose address is shown in full: by id, per page (see `useReveal`).
+  const { isShown, toggle } = useReveal(key);
   const action = useAction();
-  const isShown = (id: string) => revealed.key === key && revealed.ids.has(id);
-  const toggle = (id: string) =>
-    setRevealed((r) => {
-      const ids = new Set(r.key === key ? r.ids : []);
-      if (!ids.delete(id)) ids.add(id);
-      return { key, ids };
-    });
   // How a person is named in a sentence or a label: masked, unless their address is shown.
   const who = (s: Signup) => (isShown(s.id) ? s.email : maskEmail(s.email));
 
@@ -369,7 +359,7 @@ export function Admin() {
                       <th scope="row" className={`${td} text-left font-bold`}>
                         <MaskedEmail email={s.email} shown={isShown(s.id)} onToggle={() => toggle(s.id)} />
                       </th>
-                      <td className={td}>{s.name}</td>
+                      <td className={td}>{s.name && <MaskedText text={s.name} shown={isShown(s.id)} onToggle={() => toggle(s.id)} />}</td>
                       <td className={`${td} text-ink-soft`}>{s.source}</td>
                       <td className={`${td} whitespace-nowrap`}>{day(s.created_at)}</td>
                       <td className={`${td} whitespace-nowrap`}>

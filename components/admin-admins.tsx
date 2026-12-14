@@ -6,6 +6,8 @@ import { addAdmin, adminSourceText, listAdmins, removeAdmin, type AdminList, typ
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
+import { MaskedEmail, useReveal } from "@/components/masked-email";
+import { maskEmail } from "@/lib/mask-email";
 import { setupChanged } from "@/components/admin-setup";
 
 const overrides: Partial<Record<Failure, string>> = {
@@ -20,6 +22,8 @@ export function AdminAdmins() {
   const [email, setEmail] = useState("");
   const [removing, setRemoving] = useState<SiteAdmin | null>(null);
   const action = useAction();
+  // Whose address is shown in full: by the address itself, nobody's until an eye is pressed (see `useReveal`).
+  const { isShown, toggle } = useReveal("admins");
   useEffect(() => {
     listAdmins().then(setList);
   }, []);
@@ -38,6 +42,8 @@ export function AdminAdmins() {
       </p>
     );
 
+  // How an admin is named in a sentence or a label: masked, unless their address is shown.
+  const who = (address: string) => (isShown(address) ? address : maskEmail(address));
   const show = (l: AdminList) => {
     setList(l);
     setupChanged();
@@ -48,13 +54,13 @@ export function AdminAdmins() {
       show(l);
       const added = email.trim();
       setEmail("");
-      return `${added} is an admin now.`;
+      return `${who(added)} is an admin now.`;
     });
   }
   async function remove(a: SiteAdmin) {
     const ok = await action.run("remove", () => removeAdmin(a.email), (l) => {
       show(l);
-      return `${a.email} is no longer an admin.`;
+      return `${who(a.email)} is no longer an admin.`;
     });
     if (ok) setRemoving(null);
   }
@@ -78,11 +84,13 @@ export function AdminAdmins() {
           {list.admins.map((a) => (
             <li key={a.email} className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2 first:border-0 first:pt-0">
               <div className="min-w-0">
-                <p className="break-all font-bold">{a.email}</p>
+                <p className="font-bold">
+                  <MaskedEmail email={a.email} shown={isShown(a.email)} onToggle={() => toggle(a.email)} />
+                </p>
                 <p className="text-sm text-ink-soft">{adminSourceText[a.source]}</p>
               </div>
               {a.removable && (
-                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Remove ${a.email}`} onClick={() => setRemoving(a)}>
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Remove ${who(a.email)}`} onClick={() => setRemoving(a)}>
                   Remove
                 </button>
               )}
@@ -117,7 +125,7 @@ export function AdminAdmins() {
       </form>
       {removing && (
         <ConfirmDialog
-          title={`Remove ${removing.email} as an admin?`}
+          title={`Remove ${who(removing.email)} as an admin?`}
           action={["Yes, remove", "Removing..."]}
           busy={action.busy === "remove"}
           problem={action.failedKey === "remove" ? action.problem : null}

@@ -33,3 +33,17 @@ export function maskEmail(email: string): string {
 
   return `${name.slice(0, shown(name.length, 5)).join("")}${STARS}@${host.slice(0, shown(host.length, 4)).join("")}${STARS}${tld ? `.${tld}` : ""}`;
 }
+
+// An address inside free text, such as a Name a person typed or a reporter's contact line. It has something on both sides of an
+// `@` and a domain that ends in a dot and at least two letters, so `ann@example.com` counts and `@handle` or `5 @ 3pm` does not. A
+// sentence's own full stop after it is left out of the match.
+const IN_TEXT = /[^\s@<>()[\]",;:]+@[^\s@<>()[\]",;:]+\.\p{L}{2,}/gu;
+
+export function hasEmail(text: string | null | undefined): boolean {
+  return !!text && new RegExp(IN_TEXT.source, IN_TEXT.flags).test(text);
+}
+
+// The text with every address in it masked the way `maskEmail` does, and the rest of it as it was.
+export function maskEmailsIn(text: string): string {
+  return text.replace(IN_TEXT, (address) => maskEmail(address));
+}

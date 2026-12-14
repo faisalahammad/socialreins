@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskEmail } from "@/lib/mask-email";
+import { hasEmail, maskEmail, maskEmailsIn } from "@/lib/mask-email";
 
 describe("maskEmail", () => {
   it("keeps two characters of a normal name and of the domain, and the TLD", () => {
@@ -82,5 +82,48 @@ describe("maskEmail", () => {
       if (base.length > 2) expect(masked).not.toContain(base);
       if (domain.split(".")[0].length > 2) expect(masked).not.toContain(domain.split(".")[0]);
     }
+  });
+});
+
+describe("hasEmail", () => {
+  it("finds an address that is the whole text or only part of it", () => {
+    expect(hasEmail("harun@gmail.com")).toBe(true);
+    expect(hasEmail("Harun <harun@gmail.com>")).toBe(true);
+    expect(hasEmail("write to harun@gmail.com.")).toBe(true);
+    expect(hasEmail("(harun+news@mail.example.co.uk)")).toBe(true);
+    expect(hasEmail("müller@münchen.de")).toBe(true);
+  });
+
+  it("leaves names that are not addresses alone", () => {
+    for (const name of ["Harun", "Anna Maria", "@harun", "meet @ 3pm", "5 @ 3.50", "harun@", "@gmail.com", "harun@localhost", "a@b", "", null, undefined]) {
+      expect(hasEmail(name), String(name)).toBe(false);
+    }
+  });
+
+  it("gives the same answer on every call", () => {
+    for (let i = 0; i < 3; i++) expect(hasEmail("harun@gmail.com")).toBe(true);
+  });
+});
+
+describe("maskEmailsIn", () => {
+  it("masks an address that is the whole text the way maskEmail does", () => {
+    expect(maskEmailsIn("harun@gmail.com")).toBe(maskEmail("harun@gmail.com"));
+    expect(maskEmailsIn("jessica.alvarez@fastmail.org")).toBe("je***@fa***.org");
+  });
+
+  it("masks each address in a longer text and keeps the words around them", () => {
+    expect(maskEmailsIn("Harun <harun@gmail.com>")).toBe("Harun <ha***@gm***.com>");
+    expect(maskEmailsIn("mail harun@gmail.com or mia@proton.me.")).toBe("mail ha***@gm***.com or m***@pr***.me.");
+  });
+
+  it("leaves text with no address as it was", () => {
+    expect(maskEmailsIn("Anna Maria")).toBe("Anna Maria");
+    expect(maskEmailsIn("@harun at 3 @ home")).toBe("@harun at 3 @ home");
+  });
+
+  it("never leaves the name or host of a masked address in the text", () => {
+    const masked = maskEmailsIn("Ask verylongaddress@enormouscompany.com today");
+    expect(masked).not.toContain("verylong");
+    expect(masked).not.toContain("enormous");
   });
 });

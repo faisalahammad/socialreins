@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 import { hideWall, listPageReports, takeDownPage, type PageReport } from "@/lib/admin";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { day, Forbidden, td, th } from "@/components/admin";
+import { MaskedText, useReveal } from "@/components/masked-email";
 
 // Reports of public pages and walls, newest first. A target with several reports shows the same
 // state on each row.
 export function AdminReports() {
   const [rows, setRows] = useState<PageReport[] | null | "forbidden" | "error">(null);
   const { run, busy, problem, done } = useAction();
+  // Whose contact line or message is shown in full, by report: an address in them is masked until an eye is pressed.
+  const reveal = useReveal("reports");
 
   useEffect(() => {
     listPageReports().then((r) => setRows(r === "forbidden" ? r : isFailure(r) ? "error" : r.reports));
@@ -65,10 +68,10 @@ export function AdminReports() {
                   <span className="ml-2 text-xs text-ink-soft">{r.kind}</span>
                   {r.taken_down && <span className="ml-2 font-bold text-signal-deep">down</span>}
                 </td>
-                <td className={td}>{r.team}</td>
+                <td className={td}>{r.team && <MaskedText text={r.team} shown={reveal.isShown(`${r.id}:team`)} onToggle={() => reveal.toggle(`${r.id}:team`)} />}</td>
                 <td className={td}>{r.reason}</td>
-                <td className={`${td} max-w-xs whitespace-pre-wrap break-words`}>{r.message || <span className="text-ink-soft">None</span>}</td>
-                <td className={td}>{r.contact ?? <span className="text-ink-soft">Not given</span>}</td>
+                <td className={`${td} max-w-xs whitespace-pre-wrap break-words`}>{r.message ? <MaskedText text={r.message} shown={reveal.isShown(`${r.id}:message`)} onToggle={() => reveal.toggle(`${r.id}:message`)} /> : <span className="text-ink-soft">None</span>}</td>
+                <td className={td}>{r.contact ? <MaskedText text={r.contact} shown={reveal.isShown(`${r.id}:contact`)} onToggle={() => reveal.toggle(`${r.id}:contact`)} /> : <span className="text-ink-soft">Not given</span>}</td>
                 <td className={`${td} whitespace-nowrap`}>{day(r.created_at)}</td>
                 <td className={td}>{r.reports}</td>
                 <td className={td}>

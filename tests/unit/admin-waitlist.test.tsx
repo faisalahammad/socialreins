@@ -202,6 +202,55 @@ describe("the waitlist hides emails until the eye is clicked", () => {
   });
 });
 
+describe("the Name column hides a name that is an address", () => {
+  const withName = (name: string | null) => api.listWaitlist.mockResolvedValue(page([signup(1, { name }), signup(2, { name: "Jessica Alvarez" }), signup(3)]));
+
+  it("masks a typed name that is an email, and leaves a name that is not one as it is", async () => {
+    withName("typed.name@example.org");
+    await shown();
+    const r = row("ha***@gm***.com");
+    expect(within(r).getByText("ty***@ex***.org")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("typed.name@example.org");
+    expect(body()).not.toContain("typed.name");
+    expect(screen.getByText("Jessica Alvarez")).toBeTruthy();
+    // The name's eye is only where the name is an address: the row has two, the others one.
+    expect(within(r).getAllByRole("button", { name: "Show email" })).toHaveLength(2);
+    expect(within(row("je***@fa***.org")).getAllByRole("button", { name: "Show email" })).toHaveLength(1);
+  });
+
+  it("masks an address inside a longer name and keeps the words", async () => {
+    withName("Harun (harun@home.net)");
+    await shown();
+    expect(screen.getByText("Harun (ha***@ho***.net)")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("harun@home.net");
+  });
+
+  it("shows the name with the row's address on its eye, and hides both again", async () => {
+    withName("typed.name@example.org");
+    await shown();
+    const r = row("ha***@gm***.com");
+    fireEvent.click(within(r).getAllByRole("button", { name: "Show email" })[1]);
+    expect(document.body.textContent).toContain("typed.name@example.org");
+    expect(document.body.textContent).toContain("harun@gmail.com");
+    // Only that row.
+    expect(document.body.textContent).not.toContain("jessica.alvarez@fastmail.org");
+    fireEvent.click(within(screen.getByRole("row", { name: /harun@gmail\.com/ })).getAllByRole("button", { name: "Hide email" })[0]);
+    expect(document.body.textContent).not.toContain("typed.name@example.org");
+    expect(document.body.textContent).not.toContain("harun@gmail.com");
+  });
+
+  it("shows no eye and no change for a missing name or one with a plain @", async () => {
+    withName(null);
+    await shown();
+    expect(screen.getAllByRole("button", { name: "Show email" })).toHaveLength(3);
+    cleanup();
+    withName("meet @ 3pm");
+    await shown();
+    expect(screen.getByText("meet @ 3pm")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Show email" })).toHaveLength(3);
+  });
+});
+
 describe("the waitlist pages", () => {
   it("asks brain for the first page and says which rows show, of how many", async () => {
     api.listWaitlist.mockResolvedValue(page([signup(1), signup(2), signup(3)], 120));
