@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { Failure } from "@/lib/auth";
-import { compPlan, endCompPlan, listTeams, listUsers, MAX_STORAGE_BYTES, nextPage, pageQuery, parsePage, parseStorageBytes, previousPage, setStorageBudget, showing, type AdminTeam, type AdminUser, type Page } from "@/lib/admin";
+import { compPlan, endCompPlan, listTeams, listUsers, MAX_STORAGE_BYTES, pageQuery, parsePage, parseStorageBytes, setStorageBudget, type AdminTeam, type AdminUser, type Page } from "@/lib/admin";
 import { isFailure, linkButton, problemText, roleName, Status, useAction } from "@/components/team-ui";
-import { day, Forbidden, SearchBox, td, th } from "@/components/admin";
+import { day, Forbidden, Pager, SearchBox, td, th } from "@/components/admin";
 import { storageText } from "@/lib/uploads";
 
 type Rows<R> = { total: number; rows: R[] };
@@ -47,8 +46,6 @@ function AdminList<R extends { id: string }>({
   const data = loaded?.key === key ? loaded.data : null;
   if (data === "forbidden") return <Forbidden />;
   const ok = data !== null && !isFailure(data) ? data : null;
-  const previous = previousPage(page, ok?.total);
-  const next = ok && nextPage(page, ok.total);
 
   return (
     <div className="grid gap-4">
@@ -91,25 +88,7 @@ function AdminList<R extends { id: string }>({
               </table>
             </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="text-sm text-ink-soft">
-              {showing(offset, ok.rows.length, ok.total)}
-            </p>
-            {(previous || next) && (
-              <nav aria-label="Pages" className="flex gap-2">
-                {previous && (
-                  <Link href={`${base}${pageQuery(previous)}`} className="btn btn-secondary btn-sm">
-                    Previous
-                  </Link>
-                )}
-                {next && (
-                  <Link href={`${base}${pageQuery(next)}`} className="btn btn-secondary btn-sm">
-                    Next
-                  </Link>
-                )}
-              </nav>
-            )}
-          </div>
+          <Pager page={page} rows={ok.rows.length} total={ok.total} hrefFor={(p) => `${base}${pageQuery(p)}`} />
         </>
       )}
     </div>

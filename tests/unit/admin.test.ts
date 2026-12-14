@@ -41,7 +41,6 @@ import {
   saveSignupSettings,
   showing,
   waitlistQuery,
-  waitlistShown,
 } from "@/lib/admin";
 import { apiUrl } from "@/lib/waitlist";
 
@@ -56,14 +55,21 @@ describe("admin waitlist", () => {
   });
 
   it.each([
-    [null, "/v1/admin/waitlist"],
-    [true, "/v1/admin/waitlist?verified=true"],
-    [false, "/v1/admin/waitlist?verified=false"],
-  ])("asks for verified=%s", async (verified, path) => {
+    [null, "/v1/admin/waitlist?limit=50"],
+    [true, "/v1/admin/waitlist?verified=true&limit=50"],
+    [false, "/v1/admin/waitlist?verified=false&limit=50"],
+  ])("asks for verified=%s, and always for a page: without a limit brain sends up to 1000 rows", async (verified, path) => {
     const fetch = vi.fn().mockResolvedValue(Response.json({ total: 0, verified: 0, signups: [] }));
     vi.stubGlobal("fetch", fetch);
     expect(await listWaitlist(verified)).toEqual({ total: 0, verified: 0, signups: [] });
     expect(fetch).toHaveBeenCalledWith(`${apiUrl}${path}`, expect.objectContaining({ credentials: "include" }));
+  });
+
+  it("asks for the page with the filters, the search and the page size", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ total: 0, verified: 0, matched: 0, signups: [] }));
+    vi.stubGlobal("fetch", fetch);
+    await listWaitlist(false, "a+b@", true, { limit: 25, offset: 75 });
+    expect(fetch).toHaveBeenCalledWith(`${apiUrl}/v1/admin/waitlist?verified=false&hide_stale=true&q=a%2Bb%40&limit=25&offset=75`, expect.objectContaining({ credentials: "include" }));
   });
 
   it.each([
@@ -82,6 +88,24 @@ describe("admin waitlist search and approval", () => {
     expect(waitlistQuery(false, " a+b@x.com ")).toBe("?verified=false&q=a%2Bb%40x.com");
     expect(waitlistQuery(null, "acme")).toBe("?q=acme");
     expect(waitlistQuery(false, "", true)).toBe("?verified=false&hide_stale=true");
+  });
+
+  it("puts the page in the address, leaving out the defaults", () => {
+    expect(waitlistQuery(null, "", false, { limit: 50, offset: 0 })).toBe("");
+    expect(waitlistQuery(null, "", false, { limit: 100, offset: 0 })).toBe("?limit=100");
+    expect(waitlistQuery(null, "", false, { limit: 50, offset: 150 })).toBe("?offset=150");
+    expect(waitlistQuery(false, "x", true, { limit: 25, offset: 50 })).toBe("?verified=false&hide_stale=true&q=x&limit=25&offset=50");
+  });
+
+  it("names the person as it is told to, so a masked address stays masked", () => {
+    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "" };
+    const text = approvalText({ signup, mail: "sent" }, "ha***@gm***.com");
+    expect(text).toBe("Approved ha***@gm***.com. An email telling them they can sign up was sent.");
+    expect(text).not.toContain("harun@gmail.com");
+    expect(approvalText({ signup, mail: "already_approved" }, "ha***@gm***.com")).toMatch(/^ha\*\*\*@gm\*\*\*\.com was already approved/);
+    expect(approvalText({ signup, mail: "failed" }, "ha***@gm***.com")).toMatch(/^Approved ha\*\*\*@gm\*\*\*\.com, so they/);
+    // Without a name it is the address, as before.
+    expect(approvalText({ signup, mail: "sent" })).toMatch(/^Approved harun@gmail\.com\./);
   });
 
   it("says what happened to the approval email", () => {
@@ -167,15 +191,6 @@ describe("admin list pages", () => {
     expect(showing(50, 3, 53)).toBe("Showing 51 to 53 of 53");
     expect(showing(0, 0, 0)).toBe("Showing 0 of 0");
     expect(showing(100, 0, 53)).toBe("Showing 0 of 53");
-  });
-
-  it("says what the waitlist table leaves out", () => {
-    // Everything fits: just the count.
-    expect(waitlistShown(53, 53)).toBe("Showing 1 to 53 of 53");
-    expect(waitlistShown(1000, 1000)).toBe("Showing 1 to 1,000 of 1,000");
-    // Past the cap of 1000 the true total shows, and so does what is missing.
-    expect(waitlistShown(2300, 1000)).toBe("Showing 1 to 1,000 of 2,300. 1,300 older signups are not shown.");
-    expect(waitlistShown(1001, 1000)).toBe("Showing 1 to 1,000 of 1,001. 1 older signup is not shown.");
   });
 
   it("asks brain for the page", async () => {

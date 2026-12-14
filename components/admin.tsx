@@ -13,17 +13,24 @@ import {
   invitedText,
   listWaitlist,
   MAX_INVITES,
+  nextPage,
+  type Page,
+  parsePage,
   previewInvites,
   previewNote,
   type InvitePreview,
   parseVerified,
+  previousPage,
   removeSignup,
+  showing,
   waitlistQuery,
-  waitlistShown,
   type Signup,
   type Verified,
   type Waitlist,
 } from "@/lib/admin";
+import { ActionsMenu } from "@/components/actions-menu";
+import { MaskedEmail } from "@/components/masked-email";
+import { maskEmail } from "@/lib/mask-email";
 import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 
 export const heading = "font-display text-xl font-extrabold tracking-tight";
@@ -75,12 +82,42 @@ export function SearchBox({ label, q, hrefFor }: { label: string; q: string; hre
   );
 }
 
+// The footer of a paged admin table: which rows show, of how many, and Previous and Next. `hrefFor` is the address of a page.
+export function Pager({ page, rows, total, hrefFor }: { page: Page; rows: number; total: number; hrefFor: (p: Page) => string }) {
+  const previous = previousPage(page, total);
+  const next = nextPage(page, total);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p role="status" className="text-sm text-ink-soft">
+        {showing(page.offset, rows, total)}
+      </p>
+      {(previous || next) && (
+        <nav aria-label="Pages" className="flex gap-2">
+          {previous && (
+            <Link href={hrefFor(previous)} className="btn btn-secondary btn-sm">
+              Previous
+            </Link>
+          )}
+          {next && (
+            <Link href={hrefFor(next)} className="btn btn-secondary btn-sm">
+              Next
+            </Link>
+          )}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 export function Admin() {
   const params = useSearchParams();
   const verified = parseVerified(params.get("verified"));
-  const q = (params.get("q") ?? "").trim();
+  const page = parsePage(params);
+  const { q, limit, offset } = page;
   const hideStale = params.get("hide_stale") === "true";
-  const key = waitlistQuery(verified, q, hideStale);
+  const key = waitlistQuery(verified, q, hideStale, page);
+  // The same address with another filter, search or stale setting: back at the first page, at the same page size.
+  const to = (v: Verified, text: string, stale: boolean) => `/admin/waitlist${waitlistQuery(v, text, stale, { limit, offset: 0 })}`;
   // The answer remembers its filter, so a new filter shows loading, not the old rows.
   const [loaded, setLoaded] = useState<{ key: string; data: Waitlist | Failure } | null>(null);
   // The waitlist answer has no approved total; the overview does. Kept in step with approve and remove below.
@@ -88,18 +125,34 @@ export function Admin() {
   const [signedUp, setSignedUp] = useState<number | "failed" | null>(null);
   // Bumped after a batch of invites, so the list and the totals are read again.
   const [reload, setReload] = useState(0);
+  // Bumped when a row goes, so the page is read again (the rows after it move up) without reading the totals again.
+  const [relist, setRelist] = useState(0);
   const [howMany, setHowMany] = useState("10");
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  // Whose address is shown in full: by id, and only for the page it was shown on. Never stored anywhere, so every load and every
+  // page starts with all of them masked.
+  const [revealed, setRevealed] = useState<{ key: string; ids: ReadonlySet<string> }>({ key, ids: new Set() });
+  // Another page, filter or search: forget what was shown, so coming back to an earlier page finds it masked again.
+  if (revealed.key !== key) setRevealed({ key, ids: new Set() });
   const action = useAction();
+  const isShown = (id: string) => revealed.key === key && revealed.ids.has(id);
+  const toggle = (id: string) =>
+    setRevealed((r) => {
+      const ids = new Set(r.key === key ? r.ids : []);
+      if (!ids.delete(id)) ids.add(id);
+      return { key, ids };
+    });
+  // How a person is named in a sentence or a label: masked, unless their address is shown.
+  const who = (s: Signup) => (isShown(s.id) ? s.email : maskEmail(s.email));
 
   useEffect(() => {
     let live = true;
-    listWaitlist(verified, q, hideStale).then((data) => live && setLoaded({ key, data }));
+    listWaitlist(verified, q, hideStale, { limit, offset }).then((data) => live && setLoaded({ key, data }));
     return () => {
       live = false;
     };
-  }, [verified, q, hideStale, key, reload]);
+  }, [verified, q, hideStale, limit, offset, key, reload, relist]);
   useEffect(() => {
     let live = true;
     getOverview().then((o) => {
@@ -124,6 +177,8 @@ export function Admin() {
     setRemoving(null);
     change((w) => ({ total: w.total - 1, verified: w.verified - (s.verified_at ? 1 : 0), matched: w.matched - 1, signups: w.signups.filter((x) => x.id !== s.id) }));
     if (s.approved_at) bump(-1);
+    // The next page's first row now belongs on this one, and the page links count from the new total.
+    setRelist((n) => n + 1);
   };
   const orGone = <T,>(s: Signup, r: T | Failure) => {
     if (r === "not_found") drop(s);
@@ -134,7 +189,7 @@ export function Admin() {
     action.run(`approve:${s.id}`, () => approveSignup(s.id).then((r) => orGone(s, r)), (r) => {
       change((w) => ({ ...w, signups: w.signups.map((x) => (x.id === s.id ? r.signup : x)) }));
       if (r.mail !== "already_approved") bump(1);
-      return approvalText(r);
+      return approvalText(r, who(s));
     });
   }
 
@@ -163,16 +218,18 @@ export function Admin() {
   }
 
   function onRemove(s: Signup) {
+    // Named as it is on screen when the person decided: a masked address stays masked in the message.
+    const name = who(s);
     action.run(`remove:${s.id}`, () => removeSignup(s.id).then((r) => orGone(s, r)), () => {
       drop(s);
-      return `Removed ${s.email} from the waitlist.`;
+      return `Removed ${name} from the waitlist.`;
     });
   }
 
-  // Cancel unmounts the focused button; put focus back on the row's Remove.
+  // Cancel unmounts the focused button; put focus back on the row's Actions button.
   const cancelRemove = (id: string) => {
     flushSync(() => setRemoving(null));
-    document.getElementById(`remove-${id}`)?.focus();
+    document.getElementById(`actions-${id}`)?.focus();
   };
 
   return (
@@ -241,7 +298,8 @@ export function Admin() {
                 <ol className="list-decimal pl-6 text-sm">
                   {preview.selected.map((s) => (
                     <li key={s.id}>
-                      {s.email} <span className="text-ink-soft">joined {day(s.created_at)}</span>
+                      <MaskedEmail email={s.email} shown={isShown(s.id)} onToggle={() => toggle(s.id)} />{" "}
+                      <span className="text-ink-soft">joined {day(s.created_at)}</span>
                     </li>
                   ))}
                 </ol>
@@ -267,27 +325,30 @@ export function Admin() {
                 <Link
                   key={f.label}
                   aria-current={verified === f.value ? "true" : undefined}
-                  href={`/admin/waitlist${waitlistQuery(f.value, q, hideStale)}`}
+                  href={to(f.value, q, hideStale)}
                   className={`rounded-full px-3 py-1.5 text-center text-sm font-bold ${verified === f.value ? "bg-paper text-ink shadow-sm" : "text-ink-soft hover:text-ink"}`}
                 >
                   {f.label}
                 </Link>
               ))}
             </nav>
-            <SearchBox label="Search by email" q={q} hrefFor={(text) => `/admin/waitlist${waitlistQuery(verified, text, hideStale)}`} />
+            <SearchBox label="Search by email" q={q} hrefFor={(text) => to(verified, text, hideStale)} />
           </div>
           <p className="text-sm text-ink-soft">
-            <Link href={`/admin/waitlist${waitlistQuery(verified, q, !hideStale)}`} className={linkButton}>
+            <Link href={to(verified, q, !hideStale)} className={linkButton}>
               {hideStale ? "Show stale entries" : "Hide stale entries"}
             </Link>{" "}
             {hideStale ? "Leaving out unverified signups older than 30 days." : "Stale means not verified after 30 days."}
+          </p>
+          <p className="text-sm text-ink-soft">
+            Approve lets one person sign up, whatever the sign-up setting says, and emails them how to start. The box above does the same for the oldest verified signups in one batch.
           </p>
           {!data ? (
             <p role="status" className="text-ink-soft">
               Loading the waitlist...
             </p>
           ) : data.signups.length === 0 ? (
-            <p className="text-ink-soft">{q ? `No signups match "${q}".` : "No signups here yet."}</p>
+            <p className="text-ink-soft">{q ? `No signups match "${q}".` : data.matched > 0 ? "No signups on this page." : "No signups here yet."}</p>
           ) : (
             // Scrolls sideways on phones rather than squeezing the emails.
             <div className="card overflow-x-auto">
@@ -306,7 +367,7 @@ export function Admin() {
                   {data.signups.map((s) => (
                     <tr key={s.id} className="border-t border-ink/10 first:border-t-0">
                       <th scope="row" className={`${td} text-left font-bold`}>
-                        {s.email}
+                        <MaskedEmail email={s.email} shown={isShown(s.id)} onToggle={() => toggle(s.id)} />
                       </th>
                       <td className={td}>{s.name}</td>
                       <td className={`${td} text-ink-soft`}>{s.source}</td>
@@ -327,7 +388,7 @@ export function Admin() {
                         {removing === s.id ? (
                           <div className="flex min-w-64 flex-wrap items-center gap-x-4 gap-y-1">
                             <p id={`remove-q-${s.id}`} className="basis-full">
-                              Remove {s.email} from the waitlist?
+                              Remove {who(s)} from the waitlist?
                               {s.approved_at && " It is approved: removing it takes the approval away, so this person may no longer be able to sign up."}
                             </p>
                             <button
@@ -345,29 +406,17 @@ export function Admin() {
                             </button>
                           </div>
                         ) : (
-                          <div className="flex gap-4 whitespace-nowrap">
-                            {!s.approved_at && (
-                              <button
-                                type="button"
-                                className={linkButton}
-                                disabled={action.busy !== null}
-                                aria-label={`Approve ${s.email}${s.verified_at ? "" : " (not verified)"}`}
-                                onClick={() => onApprove(s)}
-                              >
-                                {action.busy === `approve:${s.id}` ? "Approving..." : s.verified_at ? "Approve" : "Approve (not verified)"}
-                              </button>
-                            )}
-                            <button
-                              id={`remove-${s.id}`}
-                              type="button"
-                              className={linkButton}
-                              disabled={action.busy !== null}
-                              aria-label={`Remove ${s.email}`}
-                              onClick={() => setRemoving(s.id)}
-                            >
-                              Remove
-                            </button>
-                          </div>
+                          <ActionsMenu
+                            id={`actions-${s.id}`}
+                            label={`Actions for ${who(s)}`}
+                            text={action.busy === `approve:${s.id}` ? "Approving..." : action.busy === `remove:${s.id}` ? "Removing..." : "Actions"}
+                            actions={[
+                              ...(s.approved_at
+                                ? []
+                                : [{ label: s.verified_at ? "Approve" : "Approve (not verified)", disabled: action.busy !== null, onSelect: () => onApprove(s) }]),
+                              { label: "Remove", disabled: action.busy !== null, onSelect: () => setRemoving(s.id) },
+                            ]}
+                          />
                         )}
                       </td>
                     </tr>
@@ -376,9 +425,7 @@ export function Admin() {
               </table>
             </div>
           )}
-          {data && data.signups.length > 0 && (
-            <p className="text-sm text-ink-soft">{waitlistShown(data.matched, data.signups.length)}</p>
-          )}
+          {data && <Pager page={page} rows={data.signups.length} total={data.matched} hrefFor={(p) => `/admin/waitlist${waitlistQuery(verified, q, hideStale, p)}`} />}
         </>
       )}
     </section>

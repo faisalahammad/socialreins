@@ -210,14 +210,21 @@ async function brain(page: Page, isAdmin = true) {
     get(route);
     return route.fulfill({ json: overview });
   });
+  const first = { count: state.signups.length, verified: state.signups.filter((s) => s.verified_at).length };
   await page.route(/\/v1\/admin\/waitlist(\?.*)?$/, (route) => {
     const params = get(route);
     const verified = params.get("verified");
     const q = params.get("q") ?? "";
+    // Without a limit brain gives up to 1000 rows; the web always asks for a page.
+    const limit = Number(params.get("limit") ?? 1000);
+    const offset = Number(params.get("offset") ?? 0);
     // Stands in for brain's 30 day rule: w2 is the stale unverified entry.
     const hideStale = params.get("hide_stale") === "true";
     const rows = state.signups.filter((s) => !(hideStale && s.id === "w2")).filter((s) => (verified === null || (verified === "true") === (s.verified_at !== null)) && s.email.includes(q));
-    return route.fulfill({ json: { total: 1200, verified: 700, matched: rows.length, signups: rows } });
+    // Totals count the whole list, so they follow what the test adds and removes.
+    const total = 1200 + state.signups.length - first.count;
+    const verifiedTotal = 700 + state.signups.filter((s) => s.verified_at).length - first.verified;
+    return route.fulfill({ json: { total, verified: verifiedTotal, matched: rows.length, signups: rows.slice(offset, offset + limit) } });
   });
   await page.route(/\/v1\/admin\/waitlist\/[^/]+(\/approve)?$/, (route) => {
     const req = route.request();
@@ -382,6 +389,20 @@ async function brain(page: Page, isAdmin = true) {
 
 const main = (page: Page) => page.getByRole("main");
 const rows = (page: Page) => page.getByRole("table").locator("tbody tr");
+// The waitlist shows addresses masked (`newest@example.com` is `ne***@ex***.com`), so a row is found by its mask.
+const masked = { w3: "ne***@ex***.com", w2: "n***@ex***.com", w1: "o***@ex***.com" };
+// Opens the actions menu of the row with that masked address and picks one item.
+const act = async (page: Page, mask: string, item: string) => {
+  await page.getByRole("button", { name: `Actions for ${mask}` }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+};
+// What a row's actions menu holds, closed again after.
+const menuOf = async (page: Page, mask: string) => {
+  await page.getByRole("button", { name: `Actions for ${mask}` }).click();
+  const items = await page.getByRole("menuitem").allTextContents();
+  await page.keyboard.press("Escape");
+  return items;
+};
 
 test("only site admins get the Admin console link, and it opens a separate console", async ({ page }) => {
   await brain(page, false);
@@ -636,52 +657,55 @@ test("the waitlist shows totals and signups, filtered in ?verified= and searched
   const total = page.locator("dl > div");
   await expect(total).toHaveText(["Total1,200", "Verified700", "Unverified500", "Approved30", "Signed up12"]);
   await expect(rows(page)).toHaveCount(3);
-  await expect(rows(page).nth(1)).toContainText("new@example.com");
+  await expect(rows(page).nth(1)).toContainText(masked.w2);
   await expect(rows(page).nth(1)).toContainText("landing");
   await expect(rows(page).nth(1)).toContainText("Nov 1, 2026");
   await expect(rows(page).nth(1)).toContainText("Not verified");
   await expect(rows(page).nth(1)).toContainText("Ann Lee");
   await expect(rows(page).nth(2)).toContainText("Verified Oct 21, 2026");
   await expect(rows(page).nth(2)).toContainText("Approved Oct 22, 2026");
-  // The table is brain's newest 1000; the line under it says what is shown of what matches.
+  // The table is one page of brain's list; the line under it says what is shown of what matches.
   await expect(main(page).getByText("Showing 1 to 3 of 3")).toBeVisible();
   // An approved entry has nothing left to approve.
-  await expect(rows(page).nth(2).getByRole("button")).toHaveText(["Remove"]);
+  expect(await menuOf(page, masked.w1)).toEqual(["Remove"]);
+  expect(await menuOf(page, masked.w3)).toEqual(["Approve (not verified)", "Remove"]);
 
   const filter = page.getByRole("navigation", { name: "Filter" });
   await filter.getByRole("link", { name: "Verified", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/waitlist\?verified=true$/);
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).nth(0)).toContainText("old@example.com");
+  await expect(rows(page).nth(0)).toContainText(masked.w1);
   await filter.getByRole("link", { name: "Not verified" }).click();
   await expect(page).toHaveURL(/\/admin\/waitlist\?verified=false$/);
-  await expect(rows(page).nth(0)).toContainText("newest@example.com");
+  await expect(rows(page).nth(0)).toContainText(masked.w3);
   await expect(filter.getByRole("link", { name: "Not verified" })).toHaveAttribute("aria-current", "true");
 
   // The search keeps the filter, and the filter keeps the search.
   await page.getByRole("searchbox", { name: "Search by email" }).fill("new@");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL("/admin/waitlist?verified=false&q=new%40");
-  await expect(rows(page)).toHaveText([/new@example\.com/]);
+  await expect(rows(page)).toHaveText([/n\*\*\*@ex\*\*\*\.com/]);
   await filter.getByRole("link", { name: "All" }).click();
   await expect(page).toHaveURL("/admin/waitlist?q=new%40");
   await page.getByRole("searchbox").fill("zzz");
   await page.getByRole("searchbox").press("Enter");
   await expect(main(page).getByText('No signups match "zzz".')).toBeVisible();
   expect(state.asked.filter((a) => a.startsWith("waitlist"))).toEqual([
-    "waitlist",
-    "waitlist?verified=true",
-    "waitlist?verified=false",
-    "waitlist?verified=false&q=new%40",
-    "waitlist?q=new%40",
-    "waitlist?q=zzz",
+    "waitlist?limit=50",
+    "waitlist?verified=true&limit=50",
+    "waitlist?verified=false&limit=50",
+    "waitlist?verified=false&q=new%40&limit=50",
+    "waitlist?q=new%40&limit=50",
+    "waitlist?q=zzz&limit=50",
   ]);
 });
 
 test("an unverified entry's Approve says so, and stale entries can be hidden", async ({ page }) => {
   await brain(page);
   await page.goto("/admin/waitlist");
-  await expect(rows(page).nth(0).getByRole("button", { name: /Approve newest@example.com \(not verified\)/ })).toHaveText("Approve (not verified)");
+  await page.getByRole("button", { name: `Actions for ${masked.w3}` }).click();
+  await expect(page.getByRole("menuitem", { name: "Approve (not verified)" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Hide stale entries" }).click();
   await expect(page).toHaveURL("/admin/waitlist?hide_stale=true");
   await expect(rows(page)).toHaveCount(2);
@@ -693,20 +717,20 @@ test("an unverified entry's Approve says so, and stale entries can be hidden", a
 test("approve says what happened to the email, for each of brain's three answers", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/admin/waitlist");
-  const status = main(page).getByRole("status");
+  const status = main(page).locator(".waitlist-done");
 
-  await page.getByRole("button", { name: "Approve newest@example.com" }).click();
-  await expect(status).toHaveText("Approved newest@example.com. An email telling them they can sign up was sent. This email was not verified.");
+  await act(page, masked.w3, "Approve (not verified)");
+  await expect(status).toHaveText("Approved ne***@ex***.com. An email telling them they can sign up was sent. This email was not verified.");
   await expect(status).toBeFocused();
   // The row changes in place: the badge shows, Approve is gone, the total goes up.
   await expect(rows(page).nth(0)).toContainText("Approved Nov 12, 2026");
-  await expect(page.getByRole("button", { name: "Approve newest@example.com" })).toHaveCount(0);
+  expect(await menuOf(page, masked.w3)).toEqual(["Remove"]);
   await expect(page.locator("dl > div").nth(3)).toHaveText("Approved31");
 
   state.mail = "failed";
-  await page.getByRole("button", { name: "Approve new@example.com" }).click();
+  await act(page, masked.w2, "Approve (not verified)");
   await expect(status).toHaveText(
-    "Approved new@example.com, so they can sign up, but the email could not be sent. They were not told: let them know another way. This email was not verified.",
+    "Approved n***@ex***.com, so they can sign up, but the email could not be sent. They were not told: let them know another way. This email was not verified.",
   );
   await expect(rows(page).nth(1)).toContainText("Approved Nov 12, 2026");
   await expect(page.locator("dl > div").nth(3)).toHaveText("Approved32");
@@ -719,25 +743,25 @@ test("approve tells an entry someone else approved meanwhile, and a missing one"
   await expect(rows(page)).toHaveCount(3);
   // Another admin approved it after this page loaded.
   state.mail = "already_approved";
-  await page.getByRole("button", { name: "Approve newest@example.com" }).click();
-  await expect(main(page).getByRole("status")).toHaveText("newest@example.com was already approved. No new email was sent. This email was not verified.");
+  await act(page, masked.w3, "Approve (not verified)");
+  await expect(main(page).locator(".waitlist-done")).toHaveText("ne***@ex***.com was already approved. No new email was sent. This email was not verified.");
   await expect(rows(page).nth(0)).toContainText("Approved Nov 12, 2026");
   await expect(page.locator("dl > div").nth(3)).toHaveText("Approved30");
 
   // Another admin removed it: the page says so, and the row and the total follow.
   state.signups = state.signups.filter((s) => s.id !== "w2");
-  await page.getByRole("button", { name: "Approve new@example.com" }).click();
+  await act(page, masked.w2, "Approve (not verified)");
   const alert = main(page).getByRole("alert");
   await expect(alert).toHaveText("Someone else already removed that entry. It is gone from the list.");
-  await expect(rows(page)).toHaveText([/newest@example\.com/, /old@example\.com/]);
+  await expect(rows(page)).toHaveText([/ne\*\*\*@ex\*\*\*\.com/, /o\*\*\*@ex\*\*\*\.com/]);
   await expect(page.locator("dl > div")).toHaveText(["Total1,199", "Verified700", "Unverified499", "Approved30", "Signed up12"]);
 
   // The same for Remove, here of an approved, verified entry.
   state.signups = state.signups.filter((s) => s.id !== "w1");
-  await page.getByRole("button", { name: "Remove old@example.com" }).click();
+  await act(page, masked.w1, "Remove");
   await page.getByRole("button", { name: "Yes, remove" }).click();
   await expect(alert).toHaveText("Someone else already removed that entry. It is gone from the list.");
-  await expect(rows(page)).toHaveText([/newest@example\.com/]);
+  await expect(rows(page)).toHaveText([/ne\*\*\*@ex\*\*\*\.com/]);
   await expect(page.locator("dl > div")).toHaveText(["Total1,198", "Verified699", "Unverified499", "Approved29", "Signed up12"]);
 });
 
@@ -746,9 +770,9 @@ test("approve and remove tell an admin whose rights are gone, in the console's w
   await page.goto("/admin/waitlist");
   await expect(rows(page)).toHaveCount(3);
   await page.route(/\/v1\/admin\/waitlist\/[^/]+(\/approve)?$/, (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
-  await page.getByRole("button", { name: "Approve newest@example.com" }).click();
+  await act(page, masked.w3, "Approve (not verified)");
   await expect(main(page).getByRole("alert")).toHaveText("You don't have access to the admin panel.");
-  await page.getByRole("button", { name: "Remove new@example.com" }).click();
+  await act(page, masked.w2, "Remove");
   await page.getByRole("button", { name: "Yes, remove" }).click();
   await expect(main(page).getByRole("alert")).toHaveText("You don't have access to the admin panel.");
   await expect(rows(page)).toHaveCount(3);
@@ -758,30 +782,183 @@ test("remove asks first, warns about an approval, and drops the row", async ({ p
   const state = await brain(page);
   await page.goto("/admin/waitlist");
 
-  // Cancel changes nothing and puts focus back on Remove.
-  await page.getByRole("button", { name: "Remove new@example.com" }).click();
-  await expect(main(page).getByText("Remove new@example.com from the waitlist?")).toBeVisible();
+  // Cancel changes nothing and puts focus back on the row's Actions button.
+  await act(page, masked.w2, "Remove");
+  await expect(main(page).getByText("Remove n***@ex***.com from the waitlist?")).toBeVisible();
   await expect(main(page).getByText(/takes the approval away/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Yes, remove" })).toBeFocused();
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Remove new@example.com" })).toBeFocused();
+  await expect(page.getByRole("button", { name: `Actions for ${masked.w2}` })).toBeFocused();
   expect(state.writes).toEqual([]);
   await expect(rows(page)).toHaveCount(3);
 
   // An approved, verified entry: the warning, then every total follows.
-  await page.getByRole("button", { name: "Remove old@example.com" }).click();
+  await act(page, masked.w1, "Remove");
   await expect(
     main(page).getByText(
-      "Remove old@example.com from the waitlist? It is approved: removing it takes the approval away, so this person may no longer be able to sign up.",
+      "Remove o***@ex***.com from the waitlist? It is approved: removing it takes the approval away, so this person may no longer be able to sign up.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Yes, remove" }).click();
-  await expect(main(page).getByRole("status")).toHaveText("Removed old@example.com from the waitlist.");
-  await expect(main(page).getByRole("status")).toBeFocused();
+  await expect(main(page).locator(".waitlist-done")).toHaveText("Removed o***@ex***.com from the waitlist.");
+  await expect(main(page).locator(".waitlist-done")).toBeFocused();
   await expect(rows(page)).toHaveCount(2);
-  await expect(main(page).getByText("old@example.com", { exact: true })).toHaveCount(0);
+  await expect(main(page).getByText("o***@ex***.com", { exact: true })).toHaveCount(0);
   await expect(page.locator("dl > div")).toHaveText(["Total1,199", "Verified699", "Unverified500", "Approved29", "Signed up12"]);
   expect(state.writes).toEqual(["DELETE w1"]);
+});
+
+test("the waitlist hides every address until its eye is clicked by hand", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const state = await brain(page);
+  await page.goto("/admin/waitlist");
+  await expect(rows(page)).toHaveCount(3);
+  const everything = async () => (await page.content()) + (await page.locator("body").innerText()) + (await page.evaluate(() => document.title));
+  const emails = ["newest@example.com", "new@example.com", "old@example.com"];
+
+  // Hidden: the masks show, and no full address is in the page's HTML, its text or any attribute.
+  await expect(rows(page).nth(0)).toContainText(masked.w3);
+  for (const email of emails) expect(await everything()).not.toContain(email);
+  await expect(page.locator("a[href^='mailto:']")).toHaveCount(0);
+  // Selecting everything and copying gives masks only.
+  await page.getByRole("heading", { name: "Signups" }).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+c");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  for (const email of emails) expect(copied).not.toContain(email);
+
+  // The eye is a toggle button next to the address, reached by Tab, pressed with Enter or Space.
+  const eye = rows(page).nth(0).getByRole("button", { name: "Show email" });
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await eye.focus();
+  await page.keyboard.press("Enter");
+  await expect(rows(page).nth(0)).toContainText("newest@example.com");
+  const hide = rows(page).nth(0).getByRole("button", { name: "Hide email" });
+  await expect(hide).toHaveAttribute("aria-pressed", "true");
+  await expect(hide).toBeFocused();
+  // Only that one address is shown.
+  expect(await everything()).not.toContain("new@example.com");
+  expect(await everything()).not.toContain("old@example.com");
+  await page.keyboard.press("Space");
+  await expect(rows(page).nth(0)).toContainText(masked.w3);
+  expect(await everything()).not.toContain("newest@example.com");
+
+  // Shown, it is only in the page while it is shown, and it is kept nowhere: not in the address, not in the browser's storage.
+  await rows(page).nth(1).getByRole("button", { name: "Show email" }).click();
+  await expect(rows(page).nth(1)).toContainText("new@example.com");
+  expect(page.url()).not.toContain("example.com");
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage, document.cookie]))).not.toContain("example.com");
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3);
+  for (const email of emails) expect(await everything()).not.toContain(email);
+
+  // A new page masks them again: reveal one, go to the next page, come back.
+  for (let i = 0; i < 52; i++) state.signups.push(signup(`x${i}`, `extra${i}@example.com`, `2026-09-${String((i % 28) + 1).padStart(2, "0")}T10:00:00Z`));
+  await page.goto("/admin/waitlist");
+  await rows(page).nth(0).getByRole("button", { name: "Show email" }).click();
+  await expect(rows(page).nth(0)).toContainText("newest@example.com");
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL("/admin/waitlist?offset=50");
+  await page.getByRole("link", { name: "Previous" }).click();
+  await expect(rows(page)).toHaveCount(50);
+  expect(await everything()).not.toContain("newest@example.com");
+});
+
+test("the waitlist pages with Previous and Next, in the address, with its filter and search", async ({ page }) => {
+  const state = await brain(page);
+  // 57 signups in all (the 3 of the mock and 54 more), newest first.
+  for (let i = 0; i < 54; i++) state.signups.push(signup(`x${i}`, `extra${String(i).padStart(2, "0")}@example.com`, `2026-09-01T${String(i % 24).padStart(2, "0")}:${String(Math.floor(i / 24)).padStart(2, "0")}:00Z`, "2026-09-02T10:00:00Z"));
+  await page.goto("/admin/waitlist");
+  await expect(rows(page)).toHaveCount(50);
+  await expect(main(page).getByText("Showing 1 to 50 of 57")).toBeVisible();
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(pages.getByRole("link", { name: "Previous" })).toHaveCount(0);
+
+  await pages.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL("/admin/waitlist?offset=50");
+  await expect(rows(page)).toHaveCount(7);
+  await expect(main(page).getByText("Showing 51 to 57 of 57")).toBeVisible();
+  await expect(pages.getByRole("link", { name: "Next" })).toHaveCount(0);
+  // Back and Forward keep the page, and a reload stays on it.
+  await page.reload();
+  await expect(main(page).getByText("Showing 51 to 57 of 57")).toBeVisible();
+  await pages.getByRole("link", { name: "Previous" }).click();
+  await expect(page).toHaveURL("/admin/waitlist");
+  await expect(main(page).getByText("Showing 1 to 50 of 57")).toBeVisible();
+  await page.goBack();
+  await expect(main(page).getByText("Showing 51 to 57 of 57")).toBeVisible();
+
+  // A filter or a search starts at the first page again; the next page keeps both.
+  await page.getByRole("navigation", { name: "Filter" }).getByRole("link", { name: "Verified", exact: true }).click();
+  await expect(page).toHaveURL("/admin/waitlist?verified=true");
+  await expect(main(page).getByText("Showing 1 to 50 of 55")).toBeVisible();
+  await pages.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL("/admin/waitlist?verified=true&offset=50");
+  await expect(main(page).getByText("Showing 51 to 55 of 55")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search by email" }).fill("extra1");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page).toHaveURL("/admin/waitlist?verified=true&q=extra1");
+  await expect(main(page).getByText("Showing 1 to 10 of 10")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+  expect(state.asked.at(-1)).toBe("waitlist?verified=true&q=extra1&limit=50");
+
+  // A page past the end says so and links back to the last page with rows.
+  await page.goto("/admin/waitlist?offset=500");
+  await expect(main(page).getByText("No signups on this page.")).toBeVisible();
+  await expect(main(page).getByText("Showing 0 of 57")).toBeVisible();
+  await pages.getByRole("link", { name: "Previous" }).click();
+  await expect(page).toHaveURL("/admin/waitlist?offset=50");
+  // A hand-edited page size brain would refuse is replaced by the default, and a small one is kept.
+  await page.goto("/admin/waitlist?limit=9999&offset=-3");
+  await expect(rows(page)).toHaveCount(50);
+  await page.goto("/admin/waitlist?limit=20");
+  await expect(main(page).getByText("Showing 1 to 20 of 57")).toBeVisible();
+  await expect(pages.getByRole("link", { name: "Next" })).toHaveAttribute("href", "/admin/waitlist?limit=20&offset=20");
+});
+
+test("removing a row on a page with more behind it pulls the next row up, and the page links follow", async ({ page }) => {
+  const state = await brain(page);
+  for (let i = 0; i < 52; i++) state.signups.push(signup(`x${i}`, `extra${String(i).padStart(2, "0")}@example.com`, `2026-09-01T${String(i % 24).padStart(2, "0")}:${String(Math.floor(i / 24)).padStart(2, "0")}:00Z`, "2026-09-02T10:00:00Z"));
+  await page.goto("/admin/waitlist");
+  await expect(main(page).getByText("Showing 1 to 50 of 55")).toBeVisible();
+  await act(page, masked.w2, "Remove");
+  await page.getByRole("button", { name: "Yes, remove" }).click();
+  await expect(main(page).getByText("Showing 1 to 50 of 54")).toBeVisible();
+  await expect(rows(page)).toHaveCount(50);
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(main(page).getByText("Showing 51 to 54 of 54")).toBeVisible();
+});
+
+test("the row actions menu opens with the keyboard, moves with the arrows and closes with Escape", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/waitlist");
+  const actions = page.getByRole("button", { name: `Actions for ${masked.w3}` });
+  await expect(actions).toHaveAttribute("aria-haspopup", "menu");
+  await expect(actions).toHaveAttribute("aria-expanded", "false");
+  await actions.focus();
+  await page.keyboard.press("Enter");
+  await expect(actions).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("menuitem", { name: "Approve (not verified)" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(actions).toBeFocused();
+  // A click elsewhere closes it too, and the menu is not cut off by the table's own scrolling.
+  await actions.click();
+  const box = await page.getByRole("menu").boundingBox();
+  expect(box && box.width > 0 && box.height > 0).toBe(true);
+  await page.getByRole("heading", { name: "Signups" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  // Remove still asks first, from the last row too.
+  await act(page, masked.w1, "Remove");
+  await expect(page.getByRole("button", { name: "Yes, remove" })).toBeFocused();
+});
+
+test("the waitlist says what Approve does", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/waitlist");
+  await expect(main(page)).toContainText("Approve lets one person sign up, whatever the sign-up setting says, and emails them how to start. The box above does the same for the oldest verified signups in one batch.");
 });
 
 test("sign-up settings: shows the current rules and saves a domain list", async ({ page }) => {
@@ -953,7 +1130,7 @@ test("the admin previews a batch of the oldest verified signups, then confirms i
   expect(state.asked.filter((a) => a.startsWith("waitlist-invites"))).toEqual([]);
   await card.getByLabel("How many").fill("2");
   await card.getByRole("button", { name: "Preview" }).click();
-  await expect(card.getByRole("listitem")).toHaveText(["first@example.com joined Oct 1, 2026", "second@example.com joined Oct 2, 2026"]);
+  await expect(card.getByRole("listitem")).toHaveText(["fi***@ex***.com joined Oct 1, 2026", "se***@ex***.com joined Oct 2, 2026"]);
   await expect(card).toContainText("2 of 3 verified signups waiting would be invited, oldest first. 98 invite emails are left today.");
   expect(state.invited).toEqual([]);
 
@@ -967,10 +1144,10 @@ test("the admin previews a batch of the oldest verified signups, then confirms i
   await card.getByLabel("How many").fill("2");
   await card.getByRole("button", { name: "Preview" }).click();
   await card.getByRole("button", { name: "Invite 2 people" }).click();
-  await expect(main(page).getByRole("status")).toHaveText("Invited 2 people.");
+  await expect(main(page).locator(".waitlist-done")).toHaveText("Invited 2 people.");
   expect(state.invited).toEqual([["w4", "w5"]]);
   // The list and the totals are read again: both now show their approval.
-  await expect(rows(page).filter({ hasText: "first@example.com" })).toContainText("Approved Nov 27, 2026");
+  await expect(rows(page).filter({ hasText: "fi***@ex***.com" })).toContainText("Approved Nov 27, 2026");
   await expect(card.getByRole("listitem")).toHaveCount(0);
 });
 
@@ -982,7 +1159,7 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
   state.inviteAnswer = { sent: 1, failed: 2, capped: 3, skipped: 4, unsure: 5 };
   await card.getByRole("button", { name: "Preview" }).click();
   await card.getByRole("button", { name: "Invite 1 person" }).click();
-  await expect(main(page).getByRole("status")).toHaveText(
+  await expect(main(page).locator(".waitlist-done")).toHaveText(
     "Invited 1 person. 4 had been invited already, so no second email went out. 3 must wait: the daily limit of invite emails was reached. Invite them tomorrow. 5 may not have got the email (the mail service did not answer in time). They are invited and will not be emailed again: let them know another way. 2 could not be emailed, so they are not invited yet. Try them again later.",
   );
 

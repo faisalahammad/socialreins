@@ -20,29 +20,26 @@ export type Verified = boolean | null;
 // The `?verified=` value of the admin page, as brain takes it; anything else means all.
 export const parseVerified = (v: string | null): Verified => (v === "true" ? true : v === "false" ? false : null);
 
-// The waitlist's own query, for brain and for the page's links alike: `?verified=&hide_stale=&q=`, empty parts left out.
-// `hideStale` leaves out unverified signups older than 30 days.
-export function waitlistQuery(verified: Verified, q = "", hideStale = false) {
+// The waitlist's own query, for brain and for the page's links alike: `?verified=&hide_stale=&q=&limit=&offset=`, empty parts and
+// defaults left out. `hideStale` leaves out unverified signups older than 30 days. `page` is where the table is: the same
+// `limit` and `offset` as the Users and Teams tables.
+export function waitlistQuery(verified: Verified, q = "", hideStale = false, page?: Pick<Page, "limit" | "offset">) {
   const p = new URLSearchParams();
   if (verified !== null) p.set("verified", String(verified));
   if (hideStale) p.set("hide_stale", "true");
   if (q.trim()) p.set("q", q.trim());
+  if (page && page.limit !== DEFAULT_LIMIT) p.set("limit", String(page.limit));
+  if (page && page.offset > 0) p.set("offset", String(page.offset));
   return p.size ? `?${p}` : "";
 }
 
-// Newest first, at most 1000. `matched` counts what the filters and the search find, shown or
-// not; `total` and `verified` stay overall, whatever the filter.
-export const listWaitlist = (verified: Verified, q = "", hideStale = false) =>
-  api<Waitlist>(`/v1/admin/waitlist${waitlistQuery(verified, q, hideStale)}`);
-
-// The waitlist table's one page, of everything the filters and the search match. When the cap
-// of 1000 leaves matches out (the oldest), it says so plainly.
-export function waitlistShown(matched: number, shown: number) {
-  const line = showing(0, shown, matched);
-  if (matched <= shown) return line;
-  const hidden = matched - shown;
-  const one = hidden === 1;
-  return `${line}. ${hidden.toLocaleString()} older ${one ? "signup" : "signups"} ${one ? "is" : "are"} not shown.`;
+// Newest first, one page of what the filters and the search match. `matched` counts all of them, whatever the page, for
+// "1 to 50 of N" and the page links; `total` and `verified` stay overall, whatever the filter. brain gives up to 1000 rows
+// when it is asked for no `limit`, so the limit is always sent, even the default.
+export function listWaitlist(verified: Verified, q = "", hideStale = false, page: Pick<Page, "limit" | "offset"> = { limit: DEFAULT_LIMIT, offset: 0 }) {
+  const query = new URLSearchParams(waitlistQuery(verified, q, hideStale, page));
+  query.set("limit", String(page.limit));
+  return api<Waitlist>(`/v1/admin/waitlist?${query}`);
 }
 
 // `mail` says what happened to the "you can sign up now" email; the approval holds either way.
@@ -78,11 +75,12 @@ export function invitedText({ sent, failed, capped, skipped, unsure }: Invited) 
   return parts.join(" ");
 }
 
-export function approvalText({ signup, mail }: Approval) {
+// `who` is how the person is named in the words: the address by default, or the masked one while it is hidden on screen.
+export function approvalText({ signup, mail }: Approval, who = signup.email) {
   const unverified = signup.verified_at ? "" : " This email was not verified.";
-  if (mail === "sent") return `Approved ${signup.email}. An email telling them they can sign up was sent.${unverified}`;
-  if (mail === "already_approved") return `${signup.email} was already approved. No new email was sent.${unverified}`;
-  return `Approved ${signup.email}, so they can sign up, but the email could not be sent. They were not told: let them know another way.${unverified}`;
+  if (mail === "sent") return `Approved ${who}. An email telling them they can sign up was sent.${unverified}`;
+  if (mail === "already_approved") return `${who} was already approved. No new email was sent.${unverified}`;
+  return `Approved ${who}, so they can sign up, but the email could not be sent. They were not told: let them know another way.${unverified}`;
 }
 
 export type PageReport = {
