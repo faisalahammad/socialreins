@@ -21,10 +21,18 @@ const answer = (extra: Partial<analytics.BestTimes> = {}): analytics.BestTimes =
 const flush = () => act(async () => {});
 const props = { setId: "s1", zone: "UTC", platforms: ["bluesky" as const], open: true, at: "", onPick: () => {} };
 
-beforeEach(() => getBestTimes.mockReset());
+// A phone: the schedule row opens on a tap (`open`). jsdom 31.2 answers matchMedia for a 1024 wide window, which would make
+// every width query true and the row always open; older jsdom had no matchMedia at all, which the component treats as narrow.
+const narrow = () => ({ matches: false, media: "", addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList;
+beforeEach(() => {
+  getBestTimes.mockReset();
+  vi.stubGlobal("matchMedia", narrow);
+  window.matchMedia = narrow;
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("BestTimeSuggestions", () => {
