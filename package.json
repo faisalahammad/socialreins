@@ -14,7 +14,7 @@
     "test:perf": "playwright test --config=tests/perf/playwright.perf.config.ts"
   },
   "dependencies": {
-    "@sentry/nextjs": "^11.26.0",
+    "@sentry/nextjs": "^11.27.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
