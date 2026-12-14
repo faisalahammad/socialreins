@@ -8,6 +8,11 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # The types follow the Node the app runs on (24, see the Dockerfile and CI); types for a newer Node
+      # describe APIs the runtime does not have. Move this with the Node LTS bump.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   # Dockerfile and docker-compose.yml base images are pinned by digest; this keeps the digests,
   # and the tags beside them, moving.
   - package-ecosystem: docker
