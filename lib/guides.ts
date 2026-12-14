@@ -183,7 +183,7 @@ export const guides: Guide[] = [
       {
         question: "Which networks send comments today?",
         answer:
-          "Bluesky works end to end. Facebook Pages, Instagram, Threads, X and YouTube are in testing, and LinkedIn is built but off until LinkedIn approves the app. X only returns posts that mention the account, and TikTok and Pinterest send nothing.",
+          "Bluesky, Facebook Pages and Instagram work end to end. Threads, X and YouTube are in testing, and LinkedIn is built but off until LinkedIn approves the app. X only returns posts that mention the account, and TikTok and Pinterest send nothing.",
       },
       {
         question: "Can a reply be sent twice?",
@@ -241,7 +241,7 @@ export const guides: Guide[] = [
       {
         question: "Which network do automations work on today?",
         answer:
-          "Bluesky works end to end. Facebook Pages, Instagram, X, Threads and YouTube are in testing, within the limits in this guide. LinkedIn is built and switched off until LinkedIn approves the app, and Pinterest has no inbox or automations.",
+          "Bluesky, Facebook Pages and Instagram work end to end. Threads, X and YouTube are in testing, within the limits in this guide. LinkedIn is built and switched off until LinkedIn approves the app, and Pinterest has no inbox or automations.",
       },
       {
         question: "Can an automation answer the same person twice?",

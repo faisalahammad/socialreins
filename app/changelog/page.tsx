@@ -22,11 +22,15 @@ export default function Changelog() {
             <a href="https://github.com/socialreins/socialreins/releases" className={link} rel="noopener">
               GitHub
             </a>
-            . Features on Facebook, Instagram, Threads, X and YouTube are in testing where the entry says so, as the{" "}
+            . Features on Threads, X and YouTube, and an Instagram story reply or story mention, are in testing where the entry says so, as the{" "}
             <Link href="/features" className={link}>
               features page
             </Link>{" "}
-            does.
+            does. The{" "}
+            <Link href="/app-status" className={link}>
+              app status page
+            </Link>{" "}
+            says what each network has approved.
           </p>
         </div>
         <ol className="grid max-w-2xl gap-8">

@@ -806,7 +806,7 @@ function AccountSettings({
         )}
         {c.provider === "threads" && (
           <p className="text-sm text-ink-soft">
-            The Threads inbox is in testing: replies to your posts and posts that mention you arrive, and you can reply and hide a reply. Until Meta approves the reply and mention permissions, only the app&apos;s testers can use it. Threads has no DMs, and an app cannot like, repost or follow there.
+            The Threads inbox is in testing: replies to your posts and posts that mention you arrive, and you can reply and hide a reply. Until Meta approves the reply and mention permissions, only the app&apos;s testers can use it (see the <a href="/app-status" className="underline">app status page</a>). Threads has no DMs, and an app cannot like, repost or follow there.
           </p>
         )}
         {!canManage ? (

@@ -19,9 +19,9 @@ export type Feature = {
   sections: { heading: string; text?: string; bullets?: string[] }[];
 };
 
-// Bluesky is live; Facebook Pages, Instagram, Threads, X and YouTube are in testing (the same words as lib/compare.ts). LinkedIn is Not yet:
-// it lets an app read comments only after its own approval.
-const support: Record<string, Support> = { bluesky: "Yes", facebook: "In testing", instagram: "In testing", threads: "In testing", x: "In testing", youtube: "In testing" };
+// Bluesky, Facebook Pages and Instagram are live (Meta approved their permissions, lib/app-status.ts); Threads, X and YouTube are in testing
+// (the same words as lib/compare.ts). LinkedIn is Not yet: it lets an app read comments only after its own approval.
+const support: Record<string, Support> = { bluesky: "Yes", facebook: "Yes", instagram: "Yes", threads: "In testing", x: "In testing", youtube: "In testing" };
 
 export const features: Feature[] = [
   {
@@ -46,7 +46,7 @@ export const features: Feature[] = [
       ],
       [
         "Which networks support automations?",
-        "Bluesky is live. Facebook Pages, Instagram, Threads, X and YouTube are in testing. LinkedIn and Pinterest are not available yet.",
+        "Bluesky, Facebook Pages and Instagram are live. Threads, X and YouTube are in testing. LinkedIn and Pinterest are not available yet.",
       ],
       [
         "What are the limits?",
@@ -137,7 +137,7 @@ export const features: Feature[] = [
     faq: [
       [
         "Which networks have an inbox?",
-        "Bluesky is live. Facebook Pages, Instagram and Threads are in testing. X and YouTube are in testing too, and off until a team turns them on. The other networks are not supported yet.",
+        "Bluesky, Facebook Pages and Instagram are live. Threads is in testing. X and YouTube are in testing too, and off until a team turns them on. The other networks are not supported yet.",
       ],
       [
         "Can I reply to comments and DMs in SocialReins?",
@@ -225,7 +225,7 @@ export type Group = {
   items: { name: string; text: string }[];
 };
 
-const TESTING = "Live on Bluesky. Facebook Pages and Instagram are in testing. So is X, which stays off until a team turns it on, and so is Threads (replies and mentions, no DMs).";
+const TESTING = "Live on Bluesky, Facebook Pages and Instagram. X is in testing and stays off until a team turns it on, and so are Threads (replies and mentions, no DMs) and YouTube (comments only).";
 
 export const groups: Group[] = [
   {
@@ -261,7 +261,7 @@ export const groups: Group[] = [
     id: "engage",
     name: "Engage",
     summary: "Comments and DMs in one inbox, contacts with tags and notes, broadcasts to a tag and email newsletters.",
-    pill: "Live on Bluesky",
+    pill: "Live on Bluesky, Facebook, Instagram",
     note: `Inbox, contacts and broadcasts: ${TESTING} Newsletters go by email and work today.`,
     href: "/features/inboxes",
     items: [
@@ -277,7 +277,7 @@ export const groups: Group[] = [
     id: "automate",
     name: "Automate",
     summary: "Triggers for comments, DMs, mentions and more start a reply or a flow of several steps with waits and buttons.",
-    pill: "Live on Bluesky",
+    pill: "Live on Bluesky, Facebook, Instagram",
     note: TESTING,
     href: "/features/automations",
     items: [

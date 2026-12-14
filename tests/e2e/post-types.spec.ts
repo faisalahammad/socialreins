@@ -46,8 +46,8 @@ test("each network page says what works there beyond posting", async ({ page }) 
   await expect(cell("Post analytics")).toHaveText("Yes: views, likes and comments for each post.");
   await expect(cell("Recurring posts")).toContainText("Yes");
   await page.goto("/instagram");
-  await expect(cell("Inbox")).toHaveText("In testing.");
-  await expect(cell("Automations")).toHaveText("In testing.");
+  await expect(cell("Inbox")).toHaveText("Yes.");
+  await expect(cell("Automations")).toHaveText("Yes.");
   await expect(cell("Post analytics")).toHaveText("Yes: likes and comments for each post.");
   await expect(cell("Posts from an RSS or Atom feed")).toContainText("needs an image");
   await page.goto("/bluesky");

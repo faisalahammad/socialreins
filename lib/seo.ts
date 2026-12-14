@@ -499,7 +499,7 @@ export function llmsTxt(): string {
     "",
     "## What it is for",
     "",
-    "Small teams and solo operators who want to schedule posts and answer comments and messages without renting a hosted tool: anyone who can run Docker can host SocialReins on their own server, free. It publishes to nine networks and keeps a team's posts, approvals, comments and DMs in one place. Its inbox and automations are live on Bluesky; Facebook Pages, Instagram, X, Threads and YouTube are in testing.",
+    "Small teams and solo operators who want to schedule posts and answer comments and messages without renting a hosted tool: anyone who can run Docker can host SocialReins on their own server, free. It publishes to nine networks and keeps a team's posts, approvals, comments and DMs in one place. Its inbox and automations are live on Bluesky, Facebook Pages and Instagram; Threads, X and YouTube are in testing.",
     "",
     "## Read these first",
     "",

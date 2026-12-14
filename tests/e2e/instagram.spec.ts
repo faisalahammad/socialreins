@@ -139,7 +139,8 @@ test("the Social media and Features menus link to the networks index, Automation
   await nav.getByRole("link", { name: /^Automations/ }).click();
   await expect(page.getByRole("heading", { name: "Automations", level: 1 })).toBeVisible();
   await expect(page.getByRole("row", { name: /Bluesky/ })).toContainText("Yes");
-  await expect(page.getByRole("row", { name: /Instagram/ })).toContainText("In testing");
+  await expect(page.getByRole("row", { name: /Instagram/ })).toContainText("Yes");
+  await expect(page.getByRole("row", { name: /Threads/ })).toContainText("In testing");
   await expect(page.getByRole("row", { name: /TikTok/ })).toContainText("Not yet");
 
   await page.goto("/features/inboxes");

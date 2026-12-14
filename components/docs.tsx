@@ -408,7 +408,11 @@ function Use({ mode }: { mode: Mode }) {
 
       <h2 id="inbox">Answer DMs in the inbox and comments on the Comments page</h2>
       <p>
-        Open Inbox. DMs arrive there, and DMs with one person are grouped into one conversation that opens as a chat. Comments and mentions arrive on the Comments page, the next item in the sidebar. Search either list by text or author and switch between Open and Done; the inbox filters with the Assigned menu, and a custom inbox you make also has a Kind menu and can hold comments, mentions and DMs. In the reader you reply, choose Mark done, assign the item to a teammate and insert a saved reply. The inbox is live on Bluesky; Facebook Pages and Instagram are in testing. Threads is in testing too: replies to your posts and posts that mention you arrive, you can reply and hide a reply, and Threads has no DMs (an account connected before replies were added needs to be connected again once). X is in testing too: under Accounts, open an X account&apos;s settings and turn on X inbox, choose how often it is read and the most it may spend a month (X charges for every post and message it returns), and reconnect the account once so X grants the DM permissions.
+        Open Inbox. DMs arrive there, and DMs with one person are grouped into one conversation that opens as a chat. Comments and mentions arrive on the Comments page, the next item in the sidebar. Search either list by text or author and switch between Open and Done; the inbox filters with the Assigned menu, and a custom inbox you make also has a Kind menu and can hold comments, mentions and DMs. In the reader you reply, choose Mark done, assign the item to a teammate and insert a saved reply. The inbox is live on Bluesky, Facebook Pages and Instagram. Threads is in testing: replies to your posts and posts that mention you arrive, you can reply and hide a reply, and Threads has no DMs (an account connected before replies were added needs to be connected again once). X is in testing too: under Accounts, open an X account&apos;s settings and turn on X inbox, choose how often it is read and the most it may spend a month (X charges for every post and message it returns), and reconnect the account once so X grants the DM permissions. The{" "}
+        <Link href="/app-status" className={link}>
+          app status page
+        </Link>{" "}
+        says what each network has approved.
       </p>
       <p>
         Comments and the Inbox show the set picked at the top of the page, like Posts. On Comments the filters are a bar across the top: Saved filters, then one custom inbox (only what that inbox holds), network, account, answered or not, assignee, dates, hidden comments, and the keyword and one post; each filter is in the address, so a link shares it. Comments are grouped by post: each group shows the post&apos;s text, picture, network, date and link, how many comments it has and how many are unanswered, with replies under the comment they answer; groups with the newest unanswered comment come first, a group folds, and Group by post turns it off (remembered for you). Save filter, in the Saved filters menu, names the filters on screen: choosing one applies it at once, the keys 1 to 9 apply the first nine, 0 or Esc clears every filter, and one can open by default (Clear never deletes one); the menu also renames and deletes them. Save as inbox makes a custom inbox of the same accounts, and Automate comments like this opens a rule builder with the same accounts (or set) and keyword filled in. The rule writes an AI reply to each matching new comment and holds it as a draft: nothing is sent until a person reads it on Comments and sends it, edits it or throws it away. The Rules list under the filters shows each rule with its switch and what it did last. An old link to a comment in the inbox moves to Comments.
@@ -432,7 +436,7 @@ function Use({ mode }: { mode: Mode }) {
         <li>Save it and switch it on. Its page lists every run with what was sent and, when something was skipped or refused, the reason, and under it the recent items it did not run on and why. The same reasons show under an item in the inbox.</li>
       </ol>
       <p>On Bluesky a like or repost of your post can also start an automation. It has nobody to message or tag, so it can follow the person back, mail your team, assign the item or stop newer automations. Reposting and following back are done on Bluesky accounts only, and liking on Bluesky and Facebook.</p>
-      <p>Automations are live on Bluesky; Facebook and Instagram are in testing, and so is X (comments, mentions and DMs; X has no private reply, so keep a fallback public reply). Threads is in testing too: its replies and mentions can start an automation that answers with a public reply, hides the reply or tags the person. Threads has no DMs, no private reply and no like, so a DM or a like is refused when only Threads accounts are picked, and with other networks beside them the Threads items are skipped and the run log says why.</p>
+      <p>Automations are live on Bluesky, Facebook Pages and Instagram; a story reply or story mention trigger on Instagram is still in testing. X is in testing (comments, mentions and DMs; X has no private reply, so keep a fallback public reply). Threads is in testing too: its replies and mentions can start an automation that answers with a public reply, hides the reply or tags the person. Threads has no DMs, no private reply and no like, so a DM or a like is refused when only Threads accounts are picked, and with other networks beside them the Threads items are skipped and the run log says why.</p>
 
       <h2 id="broadcasts">Send a broadcast</h2>
       <ol>
@@ -616,7 +620,7 @@ function Comments({ mode }: { mode: Mode }) {
       <p>The Actions menu beside the author offers what the network allows on that item:</p>
       <ul>
         <li>Facebook: hide and show again, like, and delete for owners and admins.</li>
-        <li>Instagram: hide and show again, and delete for owners and admins. Instagram&apos;s API has no like for comments.</li>
+        <li>Instagram: hide and show again, like and unlike, and delete for owners and admins. Liking needs a Meta permission that is not approved yet, so for now only people with a role on our Meta app can use it.</li>
         <li>YouTube: hold for review, publish again, reject, and reject and ban the author for owners and admins. A rejected comment cannot be published again, and YouTube has no like.</li>
         <li>X: like, repost, hide a reply and show it again.</li>
         <li>Threads: hide or show a reply directly under your post. A reply nested under another reply cannot be hidden alone, and the page says so.</li>
@@ -1025,8 +1029,8 @@ function Apps({ mode }: { mode: Mode }) {
 function Networks({ mode }: { mode: Mode }) {
   const rows: [string, string, string, string, string][] = [
     ["Bluesky", "Yes.", "Yes, live.", "Yes, replies to your posts and mentions.", "Yes, live."],
-    ["Facebook Pages", "Yes.", "In testing.", "In testing.", "In testing."],
-    ["Instagram", "Yes.", "In testing.", "In testing.", "In testing."],
+    ["Facebook Pages", "Yes.", "Yes.", "Yes.", "Yes."],
+    ["Instagram", "Yes.", "Yes.", "Yes.", "Yes. A story reply or story mention trigger is in testing."],
     [
       "Threads",
       "Yes.",
@@ -1099,16 +1103,19 @@ function Networks({ mode }: { mode: Mode }) {
       </div>
 
       <h2 id="in-testing">What &quot;in testing&quot; means</h2>
-      <p>Four networks have the code built but gated, each for its own reason:</p>
+      <p>Three networks have the code built but gated, each for its own reason:</p>
       <ul className="list-disc pl-6">
         <li>
-          Facebook Pages, Instagram and Threads review an app before anyone outside it may read messages and comments. Until that review finishes, only people with
-          a role on the app (admin, developer or tester) can use those parts.
+          Threads reviews an app before anyone outside it may read replies and mentions. Until Meta approves the reply and mention permissions, only people with a
+          role on the app (admin, developer or tester) can use those parts.
         </li>
         <li>X bills for every post, user and message it returns, so an owner turns the X inbox on for the account and sets the most it may spend a month.</li>
         <li>YouTube counts every read and write against Google&apos;s daily quota, so its inbox stays off until it is turned on for a channel.</li>
       </ul>
-      <p>Bluesky reviews nothing and charges nothing, so its inbox and automations are live.</p>
+      <p>
+        Bluesky reviews nothing and charges nothing, so its inbox and automations are live. Meta has approved the permissions the Facebook Pages and Instagram inbox and
+        comments need, so those are live too. On Instagram, a story reply or a story mention that starts an automation is still in testing.
+      </p>
       <p>
         <Link href="/app-status" className={link}>
           App status
@@ -1121,7 +1128,8 @@ function Networks({ mode }: { mode: Mode }) {
           <Link href={docPath("self-hosted", "apps")} className={link}>
             Network apps
           </Link>{" "}
-          guide walks through.
+          guide walks through. Meta reviews your own app too, so until it approves the permissions, only people with a role on your app can use the Facebook Pages,
+          Instagram and Threads inbox and comments.
         </p>
       ) : (
         <p>On SocialReins Cloud we register the developer apps with each network for you, so you only pick an account to connect.</p>
@@ -1133,7 +1141,7 @@ function Networks({ mode }: { mode: Mode }) {
         <li>TikTok&apos;s posting API has no calls for comments, so there is no TikTok inbox and no TikTok comment automation.</li>
         <li>Pinterest has no comments or messages API for tools, so there is no Pinterest inbox.</li>
         <li>Threads gives apps no messages, so it has no DMs, no private reply, no like, repost or follow.</li>
-        <li>Instagram has no way for an app to like a comment, so a comment on Instagram gets hide and delete, not a like.</li>
+        <li>Meta has approved hiding and deleting an Instagram comment, but liking one needs one more permission that is still waiting for approval, so for now a like works only for people with a role on our Meta app.</li>
         <li>X has no private reply, and its mention read is paid, which is why its inbox needs the account&apos;s X inbox switched on.</li>
         <li>LinkedIn reads and answers a Page&apos;s comments only after it approves the app for its Community Management API, and gives apps no messages.</li>
       </ul>

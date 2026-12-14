@@ -459,14 +459,18 @@ export function InboxAutomations() {
         sees the same inboxes.
       </p>
       <p>
-        The inbox is live on Bluesky. Facebook Pages and Instagram are in testing, and so are X and Threads (replies
-        and mentions, with no DMs on Threads) and YouTube (comments only). X is off until a team turns it on for an
-        account, because X charges for every post and message its API returns, and YouTube is off until a channel
-        turns it on, because every app shares one daily quota. The{" "}
+        The inbox is live on Bluesky, Facebook Pages and Instagram. Threads (replies and mentions, with no DMs), X and
+        YouTube (comments only) are in testing. X is off until a team turns it on for an account, because X charges for
+        every post and message its API returns, and YouTube is off until a channel turns it on, because every app shares
+        one daily quota. The{" "}
         <Link href="/features/inboxes" className={link}>
           inboxes page
         </Link>{" "}
-        has the per-network detail.
+        has the per-network detail, and the{" "}
+        <Link href="/app-status" className={link}>
+          app status page
+        </Link>{" "}
+        says what each network has approved.
       </p>
 
       <h2>The triggers that exist</h2>
@@ -1717,11 +1721,15 @@ export function AnsweringComments() {
 
       <h2>Where it stands today</h2>
       <p>
-        The inbox is live on Bluesky. Facebook Pages, Instagram, Threads, X and YouTube are in testing, as the{" "}
+        The inbox is live on Bluesky, Facebook Pages and Instagram. Threads, X and YouTube are in testing, as the{" "}
         <Link href="/features/inboxes" className={link}>
           inboxes page
         </Link>{" "}
-        says. X only returns posts that mention the account, and reading it costs money, so its inbox is off until you
+        and the{" "}
+        <Link href="/app-status" className={link}>
+          app status page
+        </Link>{" "}
+        say. X only returns posts that mention the account, and reading it costs money, so its inbox is off until you
         turn it on; the{" "}
         <Link href="/guides/x-inbox-cost" className={link}>
           X inbox cost guide

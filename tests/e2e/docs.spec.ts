@@ -70,7 +70,9 @@ test("the use guide has a how-to for each part of the app, in both versions", as
   await expect(article).toContainText('Anyone who replies "stop" is opted out');
   await expect(article).toContainText("Send a test to your own email");
   await expect(article).toContainText("shares on Bluesky and Facebook, and views on YouTube");
-  await expect(article).toContainText("Facebook Pages and Instagram are in testing");
+  await expect(article).toContainText("The inbox is live on Bluesky, Facebook Pages and Instagram");
+  await expect(article).toContainText("Threads is in testing");
+  await expect(article.getByRole("link", { name: "app status page" })).toHaveAttribute("href", "/app-status");
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -119,7 +121,7 @@ test("the Comments guide says what each network sends and keeps the AI reply a d
     // What each network refuses, said plainly, and the parts a person uses.
     await expect(article).toContainText("Only posts that mention the account");
     await expect(article).toContainText("Threads has no DMs");
-    await expect(article).toContainText("Instagram's API has no like for comments");
+    await expect(article).toContainText("Liking needs a Meta permission that is not approved yet");
     await expect(article).toContainText("Add as testimonial");
     await expect(article).toContainText("Create task");
     await expect(article).toContainText("AI draft, not sent");
@@ -188,7 +190,14 @@ test("the which-networks guide says what each network can do, for both versions"
     // A cell holds its own network's answer, in its own column.
     const rowFor = (name: string) => table.locator("tbody tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
     await expect(rowFor("YouTube").locator("td").nth(2)).toHaveText("In testing: comments on your videos and Shorts, and replies under them.");
-    await expect(rowFor("Facebook Pages").locator("td").nth(2)).toHaveText("In testing.");
+    // Meta approved Facebook Pages (2026-12-10) and Instagram's comments and messages, so those cells are Yes; Threads, X and YouTube stay in testing.
+    for (const name of ["Facebook Pages", "Instagram"]) {
+      for (const column of [1, 2]) await expect(rowFor(name).locator("td").nth(column)).toHaveText("Yes.");
+    }
+    await expect(rowFor("Facebook Pages").locator("td").nth(3)).toHaveText("Yes.");
+    await expect(rowFor("Instagram").locator("td").nth(3)).toHaveText("Yes. A story reply or story mention trigger is in testing.");
+    await expect(rowFor("Threads").locator("td").nth(2)).toHaveText("In testing: replies and mentions.");
+    await expect(rowFor("X").locator("td").nth(1)).toContainText("In testing");
     await expect(rowFor("Threads").locator("td").nth(1)).toHaveText("No. Threads gives apps no messages.");
     await expect(rowFor("TikTok").locator("td").nth(0)).toHaveText("Yes, private until TikTok approves the app.");
     await expect(rowFor("Pinterest").locator("td").nth(0)).toHaveText("Yes, visible only to you until Pinterest approves the app.");

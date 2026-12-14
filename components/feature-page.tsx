@@ -104,6 +104,10 @@ export function FeaturePage({ slug }: { slug: string }) {
             <Link href="/socials" className={link}>
               Social media
             </Link>
+            , and what each network has approved on the{" "}
+            <Link href="/app-status" className={link}>
+              app status page
+            </Link>
             .
           </p>
         </div>

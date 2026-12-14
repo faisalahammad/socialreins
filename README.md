@@ -11,7 +11,7 @@ It is in development, and these work today, along with sign-in, teams and self-h
 
 - Publish and schedule one post to several networks at once, with its own text and media for each network, from a shared calendar and queue.
 - Approvals: hold a member's scheduled post until an owner or admin approves it or asks for changes. Owners' and admins' own posts go out as before.
-- Inbox and automations for comments and direct messages: live on Bluesky, in testing on Facebook Pages, Instagram, X, Threads and YouTube.
+- Inbox and automations for comments and direct messages: live on Bluesky, Facebook Pages and Instagram, in testing on Threads, X and YouTube. What each network has approved is on https://socialreins.com/app-status.
 - Take down published posts.
 - Group accounts into sets, and posts into ordered lists.
 - Drive it all from a REST API or an MCP server.

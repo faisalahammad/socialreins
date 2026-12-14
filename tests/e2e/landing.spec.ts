@@ -333,12 +333,13 @@ test("the features page groups every feature and marks what is in testing", asyn
   await page.getByRole("contentinfo").getByRole("link", { name: "Features", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Features", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("link", { name: "app status page" })).toHaveAttribute("href", "/app-status");
   for (const name of ["Publish", "Plan and schedule", "Engage", "Automate", "Team", "Measure", "Build on it"]) {
     await expect(page.getByRole("region", { name, exact: true }).getByRole("term").first()).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Feature groups" }).getByRole("link", { name, exact: true })).toBeVisible();
   }
   for (const name of ["Engage", "Automate"]) {
-    await expect(page.getByRole("region", { name, exact: true })).toContainText("Facebook Pages and Instagram are in testing.");
+    await expect(page.getByRole("region", { name, exact: true })).toContainText("Live on Bluesky, Facebook Pages and Instagram. X is in testing");
   }
   const measure = page.getByRole("region", { name: "Measure", exact: true });
   await expect(measure).toContainText("Bluesky, Facebook, Instagram and YouTube");
