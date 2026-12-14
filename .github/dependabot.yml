@@ -13,6 +13,13 @@ updates:
       # describe APIs the runtime does not have. Move this with the Node LTS bump.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 (the native compiler) breaks `npm run lint`: typescript-eslint, which eslint-config-next
+      # loads, refuses it ("typescript-eslint does not support TS 7.0", its peer range is typescript <6.1.0;
+      # support for TS 7.1 is tracked in typescript-eslint/typescript-eslint#10940). Dependabot's bump to 7.0.2
+      # (#194) failed `check` on exactly that. Revisit when a typescript-eslint release supports the TypeScript
+      # we want and eslint-config-next ships it. Holding the whole major also holds 6.x: try 6.x by hand.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   # Dockerfile and docker-compose.yml base images are pinned by digest; this keeps the digests,
   # and the tags beside them, moving.
   - package-ecosystem: docker
