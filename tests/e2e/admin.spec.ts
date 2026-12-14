@@ -406,6 +406,25 @@ test("only site admins get the Admin console link, and it opens a separate conso
   await expect(page).toHaveURL("/t/acme22/home");
 });
 
+test("every admin page carries the permanent warning bar above the sidebar, and the app does not", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/users");
+  const bar = page.getByRole("note", { name: "Admin console warning" });
+  await expect(bar).toContainText("You are in the admin console. Changes here apply to the whole server at once and are permanent. Be careful.");
+  await expect(bar.getByRole("button")).toHaveCount(0);
+  // Scrolled, with the sidebar collapsed: the bar is still the first thing on screen, and the sidebar starts under it.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  const barBox = await bar.boundingBox();
+  const sideBox = await page.locator("aside").boundingBox();
+  expect(barBox?.y).toBe(0);
+  expect(barBox?.width).toBe(page.viewportSize()?.width);
+  expect(sideBox?.y).toBeGreaterThanOrEqual((barBox?.height ?? 0) - 1);
+  await bar.getByRole("link", { name: "Leave the admin console" }).click();
+  await expect(page).toHaveURL("/t/acme22/home");
+  await expect(page.getByRole("note", { name: "Admin console warning" })).toHaveCount(0);
+});
+
 test("the admin console sends a non-admin to the app", async ({ page }) => {
   await brain(page, false);
   for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps"]) {

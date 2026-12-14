@@ -19,6 +19,7 @@ import { AttentionProvider, useAttention } from "@/components/attention";
 import { commentsWaiting, messagesWaiting } from "@/lib/attention";
 import { Icon, type IconName } from "@/components/ui";
 import { SetupBanner } from "@/components/admin-setup";
+import { AdminBar } from "@/components/admin-bar";
 
 type Session = { user: User; setUser: (u: User) => void; setTeam: (t: Team) => void; refresh: () => Promise<void> };
 const SessionContext = createContext<Session | null>(null);
@@ -88,24 +89,25 @@ const nav: NavGroup[] = [
   },
 ];
 // The admin console at /admin, for site admins only; it has its own nav and colours.
-const adminNav: NavGroup[] = [
+// Every item has its own icon, so the sidebar and the command palette tell the pages apart (tests/unit/admin-shell.test.tsx).
+export const adminNav: NavGroup[] = [
   {
     label: "",
     items: [
       { href: "/admin", label: "Overview", icon: "home" },
       { href: "/admin/users", label: "Users", icon: "user" },
       { href: "/admin/teams", label: "Teams", icon: "team" },
-      { href: "/admin/waitlist", label: "Waitlist", icon: "admin" },
-      { href: "/admin/reports", label: "Page reports", icon: "admin" },
+      { href: "/admin/waitlist", label: "Waitlist", icon: "clock" },
+      { href: "/admin/reports", label: "Page reports", icon: "flag" },
       // Social apps lives under /admin/settings too, so this one is active on its own address only.
-      { href: "/admin/settings", label: "Sign-up settings", icon: "settings", exact: true },
-      { href: "/admin/settings/apps", label: "Social apps", icon: "settings" },
-      { href: "/admin/settings/email", label: "Email", icon: "settings" },
-      { href: "/admin/settings/storage", label: "Media storage", icon: "settings" },
-      { href: "/admin/settings/ai", label: "AI", icon: "settings" },
-      { href: "/admin/settings/billing", label: "Billing", icon: "settings" },
-      { href: "/admin/settings/site", label: "Spam protection", icon: "settings" },
-      { href: "/admin/admins", label: "Admins", icon: "user" },
+      { href: "/admin/settings", label: "Sign-up settings", icon: "follower", exact: true },
+      { href: "/admin/settings/apps", label: "Social apps", icon: "accounts" },
+      { href: "/admin/settings/email", label: "Email", icon: "mail" },
+      { href: "/admin/settings/storage", label: "Media storage", icon: "database" },
+      { href: "/admin/settings/ai", label: "AI", icon: "sparkle" },
+      { href: "/admin/settings/billing", label: "Billing", icon: "card" },
+      { href: "/admin/settings/site", label: "Spam protection", icon: "admin" },
+      { href: "/admin/admins", label: "Admins", icon: "key" },
     ],
   },
 ];
@@ -302,17 +304,19 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
       <Suspense fallback={null}>
         <TeamInAddress onCode={setUrlTeam} />
       </Suspense>
+      {/* The admin console's warning bar sits above the sidebar and the page; --admin-bar is its height (0 in the app). */}
+      {admin && <AdminBar />}
       <div className={`app-root ${admin ? "admin-root" : ""} min-h-dvh pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] md:grid ${collapsed ? "md:grid-cols-[4rem_minmax(0,1fr)]" : "md:grid-cols-[15rem_minmax(0,1fr)]"}`}>
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-20 focus:rounded-full focus:bg-paper focus:px-4 focus:py-2 focus:font-bold">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-40 focus:rounded-full focus:bg-paper focus:px-4 focus:py-2 focus:font-bold">
           Skip to content
         </a>
         <aside
-          className="sticky top-0 z-10 max-h-dvh border-b pt-[env(safe-area-inset-top)] border-[var(--line)] bg-[var(--side)] md:h-dvh md:border-r md:border-b-0"
+          className="sticky top-[var(--admin-bar,0px)] z-10 max-h-[calc(100dvh-var(--admin-bar,0px))] border-b pt-[env(safe-area-inset-top)] border-[var(--line)] bg-[var(--side)] md:h-[calc(100dvh-var(--admin-bar,0px))] md:border-r md:border-b-0"
           onKeyDown={(e) => {
             if (e.key === "Escape" && open) closeMenu();
           }}
         >
-          <div className="flex h-full max-h-dvh flex-col">
+          <div className="flex h-full max-h-[calc(100dvh-var(--admin-bar,0px))] flex-col">
             <div
               className={`flex items-center justify-between gap-3 px-2.5 py-2 md:min-h-12 md:pt-3 md:pb-1 ${collapsed ? "md:justify-center md:px-0" : ""}`}
             >

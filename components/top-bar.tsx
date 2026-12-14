@@ -27,7 +27,7 @@ const item = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ho
 export function TopBar({ session, admin, pages, collapsed, onToggle, titleRef }: { session: boolean; admin: boolean; pages: NavItem[]; collapsed: boolean; onToggle: () => void; titleRef: (el: HTMLElement | null) => void }) {
   const status = useStatusUrl();
   return (
-    <header className="flex h-12 items-center gap-1 border-b border-[var(--line)] bg-paper px-3 text-sm sm:px-6 md:sticky md:top-0 md:z-[5]">
+    <header className="flex h-12 items-center gap-1 border-b border-[var(--line)] bg-paper px-3 text-sm sm:px-6 md:sticky md:top-[var(--admin-bar,0px)] md:z-[5]">
       <button
         type="button"
         className="mr-1 hidden size-8 place-items-center rounded-md text-ink-soft hover:bg-ink/[0.045] hover:text-ink md:grid"
