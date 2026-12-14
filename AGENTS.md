@@ -11,6 +11,12 @@ Project mail is at `socialreins@agentmail.to`, read through the `agentmail-socia
 - Never commit secrets. `.env*` is gitignored except `.env.example`. `NEXT_PUBLIC_*` values ship to the browser, so never put a secret in one.
 - Landing copy states only confirmed product facts. No prices, user counts, testimonials or dates.
 
+## Releases: brain and web together
+
+Brain (the API, `socialreins/brain`) and web (this repo) are one product and ship as one release: the same `vX.Y.Z` tag on both repos, and one `SOCIALREINS_VERSION` in `docker-compose.yml` that pulls both images. The `brain/` submodule of this repo is pinned to the exact brain commit of the brain tag, so a clone of web at a tag builds the same brain that the tag ships.
+
+To release: merge the work in both repos and wait for brain's deploy; bump the submodule on a pull request (`git submodule update --remote brain`, commit `brain`, merge); write release notes for each repo; then `scripts/release.sh X.Y.Z brain-notes.md web-notes.md` (checks only), and again with `--publish`. It checks that the pin equals brain main and its checks are green, tags brain first, then web. `image.yml` fails a web tag whose pinned brain commit is not the commit of the brain tag. Then bump the Railway template images to the new tag (ArchBoss decision 0046). The submodule is kept moving on main by Dependabot; do not tag with a stale pin.
+
 ## Next.js
 This is Next.js 16 (App Router, Turbopack, `cacheComponents`). APIs differ from older versions: read the guide in `node_modules/next/dist/docs/` before writing code, and heed deprecation notices.
 

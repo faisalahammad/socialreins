@@ -29,6 +29,15 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # One release, two repos: a web tag must pin the brain commit that the brain tag of the same name
+      # points at. scripts/release.sh tags brain first, then web.
+      - name: The brain submodule is the brain release
+        if: github.ref_type == 'tag'
+        run: |
+          want="$(git ls-tree HEAD brain | awk '{print $3}')"
+          got="$(git ls-remote https://github.com/socialreins/brain "refs/tags/${GITHUB_REF_NAME}" "refs/tags/${GITHUB_REF_NAME}^{}" | awk 'END{print $1}')"
+          if [ -z "$got" ]; then echo "::error::brain has no tag ${GITHUB_REF_NAME}: tag brain first"; exit 1; fi
+          if [ "$want" != "$got" ]; then echo "::error::the brain submodule is ${want:0:7} but brain ${GITHUB_REF_NAME} is ${got:0:7}"; exit 1; fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

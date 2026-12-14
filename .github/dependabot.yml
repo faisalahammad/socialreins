@@ -25,3 +25,9 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # The brain submodule follows brain's main branch (.gitmodules). A release pins it to the exact commit of
+  # the brain tag; see scripts/release.sh.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly
