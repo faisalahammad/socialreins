@@ -19,7 +19,9 @@ export function AdminBar() {
     watch?.observe(el);
     return () => {
       watch?.disconnect();
-      root.style.removeProperty("--admin-bar");
+      // Zero, not removed: Next keeps the hidden admin shell (and this bar) in the page after leaving, so the
+      // `html:has(.admin-bar)` fallback in globals.css would keep the app's sidebar and top bar pushed down.
+      root.style.setProperty("--admin-bar", "0px");
     };
   }, []);
   return (

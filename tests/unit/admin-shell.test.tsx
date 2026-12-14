@@ -68,7 +68,8 @@ describe("the admin warning bar", () => {
     const { unmount } = render(<AdminBar />);
     expect(document.documentElement.style.getPropertyValue("--admin-bar")).toMatch(/px$/);
     unmount();
-    expect(document.documentElement.style.getPropertyValue("--admin-bar")).toBe("");
+    // Zero, not unset: the hidden admin shell keeps a `.admin-bar` in the page, and `html:has(.admin-bar)` would give the app a 2.25rem offset.
+    expect(document.documentElement.style.getPropertyValue("--admin-bar")).toBe("0px");
   });
 
   it("shows on the admin shell", async () => {
@@ -83,7 +84,7 @@ describe("the admin warning bar", () => {
     render(<AppShell>page</AppShell>);
     await waitFor(() => expect(screen.getAllByRole("link", { name: "Home" }).length).toBeGreaterThan(0));
     expect(screen.queryByRole("note", { name: "Admin console warning" })).toBeNull();
-    expect(document.documentElement.style.getPropertyValue("--admin-bar")).toBe("");
+    expect(document.documentElement.style.getPropertyValue("--admin-bar")).not.toMatch(/[1-9]/);
   });
 
   it("still sends a signed-in person who is not an admin to their team", async () => {
