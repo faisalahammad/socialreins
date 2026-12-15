@@ -2104,6 +2104,24 @@ test("a Facebook DM takes a reaction from the account: pick, replace, take back;
   await expect(page.getByRole("group", { name: "React to this message" })).toHaveCount(0);
 });
 
+test("a chat Facebook made from a comment offers no reaction and says when it will", async ({ page }) => {
+  const dana = { id: "psid-9", handle: null, name: "Dana", avatar_url: null };
+  const notice = "Facebook created this chat because Dana commented on your post. Dana won't see this until you start a conversation.";
+  const mark = { platform: "facebook", social_account_id: "f1", convo_id: "psid-9", author: dana };
+  const dms = [
+    item("p9", "dm", notice, { ...mark, can_react: false, react_blocked: "comment_chat" }),
+    item("p10", "dm", "Great idea no body will focus on that rejection word", { ...mark, can_react: false, react_blocked: "comment_chat" }),
+    item("p11", "dm", "Thanks, one question", { ...mark, can_react: true, my_reaction: null }),
+  ];
+  await brain(page, "owner", { accounts: [alice, fbPage], items: dms, inboxes: [inbox("all", "All")] });
+  await page.goto("/inbox?item=p10");
+  const detail = page.getByRole("region", { name: "Item" });
+  await expect(detail).toContainText("Great idea no body will focus");
+  // The notice and the copy of the comment carry the reason and no bar; the message they wrote themselves has the bar.
+  await expect(detail.getByText("You can react once they message you.")).toHaveCount(2);
+  await expect(detail.getByRole("group", { name: "React to this message" })).toHaveCount(1);
+});
+
 test("a Facebook DM says under our last reply when it was read, in the reader's zone, and a comment never does", { tag: "@cross-browser" }, async ({ page }) => {
   // One instant for the mock and for the expected text: ago(5) called twice can cross a minute, and the line shows minutes.
   const readAt = ago(5);

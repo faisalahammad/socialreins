@@ -73,6 +73,7 @@ import {
   stepInbox,
   threadKey,
   unboxed,
+  reactNote,
   windowNote,
   type AccountGroup,
   type Attachment,
@@ -2771,6 +2772,7 @@ function Detail({
                   <MessageReaction item={r.item} onChange={(i) => (dm ? setConvo((c) => c && { ...c, items: c.items.map((x) => (x.id === i.id ? i : x)) }) : onChange(i))} />
                 </div>
               )}
+              {dm && reactNote(r.item) && <p className="text-xs text-ink-soft focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100">{reactNote(r.item)}</p>}
               <p className="flex flex-wrap items-center gap-x-3 text-xs text-ink-soft">
                 <time dateTime={r.at}>{when(r.at)}</time>
                 {r.item.remote_url && (

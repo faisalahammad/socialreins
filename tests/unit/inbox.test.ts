@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, reactNote, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -640,5 +640,15 @@ describe("initialColour", () => {
     expect(initialColour(person("", "alice"))).toBe(initialColour(person("alice")));
     expect(initialColour(person("", null, "Alice"))).toBe(initialColour(person("Alice")));
     expect(initialColour(person("", null, null))).toBe(initialColour(person("?")));
+  });
+});
+
+describe("reactNote", () => {
+  it("says why a chat Facebook made from a comment has no reaction bar, and says nothing elsewhere", () => {
+    expect(reactNote({ can_react: false, react_blocked: "comment_chat" })).toBe("You can react once they message you.");
+    // A DM that takes a reaction, a comment, and an older brain that sends neither field.
+    expect(reactNote({ can_react: true, react_blocked: null })).toBeNull();
+    expect(reactNote({ can_react: false })).toBeNull();
+    expect(reactNote({})).toBeNull();
   });
 });

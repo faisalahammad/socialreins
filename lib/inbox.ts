@@ -128,6 +128,9 @@ export type Item = {
   // Facebook and Instagram DMs: the emoji this account reacted with, and whether a reaction can be sent. Missing from an older brain.
   my_reaction?: string | null;
   can_react?: boolean;
+  // Why a Facebook DM that looks reactable is not: `comment_chat`, the chat Facebook made from the person's comment (its notice
+  // and the copy of the comment shown as a message). Meta takes a reaction once they message the Page. Missing otherwise.
+  react_blocked?: "comment_chat" | null;
   // On a list row that stands for a whole DM conversation (the row is its latest DM); null or missing otherwise.
   conversation?: Conversation | null;
   // Facebook and Instagram comments: what was done to it from here and what still can be. Missing for anything else or from an older brain.
@@ -653,6 +656,9 @@ export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢"];
 // Telegram lets a bot react with its own fixed list only, and 😂 and 😮 are not on it.
 export const TELEGRAM_REACTIONS = ["👍", "❤", "🔥", "🤣", "😢"];
 export const reactionsFor = (platform: string) => (platform === "telegram" ? TELEGRAM_REACTIONS : REACTIONS);
+// The short reason a DM has no reaction bar, or null when it has one or is not a message at all.
+export const reactNote = (item: Pick<Item, "can_react" | "react_blocked">): string | null =>
+  !item.can_react && item.react_blocked === "comment_chat" ? "You can react once they message you." : null;
 // Facebook and Instagram DMs: react to a person's message with an emoji (a new one replaces the old), or null to take it back.
 // The item as it now stands, or what went wrong; a 422 with a code and words from brain is a SendError.
 export async function reactToItem(id: string, emoji: string | null): Promise<Item | Failure | SendError> {
