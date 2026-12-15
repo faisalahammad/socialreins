@@ -443,21 +443,66 @@ test("only site admins get the Admin console link, and it opens a separate conso
   await expect(page.getByRole("link", { name: "Posts", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Admin console" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Waitlist", exact: true })).toHaveCount(0);
+  // Everyone gets the Home page link under Install app, to the landing page; a person who is not an admin gets nothing else there.
+  await expect(page.locator("aside").getByRole("link", { name: "Home page" })).toHaveAttribute("href", "/");
 
   await page.unrouteAll();
   await brain(page, true);
   await page.goto("/posts");
   await expect(page.getByRole("link", { name: "Waitlist", exact: true })).toHaveCount(0);
   await page.locator("aside button[data-account]:visible").click();
-  await page.getByRole("link", { name: "Admin console" }).click();
+  await page.locator(".account-menu").getByRole("link", { name: "Admin console" }).click();
   await expect(page).toHaveURL("/admin");
   await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   await expect(page.locator(".admin-root")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Admin console");
   await expect(page.getByRole("link", { name: "Posts", exact: true })).toHaveCount(0);
   await page.locator("aside button[data-account]:visible").click();
-  await page.getByRole("link", { name: "Back to the app" }).click();
+  await page.locator(".account-menu").getByRole("link", { name: "Back to the app" }).click();
   await expect(page).toHaveURL("/t/acme22/home");
+});
+
+test("the sidebar's own Admin console and Back to the app links sit under Install app, above the account, and the app is not pushed down by the admin bar after leaving", async ({ page }) => {
+  await brain(page, true);
+  await page.goto("/home");
+  const side = page.locator("aside:visible");
+  const foot = side.locator("#app-menu > div:last-child");
+  // The session arrives after the page: the admin link and the account are there only then.
+  await expect(foot.getByRole("link", { name: "Admin console" })).toBeVisible();
+  await expect(foot.locator("[data-account]")).toBeVisible();
+  // Install app, Admin console, Home page, then the account, top to bottom.
+  const order = await foot.locator("a, button").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+  expect(order.slice(0, 3)).toEqual(["Install app", "Admin console", "Home page"]);
+  const y = async (name: string) => (await foot.getByRole(name === "Install app" ? "button" : "link", { name }).boundingBox())!.y;
+  const account = (await foot.locator("[data-account]").boundingBox())!.y;
+  expect(await y("Install app")).toBeLessThan(await y("Admin console"));
+  expect(await y("Admin console")).toBeLessThan(await y("Home page"));
+  expect(await y("Home page")).toBeLessThan(account);
+  await expect(foot.getByRole("link", { name: "Admin console" })).not.toHaveAttribute("aria-current", /.*/);
+
+  await foot.getByRole("link", { name: "Admin console" }).click();
+  await expect(page).toHaveURL("/admin");
+  await expect(page.getByRole("note", { name: "Admin console warning" })).toBeVisible();
+  // In the admin console the same place reads Back to the app, and the console's own link out and menu entry are still there.
+  const adminFoot = page.locator("aside:visible #app-menu > div:last-child");
+  await expect(adminFoot.getByRole("link", { name: "Admin console" })).toHaveCount(0);
+  await expect(adminFoot.getByRole("link", { name: "Home page" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Leave the admin console" })).toBeVisible();
+  await adminFoot.getByRole("link", { name: "Back to the app" }).click();
+  await expect(page).toHaveURL("/t/acme22/home");
+  await expect(page.getByRole("note", { name: "Admin console warning" })).toHaveCount(0);
+  // No blank strip left at the top by the admin bar: the sidebar and the top bar start at the top of the window.
+  expect((await page.locator("aside:visible").boundingBox())?.y).toBe(0);
+  expect((await page.locator("header:visible").first().boundingBox())?.y).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--admin-bar"))).toBe("0px");
+});
+
+test("the Home page link in the sidebar opens the landing page in the same tab", async ({ page }) => {
+  await brain(page, false);
+  await page.goto("/home");
+  await page.locator("aside:visible").getByRole("link", { name: "Home page" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("every admin page carries the permanent warning bar above the sidebar, and the app does not", async ({ page }) => {

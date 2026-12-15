@@ -6,7 +6,7 @@ import { useTeamRouter } from "@/components/team-link";
 import { store, useSession, type NavItem } from "@/components/app-shell";
 import { manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
-import { entityCommands, matchCommands, opensPalette, searchRows, type Command } from "@/lib/palette";
+import { entityCommands, matchCommands, opensPalette, searchRows, siteCommands, type Command } from "@/lib/palette";
 import { useShortcuts } from "@/components/shortcuts";
 import { listAutomations } from "@/lib/automations";
 import { listConnections } from "@/lib/connections";
@@ -56,12 +56,14 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
   // False on the server, so hydration matches.
   const mac = useSyncExternalStore(never, () => /Mac|iPhone|iPad/.test(navigator.platform), () => false);
 
-  const team = useSession().user.current_team;
+  const { user } = useSession();
+  const team = user.current_team;
   const manager = manages(team.role);
   const all: Command[] = [
     ...pages.filter((p) => !p.href.includes("#")).map((p): Command => ({ id: `p-${p.href}`, group: "Pages", label: p.label, href: p.href, keywords: p.keywords })),
     // Plans is a page of the Team menu, so the team's own list has it; the admin console has no team menus.
     ...(admin ? account : account.filter((c) => c.id !== "p-billing")),
+    ...siteCommands(user.is_admin === true, admin),
     ...(admin ? [] : [...menuCommands(team.role), ...teamPages, ...actions].filter((c) => !c.manage || manager)),
   ];
   const typed = query.trim();

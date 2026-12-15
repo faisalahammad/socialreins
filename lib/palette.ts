@@ -15,6 +15,19 @@ export type Command = {
 
 const PLATFORM_NAMES: Record<string, string> = { bluesky: "Bluesky", facebook: "Facebook", instagram: "Instagram", threads: "Threads", x: "X", youtube: "YouTube", tiktok: "TikTok", linkedin: "LinkedIn", pinterest: "Pinterest", mastodon: "Mastodon", telegram: "Telegram" };
 
+// The site's own two pages, beside the sidebar's links to them (components/sidebar-links.tsx): the admin console for a site admin
+// (and, inside it, the way back to the app), and the public landing page for everyone.
+export function siteCommands(isAdmin: boolean, inAdmin: boolean): Command[] {
+  const home: Command = { id: "p-landing", group: "Pages", label: "Home page", href: "/", keywords: "landing website marketing public" };
+  if (!isAdmin) return [home];
+  return [
+    inAdmin
+      ? { id: "p-back-to-app", group: "Pages", label: "Back to the app", href: "/home", keywords: "leave exit admin console team" }
+      : { id: "p-admin-console", group: "Pages", label: "Admin console", href: "/admin", keywords: "admin panel server site settings" },
+    home,
+  ];
+}
+
 // What the team has, as things to jump to: its accounts (the Accounts page), sets (pick one), lists and automations (their pages).
 // Loaded when the palette opens. An account matches by handle, name and network.
 export function entityCommands(d: {

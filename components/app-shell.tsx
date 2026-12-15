@@ -13,6 +13,7 @@ import { LogoMark } from "@/components/logo";
 import { TitleSlot } from "@/components/page-title";
 import { PasskeyPrompt } from "@/components/passkey-prompt";
 import { InstallApp } from "@/components/install-item";
+import { SidebarLinks } from "@/components/sidebar-links";
 import { NoticeHost } from "@/components/notices";
 import { TopBar } from "@/components/top-bar";
 import { ShortcutsProvider } from "@/components/shortcuts";
@@ -371,9 +372,11 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
                 </Suspense>
               </nav>
               {/* minmax(0,1fr): a long name or email truncates instead of widening the sidebar. */}
-              {/* Sticky: the install offer and the account stay in reach when the nav is taller than a phone's screen. */}
+              {/* Sticky: the install offer, the two links and the account stay in reach when the nav is taller than a phone's screen. */}
               <div className="sticky bottom-0 -mb-3 mt-auto grid grid-cols-[minmax(0,1fr)] gap-2 bg-[var(--side)] pt-2 pb-3">
                 <InstallApp collapsed={collapsed} />
+                {/* Under Install app, above the account: the admin console (or the way back to the app) for an admin, and the landing page. */}
+                <SidebarLinks collapsed={collapsed} admin={admin} isAdmin={user?.is_admin === true} />
                 {session ? <Account collapsed={collapsed} /> : <div className="h-10 rounded-md bg-ink/5 motion-safe:animate-pulse" />}
               </div>
             </div>
