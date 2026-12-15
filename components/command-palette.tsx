@@ -151,7 +151,9 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
         aria-label="Search"
         // A click on the backdrop lands on the dialog itself.
         onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-        onClose={() => setShown(false)}
+        // The close event is queued after the dialog closes, and a key press can open the dialog again before it is delivered
+        // (Escape, then Cmd+K): that stale event must not empty the box of the dialog that is open now.
+        onClose={() => !dialog.current?.open && setShown(false)}
         className="app-root mx-auto mt-[12vh] mb-auto w-[min(34rem,calc(100vw-2rem))] rounded-xl bg-paper p-0 text-sm text-ink shadow-2xl backdrop:bg-ink/40"
       >
         {shown && (

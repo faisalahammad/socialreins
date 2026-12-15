@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-const where = (res: { headers(): Record<string, string> }) => new URL(res.headers().location, "http://localhost:3000");
+// A relative Location is read against the site's own address: a redirect to another host would show as another origin.
+const where = (res: { headers(): Record<string, string> }, base: string) => new URL(res.headers().location, base);
 
-test("/app/<page> still redirects to /<page>, keeping the rest and the query", async ({ request }) => {
+test("/app/<page> still redirects to /<page>, keeping the rest and the query", async ({ request, baseURL }) => {
   for (const [from, to] of [
     ["/app/connections", "/connections"],
     ["/app/posts/12?status=draft", "/posts/12?status=draft"],
@@ -11,18 +12,18 @@ test("/app/<page> still redirects to /<page>, keeping the rest and the query", a
   ]) {
     const res = await request.get(from, { maxRedirects: 0 });
     expect(res.status(), from).toBe(308);
-    const url = where(res);
-    expect(url.origin).toBe("http://localhost:3000");
+    const url = where(res, baseURL!);
+    expect(url.origin).toBe(new URL(baseURL!).origin);
     expect(url.pathname + url.search).toBe(to);
   }
 });
 
 // An encoded or doubled slash after /app/ must never lead a redirect to another site.
-test("/app/ followed by slashes in any form never redirects off site", async ({ request }) => {
+test("/app/ followed by slashes in any form never redirects off site", async ({ request, baseURL }) => {
   for (const tail of ["%2F%2Fevil.example", "%5C%5Cevil.example", "%2Fevil.example", "/evil.example", "//evil.example", "%2f%2fevil.example%2fx", "..%2F..%2Fevil.example", "%252F%252Fevil.example", "%09%2Fevil.example"]) {
     const res = await request.get(`/app/${tail}`, { maxRedirects: 0 });
     const location = res.headers().location;
-    if (location) expect(where(res).origin, `${tail} -> ${location}`).toBe("http://localhost:3000");
+    if (location) expect(where(res, baseURL!).origin, `${tail} -> ${location}`).toBe(new URL(baseURL!).origin);
     // Nothing the browser would read as a protocol-relative address either.
     if (location) expect(location, tail).not.toMatch(/^[/\\]{2}/);
   }
@@ -39,7 +40,7 @@ test("pages and redirects carry a Permissions-Policy that turns off the camera, 
 });
 
 // The pages that folded into another when the sidebar got lean: old links, bookmarks and mails still land.
-test("a page that folded into another redirects to its new place, keeping the rest and the query", async ({ request }) => {
+test("a page that folded into another redirects to its new place, keeping the rest and the query", async ({ request, baseURL }) => {
   for (const [from, to] of [
     ["/queue?set=s1", "/t/_/calendar/slots?set=s1"],
     ["/feeds", "/t/_/library/feeds"],
@@ -52,15 +53,15 @@ test("a page that folded into another redirects to its new place, keeping the re
   ]) {
     const res = await request.get(from, { maxRedirects: 0 });
     expect(res.status(), from).toBe(307);
-    const url = where(res);
-    expect(url.origin, from).toBe("http://localhost:3000");
+    const url = where(res, baseURL!);
+    expect(url.origin, from).toBe(new URL(baseURL!).origin);
     expect(url.pathname + url.search, from).toBe(to);
   }
 });
 
 // The pages behind More kept their addresses: the old short ones still reach the team's, query and all,
 // so task reminder mails (/t/<code>/tasks) and the rest land as before.
-test("the pages behind More keep their addresses and their old short ones", async ({ request }) => {
+test("the pages behind More keep their addresses and their old short ones", async ({ request, baseURL }) => {
   for (const [from, to] of [
     ["/tasks?status=open&assignee=me", "/t/_/tasks?status=open&assignee=me"],
     ["/testimonials", "/t/_/testimonials"],
@@ -70,7 +71,7 @@ test("the pages behind More keep their addresses and their old short ones", asyn
   ]) {
     const res = await request.get(from, { maxRedirects: 0 });
     expect(res.status(), from).toBe(307);
-    const url = where(res);
+    const url = where(res, baseURL!);
     expect(url.pathname + url.search, from).toBe(to);
   }
   for (const kept of ["/t/acme22/tasks", "/t/acme22/testimonials", "/t/acme22/contacts", "/t/acme22/broadcasts", "/t/acme22/newsletters"]) {

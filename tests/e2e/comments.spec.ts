@@ -31,7 +31,9 @@ const sets = [
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const item = (id: string, accountId: string, platform: string, kind: string, text: string, minutes: number, extra: Record<string, unknown> = {}) => ({
   id,
-  number: Number(id.replace(/\D/g, "")) || 1,
+  // A number is the item's own in its team, whatever its kind: c1 and d1 must not both be 1, or an address with that number
+  // names whichever the page finds first (a DM is then taken for the comment, and the Inbox and Comments pass it back and forth).
+  number: (Number(id.replace(/\D/g, "")) || 1) + ({ d: 100, m: 200, f: 300 }[id[0]] ?? 0),
   social_account_id: accountId,
   platform,
   kind,
@@ -907,7 +909,7 @@ test("an item opens in the same page, J and K move, and a DM address moves to th
   await page.keyboard.press("k");
   await expect(page.getByRole("region", { name: "Item" })).toContainText("Love this post");
   await page.goto("/comments?item=d1");
-  await expect(page).toHaveURL(/\/inbox\?item=1/);
+  await expect(page).toHaveURL(/\/inbox\?item=101$/);
 });
 
 test("the post is drawn first like Bluesky, with its author, words, picture and read-only actions", { tag: "@cross-browser" }, async ({ page }) => {
@@ -1497,7 +1499,7 @@ test("an item whose account was removed folds its notice open, takes no reply, a
   await expect(page.getByRole("status").filter({ hasText: "Marked done." })).toBeVisible();
 });
 
-test("an account that needs reconnecting is one banner above the filters, a short hint in its comments, and Reconnect opens a popup", { tag: "@cross-browser" }, async ({ page, context }) => {
+test("an account that needs reconnecting is one banner above the filters, a short hint in its comments, and Reconnect opens a popup", { tag: "@cross-browser" }, async ({ page, context, baseURL }) => {
   let fixed = false;
   await brain(page);
   await page.route("**/v1/connections", (route) => route.fulfill({ json: accounts.map((a) => (a.id === "yt1" && !fixed ? { ...a, status: "reconnect" } : a)) }));
@@ -1505,7 +1507,7 @@ test("an account that needs reconnecting is one banner above the filters, a shor
   await context.route("**/connections/youtube/redirect*", (route) => {
     fixed = true;
     // A page that moves on, as WebKit takes no fulfilled redirect.
-    return route.fulfill({ contentType: "text/html", body: '<script>location.replace("http://localhost:3000/connections?connected=youtube")</script>' });
+    return route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(new URL("/connections?connected=youtube", baseURL).href)})</script>` });
   });
   await page.goto("/comments?item=c4");
   const detail = page.getByRole("region", { name: "Item" });

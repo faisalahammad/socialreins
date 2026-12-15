@@ -29,6 +29,7 @@ npm run lint && npm run typecheck && npm test
 npm run build && npm run test:e2e   # Chromium, every spec; Playwright serves the build on :3000
 npm run test:e2e:engines            # WebKit and Firefox on the @cross-browser subset (needs both installed)
 npm run test:e2e:all                # all three engines in one run
+E2E_PORT=3111 npm run test:e2e      # another port, when something else holds :3000; tests use baseURL, never a literal address
 ```
 
 ## Layout

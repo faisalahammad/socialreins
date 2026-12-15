@@ -63,12 +63,12 @@ test("Reject loads nothing, hides the banner and is remembered", async ({ page }
   expect(hits).toEqual([]);
 });
 
-test("Cookie settings in the footer asks again, and rejecting after accepting clears Google's cookies", async ({ page, context }) => {
+test("Cookie settings in the footer asks again, and rejecting after accepting clears Google's cookies", async ({ page, context, baseURL }) => {
   const hits = await watchGoogle(page);
   await page.goto("/");
   await banner(page).getByRole("button", { name: "Accept" }).click();
   await expect.poll(() => hits.length).toBeGreaterThan(0);
-  await context.addCookies([{ name: "_ga", value: "GA1.1.1.1", url: "http://localhost:3000" }, { name: "_ga_E2ETEST01", value: "GS2.1.s1", url: "http://localhost:3000" }]);
+  await context.addCookies([{ name: "_ga", value: "GA1.1.1.1", url: baseURL }, { name: "_ga_E2ETEST01", value: "GS2.1.s1", url: baseURL }]);
 
   await page.getByRole("button", { name: "Cookie settings" }).click();
   await expect(banner(page)).toBeFocused();

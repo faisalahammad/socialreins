@@ -100,6 +100,8 @@ async function brain(page: Page, { items = [] as Item[], snippets = [] as Snip[]
 test("the sidebar links to the library", async ({ page }) => {
   await brain(page);
   await page.goto("/posts");
+  // The bare address moves to the team's own once the session is read: a click before that is overtaken by the move.
+  await expect(page).toHaveURL("/t/acme22/posts");
   const nav = page.getByRole("navigation", { name: "App" });
   await nav.getByRole("link", { name: "Library", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/library");

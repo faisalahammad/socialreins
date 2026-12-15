@@ -1667,12 +1667,15 @@ test.describe("conversations", () => {
     await page.keyboard.press("?");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    // The row leaves at once and the change follows on its own request: wait for it to arrive, then it must be exactly one.
+    await expect.poll(() => done().length).toBeGreaterThan(0);
     expect(done()).toEqual(["b4"]);
 
     // A second done right after: two lines, each with its own Undo.
     await reader(page).getByRole("heading", { name: "Cara" }).focus();
     await page.keyboard.press("e");
     await expect(rows(page)).toHaveText([/What is the price/, /Great post/, /Where is the shop/]);
+    await expect.poll(() => done().length).toBeGreaterThan(1);
     expect(done()).toEqual(["b4", "k2"]);
     const lines = page.getByRole("status").filter({ hasText: "Marked done." });
     await expect(lines).toHaveText([/Bob/, /Cara/]);
@@ -1680,7 +1683,7 @@ test.describe("conversations", () => {
     await expect(rows(page)).toHaveText([/What is the price/, /I would like two of them/, /Great post/, /Where is the shop/]);
     await page.getByRole("button", { name: "Undo marking Cara done" }).click();
     await expect(rows(page)).toHaveText([/What is the price/, /I would like two of them/, /For 50 euros/, /Great post/, /Where is the shop/]);
-    expect(state.patches.filter((p) => p.body.state === "open").map((p) => p.id).sort()).toEqual(["b4", "k2"]);
+    await expect.poll(() => state.patches.filter((p) => p.body.state === "open").map((p) => p.id).sort()).toEqual(["b4", "k2"]);
     await expect(lines).toHaveCount(0);
   });
 
@@ -2015,15 +2018,27 @@ test("a Meta DM says how long it can be answered, and blocks a send Meta would r
 });
 
 // Brain keeps what is uploaded and answers with its link.
+// A link is made from the file's own name, not from the order the requests arrive in: the pictures of one reply upload together,
+// and which request reaches the mock first is the network's to decide, not the reply's order. The page names each upload in a
+// header (WebKit does not give a route the body of a file upload, so the name cannot be read from it).
 async function uploads(page: Page) {
   const links: string[] = [];
+  await page.addInitScript(() => {
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (body) {
+      if (body instanceof File) this.setRequestHeader("X-Test-File", body.name);
+      return send.call(this, body);
+    };
+  });
   await page.route("**/v1/uploads", (route) => {
-    const url = `https://brain.example/media/up${links.length + 1}.png`;
+    const name = route.request().headers()["x-test-file"] ?? `up${links.length + 1}.png`;
+    const url = `https://brain.example/media/${name}`;
     links.push(url);
     return route.fulfill({ status: 201, json: { id: `u${links.length}`, url, content_type: "image/png", size: 64 } });
   });
   return links;
 }
+const linkOf = (name: string) => `https://brain.example/media/${name}`;
 const png = (name: string) => ({ name, mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(56)]) });
 const sentImages = (state: Awaited<ReturnType<typeof brain>>) => state.replies.map((r) => ({ text: r.body.text, images: r.body.images }));
 
@@ -2044,10 +2059,10 @@ test("a Facebook DM takes up to four pictures with no alt text, and brain gets t
   await detail.getByRole("button", { name: "Remove image 4, d.png" }).click();
   await detail.locator("#reply-images-input").setInputFiles([{ name: "w.webp", mimeType: "image/webp", buffer: Buffer.alloc(8) }]);
   await expect(detail.getByRole("alert")).toContainText("w.webp was left out: Facebook takes JPEG, PNG or GIF images.");
-  expect(links).toHaveLength(4);
+  await expect.poll(() => links.length).toBe(4);
   await detail.getByLabel("Send DM").fill("Yes, here it is");
   await detail.getByRole("button", { name: "Send DM" }).click();
-  await expect.poll(() => sentImages(state)).toEqual([{ text: "Yes, here it is", images: links.slice(0, 3).map((url) => ({ url, alt: "" })) }]);
+  await expect.poll(() => sentImages(state)).toEqual([{ text: "Yes, here it is", images: ["a.png", "b.png", "c.png"].map((name) => ({ url: linkOf(name), alt: "" })) }]);
 });
 
 test("a Facebook comment reply takes one picture, an Instagram comment reply none", { tag: "@cross-browser" }, async ({ page }) => {
@@ -2055,7 +2070,7 @@ test("a Facebook comment reply takes one picture, an Instagram comment reply non
     accounts: [alice, fbPage, igPage],
     items: [item("p1", "comment", "Love it", { platform: "facebook", social_account_id: "f1" }), item("p2", "comment", "So nice", { platform: "instagram", social_account_id: "i1", received_at: ago(60) })],
   });
-  const links = await uploads(page);
+  await uploads(page);
   await page.goto("/inbox/i2?item=p2");
   const detail = page.getByRole("region", { name: "Item" });
   await expect(detail.getByLabel("Reply publicly")).toBeVisible();
@@ -2068,7 +2083,7 @@ test("a Facebook comment reply takes one picture, an Instagram comment reply non
   await expect(detail.getByRole("button", { name: "Add image" })).toBeDisabled();
   await detail.getByLabel("Reply publicly").fill("Thank you!");
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
-  await expect.poll(() => sentImages(state)).toEqual([{ text: "Thank you!", images: [{ url: links[0], alt: "" }] }]);
+  await expect.poll(() => sentImages(state)).toEqual([{ text: "Thank you!", images: [{ url: linkOf("a.png"), alt: "" }] }]);
 });
 
 test("brain refusing a picture keeps the reply and says why", { tag: "@cross-browser" }, async ({ page }) => {

@@ -52,11 +52,18 @@ jobs:
           path: test-results/
 
   # WebKit and Firefox run only the tests tagged @cross-browser (playwright.config.ts), so this job adds
-  # Safari and Firefox coverage without doubling the main e2e time.
+  # Safari and Firefox coverage without doubling the main e2e time. Two shards run side by side: the whole run took 7 to 11
+  # minutes on one runner (setup included) and once hit the 15 minute limit on a busy one; each shard needs about half the test time.
+  # Not a required check, so the shard names may change.
   e2e-engines:
+    name: e2e-engines (${{ matrix.shard }}/2)
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -66,11 +73,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps webkit firefox
-      - run: npm run test:e2e:engines
+      - run: npm run test:e2e:engines -- --shard=${{ matrix.shard }}/2
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-engines
+          name: playwright-engines-${{ matrix.shard }}
           path: test-results/
 
   docker-build:

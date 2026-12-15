@@ -340,9 +340,11 @@ const notes = (a: Audit) =>
     .filter(Boolean)
     .join("\n");
 
-test("every page fits a phone and every control is thumb-sized", async ({ page }) => {
-  await brain(page);
-  for (const p of pages) {
+// One test for each page: a single test that walked every page grew with each new page until the 30 second limit cut it off
+// on a slow runner, and a failure named no page until the whole walk had run.
+for (const p of pages) {
+  test(`every page fits a phone and every control is thumb-sized: ${p.name}`, async ({ page }) => {
+    await brain(page);
     await page.goto(p.url);
     await p.ready(page);
     const a = await audit(page);
@@ -353,8 +355,8 @@ test("every page fits a phone and every control is thumb-sized", async ({ page }
     // A deliberate scroller is only allowed while it is named and reachable.
     const unnamed = a.scrollers.filter((s) => s.allowed && (!s.label || !s.reachable)).map((s) => `${s.name}: label=${s.label} reachable=${s.reachable}`);
     expect(unnamed, `${p.name}: a deliberate sideways scroller that cannot be named or reached`).toEqual([]);
-  }
-});
+  });
+}
 
 test("the composer with an account on every network stays as wide as the phone", async ({ page }) => {
   await brain(page);

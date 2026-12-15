@@ -19,8 +19,9 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => new Promise((done) => brain.close(done)));
 
+// Any base does to read a relative Location: only its path and query are compared.
 const where = (res: { headers(): Record<string, string> }) => {
-  const to = new URL(res.headers().location, "http://localhost:3000");
+  const to = new URL(res.headers().location, "http://redirect.invalid");
   return to.pathname + to.search;
 };
 

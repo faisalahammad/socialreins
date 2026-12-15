@@ -1,22 +1,25 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Serves the production build; run `npm run build` first.
+// Serves the production build; run `npm run build` first. E2E_PORT moves the server off :3000 (another dev server may hold it);
+// every test reaches the app through baseURL, never a literal address.
+const port = process.env.E2E_PORT ?? "3000";
+const origin = `http://localhost:${port}`;
 export default defineConfig({
   testDir: "tests/e2e",
   retries: 0,
   // The service worker is off unless a test turns it on (tests/e2e/pwa.spec.ts): it would route page loads past page.route mocks.
   // Every test starts with the cookie banner already answered (Reject), so it never covers the page; tests/e2e/consent.spec.ts starts clean.
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: origin,
     trace: "retain-on-failure",
     serviceWorkers: "block",
     storageState: { cookies: [{ name: "sr_consent", value: "rejected", domain: "localhost", path: "/", expires: 4102444800, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [] },
   },
   webServer: {
     command: "npm run start",
-    url: "http://localhost:3000",
+    url: origin,
     reuseExistingServer: !process.env.CI,
-    env: { BRAIN_URL: "http://localhost:8080", INDEXNOW_KEY: "e2e-indexnow-key", GA_MEASUREMENT_ID: "G-E2ETEST01" },
+    env: { PORT: port, BRAIN_URL: "http://localhost:8080", INDEXNOW_KEY: "e2e-indexnow-key", GA_MEASUREMENT_ID: "G-E2ETEST01" },
   },
   // Chromium runs everything. WebKit and Firefox run only the tests tagged `@cross-browser`: the paths where an engine
   // difference (focus rings, date inputs, `dialog`, clipboard permissions, downloads, scrolling a row into view) would
@@ -31,7 +34,9 @@ export default defineConfig({
   // state everywhere and the pasted text only on Chromium.
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /@cross-browser/ },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] }, grep: /@cross-browser/ },
+    // The two engines start and render slower than Chromium on a shared runner (a cold Firefox took more than the default 5 seconds
+    // to show a first list twice on main): an assertion waits for its condition, so a longer ceiling costs nothing when it holds.
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /@cross-browser/, expect: { timeout: 10_000 } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] }, grep: /@cross-browser/, expect: { timeout: 10_000 } },
   ],
 });

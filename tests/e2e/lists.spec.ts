@@ -49,6 +49,8 @@ test("app links to lists", async ({ page }) => {
   await page.route(/\/v1\/lists$/, (route) => route.fulfill({ json: [] }));
   await page.route(/\/v1\/posts(\?.*)?$/, (route) => route.fulfill({ json: [] }));
   await page.goto("/posts");
+  // The bare address moves to the team's own once the session is read: a click before that is overtaken by the move.
+  await expect(page).toHaveURL("/t/acme22/posts");
   await page.getByRole("link", { name: "Lists", exact: true }).click();
   await expect(page).toHaveURL("/t/acme22/lists");
 });

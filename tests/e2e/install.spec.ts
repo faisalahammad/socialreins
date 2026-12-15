@@ -77,7 +77,7 @@ test("Install app always opens the steps for this system and browser, marked You
   await expect(offer(page)).toBeFocused();
 });
 
-test("inside another app's browser the dialog says it cannot install, offers Copy link, and still shows any other guide", async ({ browser }) => {
+test("inside another app's browser the dialog says it cannot install, offers Copy link, and still shows any other guide", async ({ browser, baseURL }) => {
   const context = await browser.newContext({
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 339.0.3.12.91 (iPhone15,2; iOS 17_5_1; en_US; en; scale=3.00; 1179x2556; 619461904)",
     viewport: { width: 390, height: 844 },
@@ -96,7 +96,7 @@ test("inside another app's browser the dialog says it cannot install, offers Cop
   await expect(dialog.getByRole("group", { name: "Browser" }).getByRole("radio", { name: /your browser/ })).toHaveAccessibleName(/^In-app browser/);
   await guide.getByRole("button", { name: "Copy link" }).click();
   await expect(guide.getByRole("button", { name: "Copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("http://localhost:3000");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(baseURL!).origin);
   // Any other guide is one tap away.
   await dialog.getByRole("group", { name: "Browser" }).getByRole("radio", { name: /^Safari/ }).check();
   await expect(guide).toContainText("Add to Home Screen");
@@ -121,11 +121,15 @@ test("the dialog fits a 360px phone without scrolling sideways", async ({ page }
 test("when Chrome offers its prompt, Install now is on this device's steps only and runs it", async ({ page }) => {
   await signedIn(page);
   await page.goto("/posts");
-  await page.evaluate(() => {
-    const e = new Event("beforeinstallprompt", { cancelable: true });
-    Object.assign(e, { prompt: async () => ((window as unknown as { prompted: boolean }).prompted = true) });
-    dispatchEvent(e);
-  });
+  // The app listens from the moment the shell has mounted, and a browser fires this event once the page is installable,
+  // never before: so it is sent again until a listener takes it (taking it calls preventDefault, which makes dispatchEvent return false).
+  await expect.poll(() =>
+    page.evaluate(() => {
+      const e = new Event("beforeinstallprompt", { cancelable: true });
+      Object.assign(e, { prompt: async () => ((window as unknown as { prompted: boolean }).prompted = true) });
+      return dispatchEvent(e);
+    }),
+  ).toBe(false);
   await offer(page).click();
   const dialog = page.getByRole("dialog", { name: "Install SocialReins" });
   const install = dialog.getByRole("button", { name: "Install now" });
