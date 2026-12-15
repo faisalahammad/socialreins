@@ -165,6 +165,15 @@ describe("scripts/bump-default-version.sh", () => {
     expect(tagless(once)).toBe(tagless(before));
   });
 
+  it("moves the release the Operate guide names, when lib/release.ts is there", () => {
+    files();
+    mkdirSync(join(dir, "lib"));
+    copyFileSync(join(root, "lib/release.ts"), join(dir, "lib/release.ts"));
+    const r = bump("0.9.3");
+    expect(r.status, r.stderr).toBe(0);
+    expect(readFileSync(join(dir, "lib/release.ts"), "utf8")).toContain('export const RELEASE = "v0.9.3";');
+  });
+
   it("refuses anything that is not a release number, and leaves the files alone", () => {
     files();
     const before = readFileSync(join(dir, "docker-compose.yml"), "utf8");

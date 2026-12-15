@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { docModes, docPath, docTitle, guides } from "@/components/docs";
+import { docModes, docPath, docTitle } from "@/components/docs";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { agentPrompt } from "@/lib/doc-prompts";
-import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
+import { breadcrumbSchema, docGuides, pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata("/docs");
 
@@ -37,7 +37,7 @@ export default function Docs() {
               </h2>
               <p className="text-ink-soft">{about[m].note}</p>
               <ul className="grid gap-2">
-                {guides.map((g) => (
+                {docGuides(m).map((g) => (
                   <li key={g}>
                     <Link href={docPath(m, g)} className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
                       {docTitle(m, g)}

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Moves the default image tag of the compose install to a release: SOCIALREINS_VERSION:-vX.Y.Z in
-# docker-compose.yml (brain and web) and the SOCIALREINS_VERSION line in .env.example.
+# docker-compose.yml (brain and web), the SOCIALREINS_VERSION line in .env.example and the release the
+# Operate guide says it describes (lib/release.ts, when the file is there).
 #
 #   sh scripts/bump-default-version.sh 0.4.2
 #
@@ -36,7 +37,10 @@ edit() {
 }
 edit "$compose" "s/SOCIALREINS_VERSION:-[^}]*}/SOCIALREINS_VERSION:-$version}/g"
 edit "$example" "s/^# SOCIALREINS_VERSION=.*/# SOCIALREINS_VERSION=$version/"
+release_ts="$here/lib/release.ts"
+[ ! -f "$release_ts" ] || edit "$release_ts" "s/^export const RELEASE = \"[^\"]*\";/export const RELEASE = \"$version\";/"
 
 grep -q "SOCIALREINS_VERSION:-$version}" "$compose" || { echo "bump: no default tag found in docker-compose.yml" >&2; exit 1; }
 grep -q "^# SOCIALREINS_VERSION=$version\$" "$example" || { echo "bump: no SOCIALREINS_VERSION line found in .env.example" >&2; exit 1; }
+[ ! -f "$release_ts" ] || grep -q "^export const RELEASE = \"$version\";\$" "$release_ts" || { echo "bump: no RELEASE line found in lib/release.ts" >&2; exit 1; }
 echo "default image tag is now $version"

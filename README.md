@@ -102,6 +102,8 @@ To connect an AI assistant to a running install: in the app open Developers, API
    start rather than put sign-in links in its log by surprise. Error tracking (Sentry) is optional and has no `.env` value: it is off,
    and nothing is sent anywhere, until you set a DSN in the Admin console (Settings, Error tracking, no rebuild needed).
 
+Backups, restores, upgrades, logs, security and what an install sends out are in the [Operate guide](https://socialreins.com/docs/self-hosted/operate).
+
 Upgrade: back up the database and `.env` first, then `git pull && docker compose pull && docker compose up -d`.
 Migrations only move forward and are safe to rerun, but going back to an older release means restoring
 the backup. The images default to the newest release your checkout knows (`SOCIALREINS_VERSION` in

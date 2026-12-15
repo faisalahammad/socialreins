@@ -10,7 +10,7 @@
 # image.yml refuses a web tag whose pinned brain commit is not the commit of the brain tag.
 #
 # After it tags, it moves the compose install's default image tag (SOCIALREINS_VERSION in
-# docker-compose.yml and .env.example) to the new release, on a branch with a pull request
+# docker-compose.yml and .env.example, and the release named in lib/release.ts) to the new release, on a branch with a pull request
 # (scripts/bump-default-version.sh). Merge that pull request once the image workflows have published
 # both images, or `docker compose up` on main would ask for tags that do not exist yet.
 set -euo pipefail
@@ -58,6 +58,7 @@ echo "tagged $tag on both. Wait for the image workflows, then bump the Railway t
 git switch -c "$bump_branch"
 sh scripts/bump-default-version.sh "$tag"
 git add -- docker-compose.yml .env.example
+[ ! -f lib/release.ts ] || git add -- lib/release.ts
 git commit -q -m "Compose installs default to $tag"
 git push -u origin "$bump_branch"
 gh pr create --repo "$web_repo" --base main --head "$bump_branch" --title "Compose installs default to $tag" \

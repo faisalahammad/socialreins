@@ -41,6 +41,7 @@ const pages: [string, string][] = [
   ["docs cloud inbox", "/docs/cloud/inbox"],
   ["docs self-hosted inbox", "/docs/self-hosted/inbox"],
   ["docs self-hosted networks", "/docs/self-hosted/networks"],
+  ["docs self-hosted operate", "/docs/self-hosted/operate"],
   ["docs cloud networks", "/docs/cloud/networks"],
   ["wall", "/wall/acme"],
   ["login", "/login"],

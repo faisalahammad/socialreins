@@ -415,7 +415,11 @@ docker compose up -d`}</code>
         Back up two things together: a dump of the Postgres database and the <C>ENCRYPTION_KEY</C>. A database without
         the key cannot decrypt the account tokens, and a key without the database is not much use either. Keep a
         recent copy somewhere other than the server, and test a restore before you need one. Media in a bucket follows
-        the bucket&apos;s own versioning and retention; media on local disk needs the volume backed up too.
+        the bucket&apos;s own versioning and retention; media on local disk needs the volume backed up too. The{" "}
+        <Link href="/docs/self-hosted/operate" className={link}>
+          Operate guide
+        </Link>{" "}
+        has the exact commands, a restore drill and the upgrade steps.
       </p>
       <p>
         To upgrade, pull the new images and start the containers again. Migrations only move forward and are safe to

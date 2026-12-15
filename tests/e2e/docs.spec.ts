@@ -12,11 +12,30 @@ test("the docs index lists every guide for both versions and says Cloud is by in
   await expect(self.getByRole("link", { name: "AI setup" })).toHaveAttribute("href", "/docs/self-hosted/ai");
   await expect(self.getByRole("link", { name: "Comments" })).toHaveAttribute("href", "/docs/self-hosted/comments");
   await expect(self.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/docs/self-hosted/inbox");
+  await expect(self.getByRole("link", { name: "Back up and update" })).toHaveAttribute("href", "/docs/self-hosted/operate");
   const cloud = page.getByRole("region", { name: "Cloud" });
   await expect(cloud).toContainText("By invitation");
   await expect(cloud.getByRole("link", { name: "AI setup" })).toHaveAttribute("href", "/docs/cloud/ai");
   await expect(cloud.getByRole("link", { name: "Comments" })).toHaveAttribute("href", "/docs/cloud/comments");
   await expect(cloud.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/docs/cloud/inbox");
+  // Operating a server is for people who run one: Cloud has no such page.
+  await expect(cloud.getByRole("link", { name: "Back up and update" })).toHaveCount(0);
+});
+
+test("the Operate guide says which release it describes, has the backup commands and has no Cloud twin", async ({ page, request }) => {
+  await page.goto("/docs/self-hosted");
+  await page.getByRole("navigation", { name: "Docs" }).getByRole("link", { name: "Back up and update" }).click();
+  await expect(page).toHaveURL(/\/docs\/self-hosted\/operate$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Back up, update and run your own SocialReins");
+  const article = page.getByRole("article");
+  await expect(article.getByRole("note")).toContainText("This page describes release v");
+  await expect(article.getByRole("note")).toContainText("follow main");
+  for (const heading of ["Back up", "Restore", "Update", "Logs and health", "Security", "What your install sends out", "Sizing"]) await expect(article.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  await expect(article).toContainText("pg_dump -U socialreins -Fc socialreins");
+  await expect(article.getByRole("link", { name: "ops/backup on GitHub" })).toHaveAttribute("href", "https://github.com/socialreins/brain/tree/main/ops/backup");
+  // The switcher has no Cloud version of this guide to go to, so it lands on Cloud's first page.
+  await expect(page.getByRole("navigation", { name: "Version" }).getByRole("link", { name: "Cloud" })).toHaveAttribute("href", "/docs/cloud");
+  expect((await request.get("/docs/cloud/operate")).status()).toBe(404);
 });
 
 test("the version switcher keeps the same guide and swaps the addresses", async ({ page }) => {

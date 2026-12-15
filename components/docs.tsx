@@ -8,7 +8,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { RULES } from "@/lib/broadcasts";
 import { agentPrompt } from "@/lib/doc-prompts";
-import { breadcrumbSchema, docPath, docTitles, pageMetadata } from "@/lib/seo";
+import { RELEASE } from "@/lib/release";
+import { breadcrumbSchema, docGuides, docPath, docTitles, pageMetadata } from "@/lib/seo";
 import type { Guide, Mode } from "@/lib/seo";
 
 // The docs live in this app for now: one guide per page, written once for both ways of running SocialReins.
@@ -32,9 +33,10 @@ const short: Record<Guide, Record<Mode, string>> = {
   networks: { "self-hosted": "Which networks do what", cloud: "Which networks do what" },
   ai: { "self-hosted": "AI setup", cloud: "AI setup" },
   apps: { "self-hosted": "Network apps", cloud: "Network apps" },
+  operate: { "self-hosted": "Back up and update", cloud: "Operate" },
 };
 
-export const guides: Guide[] = ["start", "use", "comments", "inbox", "networks", "ai", "apps"];
+export const guides: Guide[] = ["start", "use", "comments", "inbox", "networks", "ai", "apps", "operate"];
 export const docModes: Mode[] = ["self-hosted", "cloud"];
 export const docTitle = (mode: Mode, guide: Guide) => short[guide][mode];
 
@@ -235,7 +237,11 @@ function Start({ mode }: { mode: Mode }) {
       <h2>Update or remove</h2>
       <Code>git pull && docker compose pull && docker compose up -d</Code>
       <p>
-        Back up the database and <C>.env</C> first. <C>git pull</C> moves the image tag (<C>SOCIALREINS_VERSION</C>, the newest release your checkout knows unless you set it in <C>.env</C>) and the compose file along with it. Updates only move the database forward and are safe to run again, but going back to an older release means restoring the backup. Uploaded media is kept in the <C>media</C> volume: keep it, or use a bucket (Admin console, Storage). brain waits up to two minutes for posts in flight when it stops. To remove everything, your data included, run <C>docker compose down -v</C>. The{" "}
+        Back up the database, the <C>media</C> volume and <C>.env</C> first: the{" "}
+        <Link href="/docs/self-hosted/operate" className={link}>
+          Operate guide
+        </Link>{" "}
+        has the commands, a restore drill, logs and health, security and what your install sends out. <C>git pull</C> moves the image tag (<C>SOCIALREINS_VERSION</C>, the newest release your checkout knows unless you set it in <C>.env</C>) and the compose file along with it. Updates only move the database forward and are safe to run again, but going back to an older release means restoring the backup. Uploaded media is kept in the <C>media</C> volume: keep it, or use a bucket (Admin console, Storage). brain waits up to two minutes for posts in flight when it stops. To remove everything, your data included, run <C>docker compose down -v</C>. The{" "}
         <a href={`${repo}#self-host`} target="_blank" rel="noopener noreferrer" className={link}>
           README
         </a>{" "}
@@ -1167,6 +1173,193 @@ function Networks({ mode }: { mode: Mode }) {
   );
 }
 
+const brainOps = "https://github.com/socialreins/brain/tree/main/ops/backup";
+const releases = "https://github.com/socialreins/socialreins/releases";
+
+// The self-hosted guide for running an install after it is up: backups, upgrades, logs, security, what it sends out. Self-hosted only.
+// The commands use the names in docker-compose.yml (services postgres, brain and web, database and user socialreins, volumes
+// postgres and media); tests/unit/operate-docs.test.tsx checks them against that file.
+function Operate() {
+  return (
+    <>
+      <p role="note" className="rounded-2xl border-2 border-signal-deep bg-paper p-4">
+        <strong>This page describes release {RELEASE}</strong>, the newest today. The docs on this site follow <C>main</C>, the unreleased work, so a few settings pages may be newer than the released images you run. The{" "}
+        <Link href="/changelog" className={link}>
+          changelog
+        </Link>{" "}
+        says what each release changed.
+      </p>
+      <p>
+        Plain steps for the day-to-day of your own install, written for Docker Compose. Railway differences are noted where they matter. Nothing here needs more than a terminal on the server and the folder you cloned.
+      </p>
+
+      <h2 id="backups">Back up</h2>
+      <p>Three things make a complete backup. Take them together, and keep a copy somewhere other than the server:</p>
+      <ol className="list-decimal pl-6">
+        <li>
+          <strong>The Postgres database.</strong> Your teams, posts, schedules, inbox and settings.
+        </li>
+        <li>
+          <strong>The media volume</strong> (or your bucket), <C>/var/lib/brain/media</C> in the brain container. Pictures and videos that drafts, scheduled posts and queued posts still need. With a bucket (Admin console, Storage) the bucket&apos;s own backups and versioning cover it and the volume is empty.
+        </li>
+        <li>
+          <strong>
+            <C>ENCRYPTION_KEY</C>
+          </strong>{" "}
+          from your <C>.env</C>. It encrypts the tokens of your connected accounts. Without it the saved credentials cannot be read, so every account would have to be connected again, even with a perfect database dump. Keep it in a password manager, apart from the dumps: a dump with the key beside it is readable by whoever finds both.
+        </li>
+      </ol>
+      <p>The database, from the folder you cloned (the file is a compressed Postgres dump, safe to take while the server runs):</p>
+      <Code>{`docker compose exec -T postgres pg_dump -U socialreins -Fc socialreins > socialreins-$(date +%F).dump`}</Code>
+      <p>
+        The media volume. Compose names it after your folder, so <C>docker volume ls</C> shows <C>socialreins_media</C> for a clone called <C>socialreins</C>; use whatever yours is called:
+      </p>
+      <Code>{`docker run --rm -v socialreins_media:/media:ro -v "$PWD":/backup alpine \\\n  tar czf /backup/media-$(date +%F).tgz -C /media .`}</Code>
+      <p>
+        Then copy the <C>.dump</C> and <C>.tgz</C> files off the server (another machine, or a bucket), together with a copy of <C>.env</C> stored as above. Do it on a schedule that matches how much you can afford to lose: a cron line that runs the two commands each night is enough for a small team.
+      </p>
+
+      <h3 id="backup-job">The optional backup job</h3>
+      <p>
+        brain&apos;s repository ships a small job that does the database part for you: every 6 hours it dumps the database, encrypts it with a public key you choose, uploads it to an S3-compatible bucket, keeps a sensible history, and can ping a monitor when it succeeds. The private key never sits on the server. It has a script that proves the newest backup can be read. It is optional and it is not part of the compose file; read{" "}
+        <a href={brainOps} className={link} target="_blank" rel="noopener noreferrer">
+          ops/backup on GitHub
+        </a>{" "}
+        for the variables, how to run it on Railway or on any machine with Docker, and its own restore commands. It backs up the database only, so the media volume and <C>ENCRYPTION_KEY</C> stay your job.
+      </p>
+
+      <h2 id="restore">Restore</h2>
+      <p>
+        A restore is the only way back from an upgrade that went wrong, because migrations only move forward. On the same machine, with the backup files in the folder:
+      </p>
+      <Code>{`docker compose stop brain web\ndocker compose exec -T postgres pg_restore -U socialreins -d socialreins --clean --if-exists --no-owner < socialreins-2026-12-15.dump\ndocker run --rm -v socialreins_media:/media -v "$PWD":/backup alpine \\\n  sh -c "tar xzf /backup/media-2026-12-15.tgz -C /media && chown -R 10001:10001 /media"\ndocker compose start brain web`}</Code>
+      <p>
+        The <C>chown</C> gives the files back to brain&apos;s user, which cannot read them otherwise. On a new machine: clone the repository, put your saved <C>.env</C> back (the same <C>ENCRYPTION_KEY</C> and <C>POSTGRES_PASSWORD</C>), run <C>docker compose up -d postgres</C>, restore the database and media as above, then run <C>docker compose up -d</C>. Pin the image tag of the release the backup was taken on first (see Update below), and update afterwards. Restore with the same Postgres major version as the dump, or newer.
+      </p>
+
+      <h3 id="drill">A restore drill</h3>
+      <p>A backup you have never restored is a guess. Do this once after the first backup, and again after you change anything about how you back up:</p>
+      <ol className="list-decimal pl-6">
+        <li>
+          The latest dump and media archive exist off the server, are not empty, and are from the day you expect.
+        </li>
+        <li>
+          Restore the dump into a scratch database, not the live one: <C>docker compose exec -T postgres createdb -U socialreins restore_check</C>, then <C>docker compose exec -T postgres pg_restore -U socialreins -d restore_check --no-owner &lt; socialreins-2026-12-15.dump</C>. It finishes without an error.
+        </li>
+        <li>
+          The scratch database has its tables: <C>docker compose exec postgres psql -U socialreins -d restore_check -c &quot;\dt&quot;</C> lists them. Then remove it: <C>docker compose exec -T postgres dropdb -U socialreins restore_check</C>.
+        </li>
+        <li>
+          Your <C>ENCRYPTION_KEY</C> is in the password manager, and it is the same value as in the <C>.env</C> that is running.
+        </li>
+        <li>
+          For the full drill, restore onto a spare machine as in Restore, sign in, and open a connected account&apos;s Inbox or Comments: it should load, not ask you to connect again. Stop the live server first, or restore a dump with nothing scheduled: a restored copy runs its own scheduler and would publish due posts to the real networks a second time.
+        </li>
+        <li>Write down how long it took. That is your real recovery time.</li>
+      </ol>
+
+      <h2 id="update">Update</h2>
+      <ol className="list-decimal pl-6">
+        <li>
+          <strong>Take a backup</strong> (above). Going back to an older release means restoring it.
+        </li>
+        <li>
+          <strong>Read the changelog.</strong> The{" "}
+          <Link href="/changelog" className={link}>
+            changelog
+          </Link>{" "}
+          and the{" "}
+          <a href={releases} className={link} target="_blank" rel="noopener noreferrer">
+            release notes
+          </a>{" "}
+          list new settings and anything you must change in <C>.env</C>.
+        </li>
+        <li>
+          <strong>Pull and restart.</strong> In your clone, run:
+        </li>
+      </ol>
+      <Code>git pull && docker compose pull && docker compose up -d</Code>
+      <ol className="list-decimal pl-6" start={4}>
+        <li>
+          <strong>Check the versions.</strong> <C>docker compose images</C> shows the image tags that are running. brain&apos;s own address answers <C>/version</C> with the commit it was built from (<C>curl http://127.0.0.1:8080/version</C>, or your API address). Compare it with the commit on the release&apos;s page. web&apos;s <C>/version</C> answers with its commit on Railway and <C>dev</C> in the release images, so trust the image tag there.
+        </li>
+        <li>
+          <strong>Look at the log</strong> for a failed start (<C>docker compose logs --tail 100 brain</C>) and open the app.
+        </li>
+      </ol>
+      <p>
+        brain applies new database migrations by itself each time it starts. Migrations only move forward and are safe to run again, so if a start is cut short, run <C>docker compose up -d</C> again. There is no downgrade: an older release cannot be trusted with a database that has moved forward, so the way back is the restore above, onto the old image tag.
+      </p>
+      <p>
+        <strong>Pin a release.</strong> The images default to the newest release your checkout knows about (<C>SOCIALREINS_VERSION</C> in <C>docker-compose.yml</C>), and <C>git pull</C> moves that default with each release. To stay on one, set it in <C>.env</C> and run <C>docker compose up -d</C>:
+      </p>
+      <Code>{`SOCIALREINS_VERSION=${RELEASE}`}</Code>
+      <p>
+        <C>latest</C> follows the newest release and <C>main</C> is unreleased work, which can change under you: use a release number for a server you depend on. SocialReins never checks for new releases for you, so watch the{" "}
+        <a href={releases} className={link} target="_blank" rel="noopener noreferrer">
+          releases page
+        </a>{" "}
+        (GitHub can email you when one is published).
+      </p>
+      <p>
+        <strong>On Railway,</strong> back up first (the backup job above has a Railway recipe), read the changelog, then change the image tag of the brain and web services to the new release, the same tag on both (for example <C>ghcr.io/socialreins/brain:{RELEASE}</C>), and Redeploy each. brain migrates when it starts. Railway keeps your settings, so nothing else changes.
+      </p>
+
+      <h2 id="logs">Logs and health</h2>
+      <ul>
+        <li>
+          Logs: <C>docker compose logs -f --tail 100 brain</C> (and <C>web</C>, <C>postgres</C>). <C>docker compose ps</C> shows what is running. On Railway, open the service and read its deployment log. Set <C>RUST_LOG=debug</C> in <C>.env</C> and run <C>docker compose up -d</C> for more detail, and back to <C>info</C> afterwards.
+        </li>
+        <li>
+          Health: <C>curl http://127.0.0.1:8080/health</C> (or your API address) answers <C>{`{"status":"ok"}`}</C> when brain can reach its database. Point an uptime monitor at it. web has its own health check in compose, shown by <C>docker compose ps</C>.
+        </li>
+        <li>
+          No email set up yet (<C>MAIL_LOG=true</C>, the default of a new <C>.env</C>)? Sign-in links are written to brain&apos;s log, not sent: <C>docker compose logs brain | grep auth/magic</C>. On Railway they are in the brain service&apos;s deployment log. Set up email in the Admin console (Email) to stop needing this, but leave <C>MAIL_LOG=true</C> in <C>.env</C>: release {RELEASE} refuses to start when <C>.env</C> has none of <C>RESEND_API_KEY</C>, <C>SMTP_URL</C> and <C>MAIL_LOG</C>, even if email is saved in the Admin console.
+        </li>
+      </ul>
+
+      <h2 id="security">Security</h2>
+      <ul>
+        <li>
+          <strong>Do not publish Postgres.</strong> The compose file does not map its port, and the other ports listen on <C>127.0.0.1</C> only. Keep it that way, and let your firewall allow only the ports of your reverse proxy (80 and 443).
+        </li>
+        <li>
+          <strong>Keep <C>.env</C> private.</strong> It holds the database password and the encryption key. Never commit it, and run <C>chmod 600 .env</C>. The backup files hold your users&apos; data, so treat them the same way.
+        </li>
+        <li>
+          <strong>One registrable domain, or one address.</strong> Give the app and the API hostnames on the same domain (<C>app.example.com</C> and <C>api.example.com</C>), or use single-address mode (<C>BRAIN_PROXY_URL</C>, see Install), or sign-in will not keep working.
+        </li>
+        <li>
+          <strong>TLS through your proxy.</strong> Put Caddy, nginx or Traefik with a certificate in front, use <C>https</C> addresses for <C>WEB_URL</C> and <C>BRAIN_URL</C>, and set <C>TRUST_PROXY=true</C> only when brain can be reached through the proxy alone.
+        </li>
+        <li>
+          <strong>Decide who can sign up.</strong> Set <C>OWNER_EMAIL</C> (compose requires it) and, for a private install, <C>REGISTRATION_DISABLED=true</C>. The Admin console, Settings, has the sign-up rules.
+        </li>
+        <li>
+          <strong>Keep <C>ENCRYPTION_KEY</C></strong> and never change it on a running install: changing it makes every saved credential unreadable.
+        </li>
+        <li>
+          Update when releases say they fix a security issue, and report one you find as <C>SECURITY.md</C> in the{" "}
+          <a href={repo} className={link} target="_blank" rel="noopener noreferrer">
+            repository
+          </a>{" "}
+          describes.
+        </li>
+      </ul>
+
+      <h2 id="telemetry">What your install sends out</h2>
+      <p>
+        Nothing is sent to SocialReins. There is no usage ping, no analytics of ours and no check for new releases. Two optional things are off until you turn them on: Sentry error tracking, when you save a DSN in the Admin console (Settings, Error tracking), and Google Analytics, when you set <C>GA_MEASUREMENT_ID</C> in <C>.env</C> (it runs on the public marketing pages only, never in the signed-in app). The only outside calls are to the networks and providers you configure: the social networks you connect, your email provider (Resend or your SMTP server), your storage bucket, the AI provider, Stripe if you charge for plans, and Cloudflare Turnstile if you turn it on.
+      </p>
+
+      <h2 id="sizing">Sizing</h2>
+      <p>
+        Measured numbers will be added: how much memory and CPU the three containers use idle and under load, and the size of a small server that is enough. Until then, start on a machine you can resize, watch <C>docker stats</C> for a week, and size from what you see.
+      </p>
+    </>
+  );
+}
+
 const bodies: Record<Guide, (props: { mode: Mode }) => ReactNode> = {
   start: Start,
   use: Use,
@@ -1175,6 +1368,7 @@ const bodies: Record<Guide, (props: { mode: Mode }) => ReactNode> = {
   networks: Networks,
   ai: Ai,
   apps: Apps,
+  operate: Operate,
 };
 
 // The self-hosted / cloud switcher: the same guide in the other version.
@@ -1184,7 +1378,7 @@ function Switcher({ mode, guide }: { mode: Mode; guide: Guide }) {
       {docModes.map((m) => (
         <Link
           key={m}
-          href={docPath(m, guide)}
+          href={m === "cloud" && guide === "operate" ? docPath("cloud", "start") : docPath(m, guide)}
           aria-current={m === mode ? "page" : undefined}
           className={`rounded-full px-4 py-1.5 ${m === mode ? "bg-ink text-paper" : "hover:text-signal-deep"}`}
         >
@@ -1195,8 +1389,13 @@ function Switcher({ mode, guide }: { mode: Mode; guide: Guide }) {
   );
 }
 
-export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
+/** The text of one guide without the page around it (the header and footer are server components). */
+export function DocBody({ mode, guide }: { mode: Mode; guide: Guide }) {
   const Body = bodies[guide];
+  return <Body mode={mode} />;
+}
+
+export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
   return (
     <main className={sitePage}>
       <SiteHeader />
@@ -1213,7 +1412,7 @@ export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
           <Switcher mode={mode} guide={guide} />
           <nav aria-label="Docs">
             <ul className="grid gap-1">
-              {guides.map((g) => (
+              {docGuides(mode).map((g) => (
                 <li key={g}>
                   <Link
                     href={docPath(mode, g)}
@@ -1242,7 +1441,7 @@ export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
           </div>
           {mode === "cloud" && <CloudNotice />}
           <div className="legal grid min-w-0 gap-4 leading-relaxed">
-            <Body mode={mode} />
+            <DocBody mode={mode} guide={guide} />
           </div>
         </article>
       </div>

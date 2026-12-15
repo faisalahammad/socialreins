@@ -48,7 +48,13 @@ function isoDate(printed: string): string {
 }
 
 export type Mode = "self-hosted" | "cloud";
-export type Guide = "start" | "use" | "comments" | "inbox" | "networks" | "ai" | "apps";
+export type Guide = "start" | "use" | "comments" | "inbox" | "networks" | "ai" | "apps" | "operate";
+
+// Guides that only make sense on your own server: Cloud has no page for them (its entries in the tables below are never used).
+const selfHostedOnly: Guide[] = ["operate"];
+/** The guides a version has, in the order its sidebar lists them. */
+export const docGuides = (mode: Mode): Guide[] =>
+  (["start", "use", "comments", "inbox", "networks", "ai", "apps", "operate"] as Guide[]).filter((g) => mode === "self-hosted" || !selfHostedOnly.includes(g));
 
 export const docPath = (mode: Mode, guide: Guide) => `/docs/${mode}${guide === "start" ? "" : `/${guide}`}`;
 
@@ -61,6 +67,7 @@ export const docTitles: Record<Guide, Record<Mode, string>> = {
   networks: { "self-hosted": "Which networks do what in your own SocialReins", cloud: "Which networks do what on SocialReins Cloud" },
   ai: { "self-hosted": "Connect an AI assistant to your own SocialReins", cloud: "Connect an AI assistant to SocialReins Cloud" },
   apps: { "self-hosted": "Create the network apps for your own SocialReins", cloud: "Network apps on SocialReins Cloud" },
+  operate: { "self-hosted": "Back up, update and run your own SocialReins", cloud: "Operate" },
 };
 
 const docDescriptions: Record<Guide, Record<Mode, string>> = {
@@ -91,6 +98,10 @@ const docDescriptions: Record<Guide, Record<Mode, string>> = {
   apps: {
     "self-hosted": "Create the developer app for each network, register the redirect address and add the keys to your own SocialReins install.",
     cloud: "On SocialReins Cloud we register the developer apps with each network for you, so you only connect your accounts.",
+  },
+  operate: {
+    "self-hosted": "Back up and restore your own SocialReins, update it safely, read its logs and health, harden it, and what it sends out (nothing to us).",
+    cloud: "Operate",
   },
 };
 
@@ -123,10 +134,14 @@ const docKeywords: Record<Guide, Record<Mode, string[]>> = {
     "self-hosted": ["social media developer app", "social network api keys", "socialreins network apps"],
     cloud: ["socialreins network apps", "social media app approval", "hosted social media scheduler"],
   },
+  operate: {
+    "self-hosted": ["self-hosted backup and restore", "socialreins upgrade", "self-hosted social media scheduler security"],
+    cloud: [],
+  },
 };
 
 const docs: SeoPage[] = (["self-hosted", "cloud"] as Mode[]).flatMap((mode) =>
-  (Object.keys(docTitles) as Guide[]).map((guide) => ({
+  docGuides(mode).map((guide) => ({
     path: docPath(mode, guide),
     title: docTitles[guide][mode],
     description: docDescriptions[guide][mode],
