@@ -19,6 +19,21 @@ test("login sends a link and shows the check-your-email state", async ({ page })
   await expect(page.getByLabel("Email")).toBeFocused();
 });
 
+test("a server with no mail says the link is in its log, not on its way", async ({ page }) => {
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, mail: false } }));
+  await page.route("**/auth/link", (route) => route.fulfill({ status: 202, json: { status: "sent" } }));
+  await page.goto("/login/email");
+  await page.getByLabel("Email").fill("someone@example.com");
+  await page.getByRole("button", { name: "Login with a link" }).click();
+  const done = page.getByRole("heading", { name: "Check the server's log" });
+  await expect(done).toBeFocused();
+  await expect(page.getByText("No email is set up on this server, so nothing was sent to someone@example.com")).toBeVisible();
+  await expect(page.getByText("docker compose logs brain | grep auth/magic")).toBeVisible();
+  await expect(page.getByText(/on its way/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Use a different email" }).click();
+  await expect(page.getByLabel("Email")).toBeFocused();
+});
+
 test("sign up asks for a name and sends it with the email", async ({ page }) => {
   let body: unknown;
   await page.route("**/auth/link", (route) => {

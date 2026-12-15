@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminSettingsGroup } from "@/components/admin-settings-group";
+import { RestartHow } from "@/components/restart-how";
 
 export function AdminBilling() {
   return (
@@ -18,7 +19,7 @@ export function AdminBilling() {
         </>,
         <>Copy your secret key (Developers, API keys) and each price ID (starts with price_).</>,
         <>Add a webhook in Stripe that points to your API address followed by /webhooks/stripe, and copy its signing secret.</>,
-        <>Paste them below, tick Charge for plans, press Save and restart the server.</>,
+        <>Paste them below, tick Charge for plans, press Save and restart the server. <RestartHow /></>,
       ]}
       toggles={["billing.enabled"]}
       placeholders={{

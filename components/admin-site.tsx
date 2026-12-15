@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminSettingsGroup } from "@/components/admin-settings-group";
+import { RestartHow } from "@/components/restart-how";
 
 export function AdminSite() {
   return (
@@ -17,7 +18,7 @@ export function AdminSite() {
           open Turnstile and add a widget for your site&apos;s domain.
         </>,
         <>Copy its Site Key and Secret Key and paste them below. They go together.</>,
-        <>Add the address that should get contact form messages. Press Save, then restart the server.</>,
+        <>Add the address that should get contact form messages. Press Save, then restart the server. <RestartHow /></>,
       ]}
       overrides={{
         invalid_value: "Check what you typed. The two Turnstile keys go together (both or neither), take no spaces, and the contact address must be an email address.",

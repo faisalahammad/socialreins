@@ -394,9 +394,9 @@ docker compose up -d`}</code>
 
       <h2>The platform apps</h2>
       <p>
-        Every network is optional and shows as not configured until its app credentials are in your settings. For
+        Every network is optional and shows as not configured until its app credentials are saved. For
         Facebook Pages, Instagram, Threads, LinkedIn, X, TikTok, YouTube and Pinterest you create your own developer
-        app with the network, put its keys in <C>.env</C>, and register the redirect address that points at your
+        app with the network, paste its keys in the admin console, under Settings and Social apps, or set them in <C>.env</C>, and register the redirect address that points at your
         brain host. The{" "}
         <Link href="/docs/self-hosted/apps" className={link}>
           network apps guide

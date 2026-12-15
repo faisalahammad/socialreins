@@ -170,13 +170,13 @@ api.example.com {
 
 ### Platform apps
 
-Every platform is optional and shows as not configured until its app credentials are in `.env`.
+Every platform is optional and shows as not configured until its app credentials are set in the Admin console (Settings, Social apps) or in `.env`. In the console you paste the app id and secret on the network's card and it works at once; a value saved there takes the place of `.env`.
 Create your own app with each platform (the [Network apps guide](https://socialreins.com/docs/self-hosted/apps) walks through each one) and register these URLs, with your `BRAIN_URL` in place of
 `https://api.example.com`:
 
-| Platform | Variables | Redirect URI |
+| Platform | Fields on the card, or `.env` variables | Redirect URI |
 |---|---|---|
-| Meta (Facebook Pages, Instagram) | `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` | `https://api.example.com/connect/meta/callback`, webhook `https://api.example.com/webhooks/meta` |
+| Meta (Facebook Pages, Instagram) | `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` (needed for the Inbox and automations) | `https://api.example.com/connect/meta/callback`, webhook `https://api.example.com/webhooks/meta` |
 | Threads | `THREADS_APP_ID`, `THREADS_APP_SECRET`, optional `THREADS_WEBHOOK_VERIFY_TOKEN` | `https://api.example.com/connect/threads/callback`, webhook `https://api.example.com/webhooks/threads` |
 | LinkedIn | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `https://api.example.com/connect/linkedin/callback` |
 | X | `X_CLIENT_ID`, `X_CLIENT_SECRET` | `https://api.example.com/connect/x/callback` |

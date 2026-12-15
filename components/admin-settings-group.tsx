@@ -16,6 +16,7 @@ import { isFailure, problemText, Status, useAction } from "@/components/team-ui"
 import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
 import { setupChanged } from "@/components/admin-setup";
+import { RestartHow } from "@/components/restart-how";
 
 // A page for one group of server settings (`/v1/admin/server-settings`), built from what the server says about each setting: its
 // words, whether it is a secret, whether it only takes effect after a restart, and where its value comes from. A secret is sealed and
@@ -132,6 +133,13 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
         {group.restart_pending && (
           <p role="note" className="card p-3 font-bold" data-testid="restart-pending">
             {restartNote?.pending ?? "You changed these settings. They take effect when the server restarts."}
+            {/* A page with steps already says how in the step that asks for the restart, and one with its own note says its own. */}
+            {!steps && !restartNote && (
+              <>
+                {" "}
+                <RestartHow />
+              </>
+            )}
           </p>
         )}
         {steps && <ol className="grid list-decimal gap-2 pl-5">{steps.map((t, i) => <li key={i}>{t}</li>)}</ol>}

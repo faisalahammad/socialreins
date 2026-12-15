@@ -93,6 +93,14 @@ test("the Network apps guide lists every network with its redirect address and k
     await expect(section).toContainText(redirect);
     await expect(section).toContainText(key);
   }
+  // What the network's own console must be set to, and what the first-time reader would otherwise get wrong.
+  const x = article.locator("section").filter({ has: page.getByRole("heading", { name: "X", level: 2, exact: true }) });
+  await expect(x).toContainText("permissions Read, write and Direct message");
+  const meta = article.locator("section").filter({ has: page.getByRole("heading", { name: "Facebook and Instagram", level: 2, exact: true }) });
+  await expect(meta).toContainText("Webhook verify token box on the Meta card");
+  await expect(meta).toContainText("Do not skip it if you want the Inbox or automations");
+  await expect(meta).toContainText("Agencies connecting clients' Pages");
+  await expect(meta).toContainText("has no role on your Meta app");
   // The three levels of Pinterest access are explained where the app is created.
   await page.goto("/docs/self-hosted/apps");
   const pinterest = page.getByRole("article").locator("section").filter({ has: page.getByRole("heading", { name: "Pinterest", level: 2, exact: true }) });

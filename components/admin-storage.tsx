@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminSettingsGroup } from "@/components/admin-settings-group";
+import { RestartHow } from "@/components/restart-how";
 import { testStorage } from "@/lib/admin";
 
 export function AdminStorage() {
@@ -22,7 +23,7 @@ export function AdminStorage() {
           Make a bucket at Cloudflare R2 (<span className="font-mono">R2, Create bucket</span>), Amazon S3 or any S3-compatible service.
         </>,
         <>Create an access key that can read and write that bucket, and copy its Access Key ID and Secret Access Key.</>,
-        <>Paste the bucket name, its address (endpoint) and the two keys below. Press Save, then restart the server.</>,
+        <>Paste the bucket name, its address (endpoint) and the two keys below. Press Save, then restart the server. <RestartHow /></>,
         <>Press Test storage to check the keys work.</>,
       ]}
       placeholders={{

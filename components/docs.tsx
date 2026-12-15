@@ -179,7 +179,7 @@ function Start({ mode }: { mode: Mode }) {
           <thead>
             <tr>
               <th scope="col" className="border-b border-ink/10 p-3">Network</th>
-              <th scope="col" className="border-b border-ink/10 p-3">Values in .env</th>
+              <th scope="col" className="border-b border-ink/10 p-3">Boxes on the card, or the .env fallback</th>
               <th scope="col" className="border-b border-ink/10 p-3">Redirect address</th>
             </tr>
           </thead>
@@ -203,7 +203,7 @@ function Start({ mode }: { mode: Mode }) {
         </table>
       </div>
       <p>
-        Meta also needs the webhook address <C>/webhooks/meta</C>. After changing <C>.env</C>, run <C>docker compose up -d</C>.
+        Meta also needs the webhook address <C>/webhooks/meta</C> and its verify token (the Inbox and automations depend on it). Saved in the admin console, everything works at once. Changed in <C>.env</C> instead, run <C>docker compose up -d</C>.
       </p>
       <h2>Other settings, in the Admin console</h2>
       <p>
@@ -879,13 +879,13 @@ const networkApps: { name: string; where: string; url: string; steps: ReactNode[
     steps: [
       "Create an app of the Business type and add the Facebook Login product.",
       "Under Facebook Login settings, add the redirect address below as a valid OAuth redirect URI.",
-      "Add the Webhooks product. Set the callback URL to the webhook address below and the verify token to any long random string; put the same string in META_WEBHOOK_VERIFY_TOKEN. brain subscribes each connected Page to the feed and messages fields.",
+      "Add the Webhooks product. Set the callback URL to the webhook address below and the verify token to any long random string, and put the same string in the Webhook verify token box on the Meta card in the admin console (Settings, Social apps), or in META_WEBHOOK_VERIFY_TOKEN. Do not skip it if you want the Inbox or automations: Facebook and Instagram comments and messages reach SocialReins through this webhook, so without it publishing still works but they do not arrive. brain subscribes each connected Page to the feed and messages fields.",
       "Copy the App ID and App secret from Settings, Basic.",
     ],
     scopes: "pages_show_list, pages_read_engagement, pages_manage_posts, business_management, instagram_basic, instagram_content_publish, instagram_manage_contents, pages_manage_metadata, pages_messaging, pages_manage_engagement, pages_read_user_content, instagram_manage_comments, instagram_manage_messages",
     env: ["META_APP_ID", "META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"],
     redirect: ["/connect/meta/callback", "/webhooks/meta (webhook)"],
-    note: "Until Meta approves these permissions through App Review, only people with a role on the app (admin, developer or tester) can connect. Instagram accounts must be professional accounts linked to a Facebook Page.",
+    note: "Until Meta approves these permissions through App Review, only people with a role on the app (admin, developer or tester) can connect. Instagram accounts must be professional accounts linked to a Facebook Page. Agencies connecting clients' Pages: the person who owns a client's Page has no role on your Meta app, so until the app is through App Review, a client cannot connect their own Page to it, and only people you have given a role on the app can use these Meta features.",
   },
   {
     name: "Threads",
@@ -895,7 +895,7 @@ const networkApps: { name: string; where: string; url: string; steps: ReactNode[
       "Create a second app and add the Threads API use case. Threads has its own app ID and secret, separate from the Meta app above.",
       "In the Threads settings, add the redirect address below. Add your Threads account as a Threads tester and accept the invite in Threads while the app is in development.",
       "Copy the Threads app ID and Threads app secret from the Threads settings, not from Settings, Basic.",
-      "Optional: the replies and mentions webhook. Add the Threads webhooks sub-use case, set its callback URL to the webhook address below and the verify token to any long random string (THREADS_WEBHOOK_VERIFY_TOKEN), and subscribe replies and mentions. Threads delivers it only to an approved app, and SocialReins reads replies and mentions about every 5 minutes without it.",
+      "Optional: the replies and mentions webhook. Add the Threads webhooks sub-use case, set its callback URL to the webhook address below and the verify token to any long random string (the Webhook verify token box on the Threads card in the admin console, or THREADS_WEBHOOK_VERIFY_TOKEN), and subscribe replies and mentions. Threads delivers it only to an approved app, and SocialReins reads replies and mentions about every 5 minutes without it.",
     ],
     scopes: "threads_basic, threads_content_publish, threads_manage_replies, threads_delete, threads_read_replies, threads_manage_mentions",
     env: ["THREADS_APP_ID", "THREADS_APP_SECRET"],
@@ -921,7 +921,7 @@ const networkApps: { name: string; where: string; url: string; steps: ReactNode[
     url: "https://developer.x.com",
     steps: [
       "Create an app (X may ask you to create a project first), then open its User authentication settings.",
-      "Choose OAuth 2.0, the type Web App, Automated App or Bot (a confidential client), and permissions Read and write.",
+      "Choose OAuth 2.0, the type Web App, Automated App or Bot (a confidential client), and permissions Read, write and Direct message.",
       "Add the redirect address below as the callback URI and any address you own as the website URL.",
       "Copy the OAuth 2.0 Client ID and Client Secret. These are not the API key and secret.",
     ],
@@ -1028,6 +1028,9 @@ function Apps({ mode }: { mode: Mode }) {
           </p>
           <p>
             Permissions SocialReins asks for: <C>{n.scopes}</C>
+          </p>
+          <p>
+            Or, as the fallback, set them in <C>.env</C> (the admin console takes the place of these when both are set):
           </p>
           <Code>{n.env.map((e) => `${e}=`).join("\n")}</Code>
           {n.note && <p>{n.note}</p>}

@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { getMe, sendMeLink, setReauth, signInWithPasskey } from "@/lib/auth";
+import { LogLinkWhere } from "@/components/log-link-help";
+import { getMe, getProviders, sendMeLink, setReauth, signInWithPasskey } from "@/lib/auth";
 
 // What the person is confirming for, by the call brain refused ("PATCH /v1/team/slug").
 const reasons: [RegExp, string][] = [
@@ -14,6 +15,17 @@ const reasons: [RegExp, string][] = [
   [/^POST \/v1\/api-tokens$/, "create the token"],
   [/^PUT \/v1\/team\/webhook$/, "save the webhook"],
   [/^PUT \/v1\/team\/ai-key$/, "save the AI key"],
+  // The admin console (brain's /v1/admin/*): every save there needs a fresh sign-in.
+  [/^PUT \/v1\/admin\/server-settings$/, "save this setting"],
+  [/^DELETE \/v1\/admin\/server-settings\//, "remove this setting"],
+  [/^PUT \/v1\/admin\/settings\/apps\//, "save this social app"],
+  [/^DELETE \/v1\/admin\/settings\/apps\//, "remove this social app"],
+  [/^PUT \/v1\/admin\/settings\/signup$/, "change who can sign up"],
+  [/^POST \/v1\/admin\/admins$/, "add an admin"],
+  [/^DELETE \/v1\/admin\/admins\//, "remove an admin"],
+  [/^(PUT|DELETE) \/v1\/admin\/teams\/[^/]+\/plan$/, "give this team a plan"],
+  [/^PUT \/v1\/admin\/teams\/[^/]+\/storage-budget$/, "change this team's storage budget"],
+  [/^\w+ \/v1\/admin\//, "make this admin change"],
   [/^POST \/v1\/team\/billing\//, "open billing"],
   [/^DELETE \/v1\/social-sets\//, "delete the set"],
   [/^DELETE \/v1\/connections\//, "disconnect the account"],
@@ -33,6 +45,11 @@ function ReauthDialog<R>({ call, retry, done }: { call: string; retry: () => Pro
   const [step, setStep] = useState<Step>("idle");
   const [note, setNote] = useState<string | null>(null);
   const [sends, setSends] = useState(0);
+  // false: no email is set up on this server, so the link is written to its log. null: not known (an older brain).
+  const [mail, setMail] = useState<boolean | null>(null);
+  useEffect(() => {
+    getProviders().then((p) => setMail(p.mail));
+  }, []);
   const finished = useRef(false);
   const running = useRef(false);
 
@@ -128,6 +145,13 @@ function ReauthDialog<R>({ call, retry, done }: { call: string; retry: () => Pro
 
   const busy = step === "passkey" || step === "sending" || step === "continuing";
   const emailed = step === "sent" || (step !== "idle" && sends > 0);
+  const inLog = mail === false;
+  // The link was made and is in the log, so the passkey, which needs no mail, goes first.
+  const passkeyButton = (
+    <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={passkey}>
+      Use passkey
+    </button>
+  );
   return (
     <dialog
       ref={ref}
@@ -143,9 +167,19 @@ function ReauthDialog<R>({ call, retry, done }: { call: string; retry: () => Pro
           Confirm it&apos;s you
         </h2>
         <p>Confirm it&apos;s you to {reason(call)}. This needs a sign-in from the last 10 minutes.</p>
+        {inLog && (
+          <p role="note">
+            No email is set up on this server, so a sign-in link is not emailed: it is in the server&apos;s log. <LogLinkWhere />
+          </p>
+        )}
         {emailed ? (
           <p role="status" className="waitlist-done">
-            {sends > 1 ? "We emailed you another link. " : "We emailed you a sign-in link. "}Open it in this browser, then come back to this tab. It carries on by itself.
+            {inLog
+              ? `${sends > 1 ? "Another" : "The"} sign-in link is in the server's log, not in your inbox. `
+              : sends > 1
+                ? "We emailed you another link. "
+                : "We emailed you a sign-in link. "}
+            Open it in this browser, then come back to this tab. It carries on by itself.
           </p>
         ) : null}
         {step === "continuing" && <p role="status">Confirmed. Carrying on...</p>}
@@ -157,15 +191,14 @@ function ReauthDialog<R>({ call, retry, done }: { call: string; retry: () => Pro
         <div className="flex flex-wrap gap-2">
           {emailed ? (
             <>
+              {inLog && passkeyButton}
               <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => proceed(true)}>
                 {step === "continuing" ? "Checking..." : "I opened the link"}
               </button>
               <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={email}>
-                {step === "sending" ? "Sending..." : "Send again"}
+                {step === "sending" ? "Sending..." : inLog ? "Make another link" : "Send again"}
               </button>
-              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={passkey}>
-                Use passkey
-              </button>
+              {!inLog && passkeyButton}
             </>
           ) : (
             <>
@@ -173,7 +206,7 @@ function ReauthDialog<R>({ call, retry, done }: { call: string; retry: () => Pro
                 {step === "passkey" ? "Waiting for your passkey..." : "Use passkey"}
               </button>
               <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={email}>
-                {step === "sending" ? "Sending..." : "Email me a link"}
+                {step === "sending" ? "Sending..." : inLog ? "Get a link from the log" : "Email me a link"}
               </button>
             </>
           )}

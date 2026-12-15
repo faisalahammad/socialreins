@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
+import { LogLinkWhere } from "@/components/log-link-help";
 import { captchaMessages, useTurnstile } from "@/components/turnstile";
 import { cleanName, getProviders, MAX_NAME, requestLink, type LinkResult } from "@/lib/auth";
 
@@ -27,6 +28,8 @@ type Status = LinkResult | "idle" | "sending" | "invalid_name";
 export function EmailLinkForm({ mode }: { mode: "login" | "signup" }) {
   const signup = mode === "signup";
   const [siteKey, setSiteKey] = useState<string | null>();
+  // false: the server has no email set up, so the link is in its log (null: an older brain that cannot say).
+  const [mail, setMail] = useState<boolean | null>(null);
   const turnstile = useTurnstile(siteKey, "login");
   const [status, setStatus] = useState<Status>("idle");
   const [name, setName] = useState("");
@@ -37,7 +40,10 @@ export function EmailLinkForm({ mode }: { mode: "login" | "signup" }) {
   const query = useSyncExternalStore(noSubscribe, () => window.location.search, () => "");
 
   useEffect(() => {
-    getProviders().then((p) => setSiteKey(p.turnstileSiteKey));
+    getProviders().then((p) => {
+      setSiteKey(p.turnstileSiteKey);
+      setMail(p.mail);
+    });
   }, []);
 
   // A mail that has not come after a minute may never: offer to send it again (the route is rate limited).
@@ -59,6 +65,30 @@ export function EmailLinkForm({ mode }: { mode: "login" | "signup" }) {
     const result = await requestLink(email.trim(), turnstile.token, cleaned);
     turnstile.reset();
     setStatus(result);
+  }
+
+  if (status === "sent" && mail === false) {
+    return (
+      <div className="grid gap-3">
+        <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-extrabold tracking-tight">
+          Check the server&apos;s log
+        </h2>
+        <p className="waitlist-done">
+          No email is set up on this server, so nothing was sent to {email.trim()}. If {email.trim()} can sign in, the sign-in link is in the server&apos;s
+          log. An administrator can find it: <LogLinkWhere /> It works once and expires in 15 minutes.
+        </p>
+        <button
+          type="button"
+          className={linkButton}
+          onClick={() => {
+            flushSync(() => setStatus("idle"));
+            firstRef.current?.focus();
+          }}
+        >
+          Use a different email
+        </button>
+      </div>
+    );
   }
 
   if (status === "sent") {
