@@ -10,9 +10,6 @@ COPY package.json package-lock.json ./
 RUN npm ci
 # Railway passes its commit as a build argument; next.config.ts uses it as the deployment id.
 ARG RAILWAY_GIT_COMMIT_SHA
-# SocialReins Cloud's browser error tracking key (a DSN is public by design). A self-hosted install does not need it: an admin saves a DSN
-# in the Admin console and the browser follows it at run time. Empty, and with no saved DSN, no Sentry code reaches the browser.
-ARG NEXT_PUBLIC_SENTRY_DSN
 COPY . .
 RUN npm run build
 

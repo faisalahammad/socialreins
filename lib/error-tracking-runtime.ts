@@ -3,7 +3,9 @@ import { brainErrorTracking, pickDsn, type BrainErrorTracking } from "@/lib/erro
 
 // Server only. The DSN is not baked into the build: an admin saves it in the panel, brain keeps it, and this reads it back at run
 // time, so one published image serves a server that reports to Sentry and one that does not. What each side uses:
-//   saved in the admin panel  >  its own environment (SENTRY_DSN on the server, NEXT_PUBLIC_SENTRY_DSN for the browser)  >  off.
+//   saved in the admin panel  >  the web server's SENTRY_DSN (an undocumented legacy fallback, kept so SocialReins Cloud's existing
+//   deployment keeps reporting without a production save; the browser follows it through /config.js, so no build-time
+//   NEXT_PUBLIC_SENTRY_DSN is needed)  >  off.
 // The answer is kept for FRESH_MS and refreshed in the background, so a page never waits on brain for it, and an unreachable brain
 // leaves the last answer in place (or off, before there was one).
 const FRESH_MS = 30_000;
@@ -37,14 +39,15 @@ export async function brainSaysErrorTracking(): Promise<BrainErrorTracking> {
   return known?.value ?? null;
 }
 
-/** The DSN the web server's own errors go to, or null (off). */
+/** The DSN the web server's own errors go to, or null (off): the one saved in the panel, else the legacy SENTRY_DSN. */
 export async function runtimeServerDsn(): Promise<string | null> {
   return pickDsn(process.env.SENTRY_DSN, await brainSaysErrorTracking());
 }
 
-/** The DSN the browser reports to, or null (off): handed to it in /config.js, and its origin is the CSP's connect-src. */
+/** The DSN the browser reports to, or null (off): handed to it in /config.js, and its origin is the CSP's connect-src. With nothing saved
+ *  it is the server's own SENTRY_DSN (legacy fallback for SocialReins Cloud), so the browser needs no build-time value. */
 export async function runtimeBrowserDsn(): Promise<string | null> {
-  return pickDsn(process.env.NEXT_PUBLIC_SENTRY_DSN, await brainSaysErrorTracking());
+  return pickDsn(process.env.SENTRY_DSN, await brainSaysErrorTracking());
 }
 
 /** For tests: forget what brain said. */

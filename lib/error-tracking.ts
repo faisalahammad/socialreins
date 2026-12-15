@@ -1,5 +1,6 @@
-// Error tracking with Sentry, off until a DSN is set: saved in the admin panel (brain hands it to the web server and the browser at run
-// time, lib/error-tracking-runtime.ts), or SENTRY_DSN on the server and NEXT_PUBLIC_SENTRY_DSN in the browser (SocialReins Cloud).
+// Error tracking with Sentry, off until a DSN is set in the admin panel (brain hands it to the web server and the browser at run time,
+// lib/error-tracking-runtime.ts). SENTRY_DSN on the web server is an undocumented legacy fallback for SocialReins Cloud's existing
+// deployment, and the browser follows it through /config.js.
 // What leaves: the error, its stack, the release (the commit), the environment and the route. What never leaves: request
 // bodies, cookies, headers, the person, query strings (a search term or a token can sit in one), a token or private
 // capability in the path, breadcrumbs, traces, replays.

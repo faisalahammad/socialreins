@@ -11,6 +11,7 @@ const brain = (error_tracking: { dsn: string; saved: boolean } | null) => vi.fn(
 beforeEach(() => {
   forgetErrorTracking();
   vi.stubEnv("BRAIN_URL", "https://api.example.com");
+  vi.stubEnv("SENTRY_DSN", "");
   vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
 });
 afterEach(() => {
@@ -40,9 +41,22 @@ describe("/config.js and error tracking", () => {
     expect((await script()).window.__SENTRY_DSN).toBe(saved);
   });
 
-  it("hands over the build's NEXT_PUBLIC_SENTRY_DSN while nothing is saved", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
+  // SocialReins Cloud sets only the server's SENTRY_DSN: the browser gets it here, so no build-time NEXT_PUBLIC_SENTRY_DSN is needed.
+  it("hands the browser the server's own SENTRY_DSN while nothing is saved (SocialReins Cloud, legacy fallback)", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
     vi.stubGlobal("fetch", brain(null));
     expect((await script()).window.__SENTRY_DSN).toBe("https://web@o4.ingest.sentry.io/4");
+  });
+
+  it("hands over the saved DSN, not the server's own, when both exist", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
+    vi.stubGlobal("fetch", brain({ dsn: saved, saved: true }));
+    expect((await script()).window.__SENTRY_DSN).toBe(saved);
+  });
+
+  it("ignores NEXT_PUBLIC_SENTRY_DSN, which no build sets any more", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
+    vi.stubGlobal("fetch", brain(null));
+    expect((await script()).window.__SENTRY_DSN).toBeNull();
   });
 });

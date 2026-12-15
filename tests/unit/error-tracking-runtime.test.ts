@@ -33,17 +33,21 @@ describe("the DSN, read at run time", () => {
   it("is on for both once an admin saved one, whatever the environment says", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => says({ dsn: saved, saved: true })));
     vi.stubEnv("SENTRY_DSN", own);
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", own);
     expect(await runtimeServerDsn()).toBe(saved);
     expect(await runtimeBrowserDsn()).toBe(saved);
   });
 
-  it("keeps SocialReins Cloud as it is: its own environment, while nothing is saved", async () => {
+  it("keeps SocialReins Cloud reporting with only SENTRY_DSN set (legacy fallback), for the server and for the browser", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => says({ dsn: brainEnv, saved: false })));
     vi.stubEnv("SENTRY_DSN", own);
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
     expect(await runtimeServerDsn()).toBe(own);
-    expect(await runtimeBrowserDsn()).toBe("https://web@o4.ingest.sentry.io/4");
+    expect(await runtimeBrowserDsn()).toBe(own);
+  });
+
+  it("no longer reads NEXT_PUBLIC_SENTRY_DSN: the browser follows the panel, else SENTRY_DSN", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => says(null)));
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
+    expect(await runtimeBrowserDsn()).toBeNull();
   });
 
   it("does not turn on for the API server's own environment alone", async () => {

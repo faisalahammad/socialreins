@@ -15,7 +15,7 @@ const brain = (error_tracking: { dsn: string; saved: boolean } | null) => vi.fn(
 beforeEach(() => {
   forgetErrorTracking();
   vi.stubEnv("BRAIN_URL", "https://api.example.com");
-  vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
+  vi.stubEnv("SENTRY_DSN", "");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -35,18 +35,18 @@ describe("the CSP and error tracking", () => {
     expect(await connectSrc()).toBe("connect-src 'self' https://api.example.com https://o2.ingest.sentry.io");
   });
 
-  it("allows the host of the DSN the build was given (SocialReins Cloud) while nothing is saved", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
+  it("allows the host of the server's own SENTRY_DSN (SocialReins Cloud, legacy fallback) while nothing is saved", async () => {
+    vi.stubEnv("SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
     vi.stubGlobal("fetch", brain(null));
     expect(await connectSrc()).toBe("connect-src 'self' https://api.example.com https://o4.ingest.sentry.io");
   });
 
   it("allows only the saved host when both are set, and none for the API server's own DSN alone", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
+    vi.stubEnv("SENTRY_DSN", "https://web@o4.ingest.sentry.io/4");
     vi.stubGlobal("fetch", brain({ dsn: saved, saved: true }));
     expect(await connectSrc()).toBe("connect-src 'self' https://api.example.com https://o2.ingest.sentry.io");
     forgetErrorTracking();
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
+    vi.stubEnv("SENTRY_DSN", "");
     vi.stubGlobal("fetch", brain({ dsn: saved, saved: false }));
     expect(await connectSrc()).toBe("connect-src 'self' https://api.example.com");
   });

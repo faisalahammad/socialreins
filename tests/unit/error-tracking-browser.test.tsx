@@ -57,11 +57,11 @@ describe("the browser and error tracking", () => {
     expect(sdk.captureException).toHaveBeenCalledWith(err);
   });
 
-  it("uses what the build was given (SocialReins Cloud) only before the page was handed anything", async () => {
+  it("uses only what /config.js handed the page: a build's NEXT_PUBLIC_SENTRY_DSN is not read any more", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", dsn);
     const { browserDsn } = await import("@/lib/error-tracking-browser");
     set(undefined);
-    expect(browserDsn()).toBe(dsn);
+    expect(browserDsn()).toBeNull();
     set(null);
     expect(browserDsn()).toBeNull();
     set("https://b@o2.ingest.sentry.io/2");

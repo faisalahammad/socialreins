@@ -34,8 +34,13 @@ describe("where a network's keys go", () => {
 
   it("lists everything web reads in its header line", () => {
     const header = example.split("\n").slice(0, 6).join("\n");
-    for (const name of ["BRAIN_URL", "BRAIN_PROXY_URL", "WEB_SERVER_KEY", "INDEXNOW_KEY", "GA_MEASUREMENT_ID", "STATUS_URL", "SENTRY_DSN"]) expect(header, name).toContain(name);
+    for (const name of ["BRAIN_URL", "BRAIN_PROXY_URL", "WEB_SERVER_KEY", "INDEXNOW_KEY", "GA_MEASUREMENT_ID", "STATUS_URL"]) expect(header, name).toContain(name);
     expect(example).not.toMatch(/web itself reads only BRAIN_URL, INDEXNOW_KEY and GA_MEASUREMENT_ID/);
+  });
+
+  it("does not tell a self-hoster to set a Sentry variable: the DSN is saved in the admin panel", () => {
+    expect(example).toMatch(/Error tracking \(Sentry\) is set in Admin > Settings > Error tracking; nothing is sent until you do/);
+    expect(example.split("\n").slice(0, 6).join("\n")).not.toContain("SENTRY");
   });
 
   it("has a Pinterest row in every table of variables", () => {
@@ -72,5 +77,22 @@ describe("the Network apps guide", () => {
 
   it("offers the file as the fallback and the panel as the way", () => {
     expect(docs).toContain("Or, as the fallback, set them in");
+  });
+});
+
+// SENTRY_DSN (brain, web server) and NEXT_PUBLIC_SENTRY_DSN (web build) still work for SocialReins Cloud's existing deployment, but only as an
+// undocumented fallback: nothing a self-hoster reads may name them.
+describe("the Sentry variables are not in the normal env", () => {
+  const names = ["SENTRY_DSN", "NEXT_PUBLIC_SENTRY_DSN"];
+  const files = [".env.example", "README.md", "Dockerfile", "docker-compose.yml", "docker-compose.build.yml", "components/docs.tsx", "components/guide-articles.tsx", "lib/guides.ts", "app/privacy/page.tsx", "railway.json"];
+
+  it.each(files)("%s names neither", (file) => {
+    const text = read(file);
+    for (const name of names) expect(text, `${file} mentions ${name}`).not.toContain(name);
+  });
+
+  it("says where to set it instead, in the docs and the README", () => {
+    expect(docs).toMatch(/Error tracking<\/strong>/);
+    expect(readme).toContain("Admin console (Settings, Error tracking");
   });
 });
