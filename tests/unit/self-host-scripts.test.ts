@@ -293,6 +293,14 @@ describe("the compose files", () => {
     expect(web).toContain("fetch(");
   });
 
+  it("checks brain's health with its own binary, and starts web only once brain is healthy", () => {
+    const brain = service("brain");
+    expect(brain).toContain("healthcheck:");
+    expect(brain).toContain('["CMD", "brain-laravel", "--health"]');
+    // web waits for brain to be ready, not only started.
+    expect(service("web")).toMatch(/depends_on:\s+brain:\s+condition: service_healthy/);
+  });
+
   it("defaults to a release, not main, and says the same in .env.example", () => {
     const tags = [...compose.matchAll(/SOCIALREINS_VERSION:-([^}]+)\}/g)].map((m) => m[1]);
     expect(tags).toHaveLength(2);

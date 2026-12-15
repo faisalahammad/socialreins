@@ -42,7 +42,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # No healthcheck: the image has neither curl nor wget. web therefore waits for brain to start, not to be ready.
+    healthcheck:
+      # The image has neither curl nor wget: brain-laravel asks its own /health and exits 0 or 1.
+      test: ["CMD", "brain-laravel", "--health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     ports: ["127.0.0.1:${BRAIN_PORT:-8080}:8080"]
 
   web:
@@ -57,7 +63,9 @@ services:
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
       STATUS_URL: ${STATUS_URL:-}
-    depends_on: [brain]
+    depends_on:
+      brain:
+        condition: service_healthy
     healthcheck:
       # The image is node:alpine: no curl or wget, so node asks for the home page.
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
