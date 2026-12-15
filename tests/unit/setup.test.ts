@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminList, ServerSettings, SignupSettings, SocialApp } from "@/lib/admin";
-import { clearSkipped, readSkipped, setupLeft, setupSteps, SKIPPED_KEY, writeSkipped } from "@/lib/setup";
+import { forgetSkipped, mergeSkipped, readSkipped, setupLeft, setupSteps, SKIPPED_KEY } from "@/lib/setup";
 
 const named: AdminList = { admins: [{ email: "boss@example.com", source: "saved", removable: true }], notice: null };
 const firstUser: AdminList = { admins: [{ email: "first@example.com", source: "first_user", removable: false }], notice: "first_user" };
@@ -89,21 +89,27 @@ describe("set up your server", () => {
     expect(setupLeft(setupSteps(firstUser, [app(false)], mail("log"))).map((s) => s.id)).not.toContain("monitoring");
   });
 
-  it("keeps what an admin skipped in the browser, and survives a browser that will not keep it", () => {
+  it("reads what an older version kept in the browser, once, and survives a browser that will not let it be read", () => {
     const store = new Map<string, string>();
-    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const storage = { getItem: (k: string) => store.get(k) ?? null, removeItem: (k: string) => void store.delete(k) };
     expect(readSkipped(storage)).toEqual([]);
-    expect(writeSkipped(storage, "monitoring")).toEqual(["monitoring"]);
-    expect(writeSkipped(storage, "monitoring")).toEqual(["monitoring"]);
+    store.set(SKIPPED_KEY, JSON.stringify(["monitoring"]));
     expect(readSkipped(storage)).toEqual(["monitoring"]);
+    forgetSkipped(storage);
+    expect(store.has(SKIPPED_KEY)).toBe(false);
     store.set(SKIPPED_KEY, "not json");
     expect(readSkipped(storage)).toEqual([]);
     store.set(SKIPPED_KEY, JSON.stringify(["a", 3, null]));
     expect(readSkipped(storage)).toEqual(["a"]);
-    const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+    const broken = { getItem: () => { throw new Error("blocked"); }, removeItem: () => { throw new Error("blocked"); } };
     expect(readSkipped(broken)).toEqual([]);
-    expect(writeSkipped(broken, "monitoring")).toEqual(["monitoring"]);
+    expect(() => forgetSkipped(broken)).not.toThrow();
     expect(readSkipped(null)).toEqual([]);
+  });
+
+  it("merges two lists without repeats, the first list first", () => {
+    expect(mergeSkipped(["email"], ["apps", "email"])).toEqual(["email", "apps"]);
+    expect(mergeSkipped([], [])).toEqual([]);
   });
 });
 
@@ -168,17 +174,5 @@ describe("back up your server", () => {
     expect(backup.text).toMatch(/restore/i);
     expect(step(setupSteps(named, [app(true)], mail("resend"), ["backup"]), "backup").skipped).toBe(true);
     expect(setupLeft(setupSteps(firstUser, [app(false)], mail("log"))).map((s) => s.id)).not.toContain("backup");
-  });
-});
-
-describe("skipping is remembered across pages", () => {
-  it("adds and removes a step without touching the others", () => {
-    const store = new Map<string, string>();
-    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-    writeSkipped(storage, "email");
-    writeSkipped(storage, "apps");
-    expect(clearSkipped(storage, "email")).toEqual(["apps"]);
-    expect(readSkipped(storage)).toEqual(["apps"]);
-    expect(clearSkipped(storage, "nothing")).toEqual(["apps"]);
   });
 });

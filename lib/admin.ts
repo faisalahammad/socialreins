@@ -118,8 +118,16 @@ export type Overview = {
   posts: Record<string, number>;
   // approved: invited by an admin; signed_up: invited emails that have an account.
   waitlist: { total: number; verified: number; approved: number; signed_up: number };
+  // What brain found wrong in the addresses and proxy settings it started with, one plain line each. Left out by an older brain.
+  config_warnings?: string[];
 };
 export const getOverview = () => api<Overview>("/v1/admin/overview");
+
+// The setup checklist's skipped steps, kept on the server so every admin and every browser sees the same list.
+export type SetupState = { skipped: string[] };
+export const getSetupState = () => api<SetupState>("/v1/admin/setup");
+// Replaces the whole list; brain answers 422 invalid_skipped for an id it does not accept.
+export const saveSetupState = (skipped: string[]) => api<SetupState>("/v1/admin/setup", "PUT", { skipped });
 
 export type AdminUser = {
   id: string;

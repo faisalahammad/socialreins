@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getOverview, getServerSettings, getSignupSettings, listAdmins, listSocialApps } from "@/lib/admin";
+import { getOverview, getServerSettings, getSetupState, getSignupSettings, listAdmins, listSocialApps, saveSetupState } from "@/lib/admin";
 import { isFailure } from "@/components/team-ui";
-import { clearSkipped, readSkipped, setupLeft, setupSteps, writeSkipped, type SetupStep } from "@/lib/setup";
+import { forgetSkipped, mergeSkipped, readSkipped, setupLeft, setupSteps, type SetupStep } from "@/lib/setup";
 
 const browserStorage = () => {
   try {
@@ -17,15 +17,39 @@ const browserStorage = () => {
 // The steps are read once and shared by the banner and the checklist; a page that changes a setting calls `setupChanged` so the
 // next read is fresh. A failed read shows nothing: this is a nudge, never a blocker.
 let cache: Promise<SetupStep[] | null> | null = null;
+let overviewCache: ReturnType<typeof getOverview> | null = null;
 const listeners = new Set<() => void>();
+// The steps skipped on the server as of the last read. They live there (every admin and browser sees the same list), not in a browser.
+let skipped: string[] = [];
+
+// The overview is read once for the checklist and the warnings above it.
+const overviewOnce = () => (overviewCache ??= getOverview());
+
+// The server's list. What an older version of this page kept in this browser is added to it once, then dropped, so nobody is asked
+// about a step they already skipped. A list brain will not take now stays in the browser and is tried again at the next load.
+async function readSkippedSteps(): Promise<string[]> {
+  const state = await getSetupState();
+  if (isFailure(state)) return [];
+  const legacy = readSkipped(browserStorage());
+  const merged = mergeSkipped(state.skipped, legacy);
+  if (merged.length > state.skipped.length) {
+    const saved = await saveSetupState(merged);
+    if (isFailure(saved)) return merged;
+    forgetSkipped(browserStorage());
+    return saved.skipped;
+  }
+  forgetSkipped(browserStorage());
+  return state.skipped;
+}
 
 // Asked only when it can change the answer: a server with an app saved already has its network step done, so it never reads the
 // overview. A failed read leaves the fact out, so the checklist never nags on a guess.
 async function load(): Promise<SetupStep[] | null> {
-  const [admins, apps, settings, signup] = await Promise.all([listAdmins(), listSocialApps(), getServerSettings(), getSignupSettings()]);
+  const [admins, apps, settings, signup, skips] = await Promise.all([listAdmins(), listSocialApps(), getServerSettings(), getSignupSettings(), readSkippedSteps()]);
   if (isFailure(admins) || isFailure(apps) || isFailure(settings)) return null;
-  const overview = apps.some((a) => a.configured) ? null : await getOverview();
-  return setupSteps(admins, apps, settings, readSkipped(browserStorage()), {
+  skipped = skips;
+  const overview = apps.some((a) => a.configured) ? null : await overviewOnce();
+  return setupSteps(admins, apps, settings, skips, {
     accounts: overview && !isFailure(overview) ? overview.accounts.total : null,
     signup: isFailure(signup) ? null : signup,
   });
@@ -36,20 +60,24 @@ function cached(): Promise<SetupStep[] | null> {
   return cache;
 }
 
-// A step the admin does not want or need: marked skipped on this browser, and shown as skipped from then on, on every page.
-export function skipSetupStep(id: string) {
-  writeSkipped(browserStorage(), id);
+// Saves the new list for the whole server; false when brain would not take it, and then nothing changed.
+async function saveSkipped(next: string[]): Promise<boolean> {
+  const saved = await saveSetupState(next);
+  if (isFailure(saved)) return false;
+  skipped = saved.skipped;
   setupChanged();
+  return true;
 }
 
+// A step the admin does not want or need: marked skipped for the whole server, and shown as skipped from then on, on every page.
+export const skipSetupStep = (id: string) => saveSkipped(mergeSkipped(skipped, [id]));
+
 // Takes a skip back, so a step chosen by mistake counts again.
-export function unskipSetupStep(id: string) {
-  clearSkipped(browserStorage(), id);
-  setupChanged();
-}
+export const unskipSetupStep = (id: string) => saveSkipped(skipped.filter((x) => x !== id));
 
 export function setupChanged() {
   cache = null;
+  overviewCache = null;
   listeners.forEach((f) => f());
 }
 
@@ -88,7 +116,10 @@ export function SetupBanner() {
 // On the admin home: every step, done or not, each with the page that does it.
 export function SetupChecklist() {
   const steps = useSteps();
+  const [unsaved, setUnsaved] = useState(false);
   if (!steps) return null;
+  // A skip or an undo brain would not take: nothing changed, and the admin is told.
+  const change = async (run: Promise<boolean>) => setUnsaved(!(await run));
   const left = setupLeft(steps);
   return (
     <section aria-labelledby="setup-title" className="card grid gap-3 p-5" data-testid="setup-checklist">
@@ -98,6 +129,11 @@ export function SetupChecklist() {
       <p className="text-ink-soft">
         {left.length === 0 ? "Everything this server needs is set up." : "A few things to set up before your team can use this server fully."}
       </p>
+      {unsaved && (
+        <p role="alert" className="waitlist-error">
+          That could not be saved. Try again in a moment.
+        </p>
+      )}
       <ol className="grid gap-3">
         {steps.map((s) => (
           <li key={s.id} className="flex flex-wrap items-start justify-between gap-3 border-t border-ink/10 pt-3 first:border-0 first:pt-0">
@@ -112,12 +148,12 @@ export function SetupChecklist() {
             </div>
             <div className="flex flex-wrap gap-2">
               {s.skippable && !s.done && !s.skipped && (
-                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Skip: ${s.title}`} title={s.skipLabel ? "Skips this step on this browser" : undefined} onClick={() => skipSetupStep(s.id)}>
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Skip: ${s.title}`} title={s.skipLabel ? "Skips this step for everyone who runs this server" : undefined} onClick={() => change(skipSetupStep(s.id))}>
                   {s.skipLabel ?? "Skip"}
                 </button>
               )}
               {s.skippable && !s.done && s.skipped && (
-                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Undo skip: ${s.title}`} onClick={() => unskipSetupStep(s.id)}>
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Undo skip: ${s.title}`} onClick={() => change(unskipSetupStep(s.id))}>
                   Undo
                 </button>
               )}
@@ -128,6 +164,39 @@ export function SetupChecklist() {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+// At the top of the admin home: what brain found wrong in the addresses and proxy settings it started with (it writes the same lines to
+// its log at boot). Nothing when there is none, or when the overview cannot be read.
+export function ConfigWarnings() {
+  const [lines, setLines] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    overviewOnce().then((o) => live && setLines(isFailure(o) ? [] : (o.config_warnings ?? [])));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (lines.length === 0) return null;
+  return (
+    <section role="note" aria-labelledby="config-warnings-title" className="config-warnings grid gap-2 p-4" data-testid="config-warnings">
+      <h2 id="config-warnings-title" className="font-bold">
+        {lines.length === 1 ? "One setting on this server looks wrong" : `${lines.length} settings on this server look wrong`}
+      </h2>
+      <ul className="grid list-disc gap-1 pl-5 text-sm">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      <p className="text-sm">
+        These come from the server&apos;s <code>.env</code> or its host, not from this console. The install guide explains{" "}
+        <Link href="/docs/self-hosted#domain" className="font-bold underline underline-offset-4">
+          how to set the addresses
+        </Link>
+        .
+      </p>
     </section>
   );
 }

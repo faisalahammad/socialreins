@@ -192,6 +192,9 @@ async function brain(page: Page, isAdmin = true) {
     inviteAnswer: null as object | null,
     mail: "sent" as "sent" | "failed" | "already_approved",
     settings: { mode: "closed", domains: [] as string[], source: "env" },
+    // The setup steps skipped on the server (what brain keeps), and the lines the overview says are wrong with its settings.
+    skipped: [] as string[],
+    configWarnings: [] as string[],
     // The accounts the overview counts.
     accounts: overview.accounts.total,
     saves: [] as unknown[],
@@ -232,7 +235,12 @@ async function brain(page: Page, isAdmin = true) {
   };
   await page.route(/\/v1\/admin\/overview$/, (route) => {
     get(route);
-    return route.fulfill({ json: { ...overview, accounts: { ...overview.accounts, total: state.accounts } } });
+    return route.fulfill({ json: { ...overview, accounts: { ...overview.accounts, total: state.accounts }, config_warnings: state.configWarnings } });
+  });
+  await page.route(/\/v1\/admin\/setup$/, (route) => {
+    const req = route.request();
+    if (req.method() === "PUT") state.skipped = (req.postDataJSON() as { skipped: string[] }).skipped;
+    return route.fulfill({ json: { skipped: state.skipped } });
   });
   const first = { count: state.signups.length, verified: state.signups.filter((s) => s.verified_at).length };
   await page.route(/\/v1\/admin\/waitlist(\?.*)?$/, (route) => {
@@ -1608,6 +1616,8 @@ test("a private trial can skip email, the network and sign-up, and the banner an
   await list.getByRole("button", { name: "Skip: Decide who can sign up" }).click();
   await expect(list).toContainText("Everything this server needs is set up.");
   await expect(list.getByRole("listitem").filter({ hasText: "Set up email" })).toContainText("Skipped");
+  // The server keeps the list, so another browser sees it too.
+  expect(state.skipped.sort()).toEqual(["apps", "email", "signup"]);
   // Skipped means skipped on the next page and on a reload, not only here.
   await page.goto("/admin/users");
   await expect(page.getByTestId("setup-banner")).toHaveCount(0);
@@ -1617,6 +1627,28 @@ test("a private trial can skip email, the network and sign-up, and the banner an
   await page.getByTestId("setup-checklist").getByRole("button", { name: "Undo skip: Set up email" }).click();
   await expect(page.getByTestId("setup-checklist")).toContainText("A few things to set up");
   await expect(page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Set up email" })).toContainText("Needs setup");
+});
+
+test("a skip an older version kept in this browser moves to the server on the first load", async ({ page }) => {
+  const state = await brain(page);
+  state.mailSettings = emailGroup("log");
+  await page.addInitScript(() => localStorage.setItem("sr-setup-skipped", JSON.stringify(["email"])));
+  await page.goto("/admin");
+  await expect(page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Set up email" })).toContainText("Skipped");
+  expect(state.skipped).toEqual(["email"]);
+  expect(await page.evaluate(() => localStorage.getItem("sr-setup-skipped"))).toBeNull();
+});
+
+test("the admin home warns, in a yellow notice, when brain says its addresses or proxy settings look wrong", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin");
+  await expect(page.getByTestId("config-warnings")).toHaveCount(0);
+  state.configWarnings = ["TRUST_PROXY is not true behind Railway's proxy: every visitor shares one address"];
+  await page.reload();
+  const notice = page.getByTestId("config-warnings");
+  await expect(notice).toContainText("One setting on this server looks wrong");
+  await expect(notice).toContainText("TRUST_PROXY is not true behind Railway's proxy");
+  await expect(notice.getByRole("link", { name: "how to set the addresses" })).toHaveAttribute("href", "/docs/self-hosted#domain");
 });
 
 test("a connected account counts as the network step, with no app saved", async ({ page }) => {

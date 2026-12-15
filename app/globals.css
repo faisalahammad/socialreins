@@ -315,6 +315,9 @@ html:has(.admin-bar) { --admin-bar: 2.25rem; }
   background: #facc15; color: #1c1917; border-bottom: 1px solid #a16207;
   font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; text-align: center;
 }
+/* Yellow with near-black text in both themes, like the bar: the notice on the admin home about settings that look wrong. */
+.config-warnings { background: #fef08a; color: #1c1917; border: 1px solid #a16207; border-radius: 0.75rem; }
+.config-warnings a:focus-visible { outline: 2px solid #1c1917; outline-offset: 2px; border-radius: 2px; }
 .admin-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; font-weight: 700; }
 .admin-bar a:hover { text-decoration-thickness: 2px; }
 .admin-bar a:focus-visible { outline: 2px solid #1c1917; outline-offset: 2px; border-radius: 2px; }

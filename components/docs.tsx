@@ -139,7 +139,7 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         Open that link, press the sign-in button and you land in the app with your own team (<C>.env</C> sets <C>TERMS_REQUIRED=false</C>, because the Terms and Privacy Policy the hosted service asks people to accept are not yours; set it to <C>true</C> to ask). To send real email, open the Admin console, then Email, paste a Resend API key (or your mail server&apos;s address) and the address mail comes from, and press Save: it works straight away and you can send yourself a test email there. You can also set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, in <C>.env</C> and run <C>docker compose up -d</C> again.
       </p>
-      <h2>Put it on a domain</h2>
+      <h2 id="domain">Put it on a domain</h2>
       <p>
         The ports listen on <C>127.0.0.1</C> only. For a public install, put a reverse proxy with TLS in front (Caddy, nginx or Traefik) and give the app and the API one hostname each:
       </p>

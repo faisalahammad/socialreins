@@ -14,7 +14,7 @@ export type SetupStep = {
   href: string;
   // A required step that is not done and not skipped keeps the banner up; the others are only listed.
   required: boolean;
-  // A step an admin may decide against, or that this install has no use for: the button marks it skipped on this browser and it is
+  // A step an admin may decide against, or that this install has no use for: the button marks it skipped for the whole server and it is
   // never counted again. `skipLabel` says why in the admin's own words ("I only use the log"); without one the button says "Skip".
   skippable?: boolean;
   skipLabel?: string;
@@ -27,8 +27,8 @@ export type SetupStep = {
 // nags: `accounts` is the number of connected accounts on the server, `signup` the sign-up rules (saved here, or still the environment's).
 export type SetupFacts = { accounts?: number | null; signup?: SignupSettings | null };
 
-// The steps an admin skipped, kept in this browser only. brain has no place for it yet (no setup-state route and no setting for it),
-// so another browser or a cleared one shows a skipped step again; a skipped step stays skipped on every page of this browser.
+// Skipped steps used to be kept in this browser only. brain keeps them now (`GET/PUT /v1/admin/setup`); this key is read once, on
+// the first load after the update, so what an admin skipped is not asked again, and then it is removed.
 export const SKIPPED_KEY = "sr-setup-skipped";
 
 export function readSkipped(storage: Pick<Storage, "getItem"> | null | undefined): string[] {
@@ -40,25 +40,16 @@ export function readSkipped(storage: Pick<Storage, "getItem"> | null | undefined
   }
 }
 
-export function writeSkipped(storage: Pick<Storage, "getItem" | "setItem"> | null | undefined, id: string): string[] {
-  const next = [...new Set([...readSkipped(storage), id])];
+export function forgetSkipped(storage: Pick<Storage, "removeItem"> | null | undefined) {
   try {
-    storage?.setItem(SKIPPED_KEY, JSON.stringify(next));
+    storage?.removeItem(SKIPPED_KEY);
   } catch {
-    // A browser that will not keep it: the step shows as optional again next time.
+    // A browser that will not let it go: it is read again, and found already saved, next time.
   }
-  return next;
 }
 
-export function clearSkipped(storage: Pick<Storage, "getItem" | "setItem"> | null | undefined, id: string): string[] {
-  const next = readSkipped(storage).filter((x) => x !== id);
-  try {
-    storage?.setItem(SKIPPED_KEY, JSON.stringify(next));
-  } catch {
-    // A browser that will not keep it: the step shows as skipped until the page is reloaded.
-  }
-  return next;
-}
+// Every id of both lists once, the first list's order first.
+export const mergeSkipped = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 
 export function setupSteps(admins: AdminList, apps: SocialApp[], settings: ServerSettings, skipped: string[] = [], facts: SetupFacts = {}): SetupStep[] {
   // The fields every skippable step carries.
