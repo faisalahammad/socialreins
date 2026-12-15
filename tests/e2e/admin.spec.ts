@@ -553,7 +553,7 @@ test("the sidebar lists the thirteen admin pages and marks the current one", asy
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking and updates", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1951,7 +1951,7 @@ test("site: the Turnstile secret stays hidden, the contact address is saved, and
 test("error tracking: off by default, says so plainly, and has nothing to test", async ({ page }) => {
   await brain(page);
   await page.goto("/admin/settings/monitoring");
-  await expect(page.getByRole("heading", { name: "Error tracking (Sentry)", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Error tracking and updates", level: 1 })).toBeVisible();
   await expect(page.getByTestId("group-status")).toHaveText("Error tracking is off. Nothing is sent anywhere.");
   await expect(main(page)).toContainText("off by default");
   await expect(page.getByRole("heading", { name: "What is sent" })).toBeVisible();

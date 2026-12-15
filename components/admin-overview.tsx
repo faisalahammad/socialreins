@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Failure } from "@/lib/auth";
-import { getOverview, type Overview } from "@/lib/admin";
+import { getOverview, runningLine, updateLine, type Overview, type Running } from "@/lib/admin";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Forbidden } from "@/components/admin";
 import { PlatformIcon, platformOf, platforms } from "@/components/platform-icons";
@@ -44,6 +44,32 @@ function Rows({ rows }: { rows: [label: ReactNode, n: number, key: string][] }) 
   );
 }
 
+// The release this server runs and, only if an admin turned the check on, the newest one. It says what the check sends, as the setting does.
+function Version({ running }: { running: Running }) {
+  return (
+    <section aria-labelledby="overview-version" className="card grid gap-1 p-4 sm:col-span-2 lg:col-span-3">
+      <h2 id="overview-version" className="font-display text-lg font-extrabold">
+        {runningLine(running)}
+      </h2>
+      <p>
+        {updateLine(running)}{" "}
+        {running.update_check ? (
+          running.update_available && (
+            <Link href="/changelog" className="underline decoration-2 underline-offset-4">
+              See what changed
+            </Link>
+          )
+        ) : (
+          <Link href="/admin/settings/monitoring" className="underline decoration-2 underline-offset-4">
+            Turn it on
+          </Link>
+        )}
+      </p>
+      <p className="text-sm text-ink-soft">Only this one request is made to GitHub, once a day. Nothing about your install is sent. While the check is off, nothing is requested.</p>
+    </section>
+  );
+}
+
 export function AdminOverview() {
   const [data, setData] = useState<Overview | Failure | null>(null);
   useEffect(() => {
@@ -71,6 +97,7 @@ export function AdminOverview() {
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {data.running && <Version running={data.running} />}
       <Card id="users" name="Users" href="/admin/users" total={data.users}>
         <Rows rows={[["New in 7 days", data.new_users_7d, "new"]]} />
       </Card>

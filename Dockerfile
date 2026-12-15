@@ -17,7 +17,10 @@ RUN npm run build
 FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
 WORKDIR /app
 # Set BRAIN_URL at run time: one image serves any domain.
-ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+# The commit and the release tag /version reports in a published image (Railway sets RAILWAY_GIT_COMMIT_SHA instead).
+ARG GIT_COMMIT
+ARG APP_VERSION
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 GIT_COMMIT=$GIT_COMMIT APP_VERSION=$APP_VERSION
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public

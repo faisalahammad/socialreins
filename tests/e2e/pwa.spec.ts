@@ -97,5 +97,9 @@ test("the version route answers the running deploy and is never cached", async (
   const res = await request.get("/version");
   expect(res.status()).toBe(200);
   expect(res.headers()["cache-control"]).toBe("no-store");
-  expect(typeof (await res.json()).version).toBe("string");
+  const body = await res.json();
+  expect(typeof body.version).toBe("string");
+  // Added beside it, never instead of it: the commit the build came from, and the release tag (null unless a release image).
+  expect(typeof body.commit).toBe("string");
+  expect(body.release === null || typeof body.release === "string").toBe(true);
 });

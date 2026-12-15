@@ -118,9 +118,29 @@ export type Overview = {
   posts: Record<string, number>;
   // approved: invited by an admin; signed_up: invited emails that have an account.
   waitlist: { total: number; verified: number; approved: number; signed_up: number };
+  // What the server runs and what the update check found. An older brain sends none.
+  running?: Running;
   // What brain found wrong in the addresses and proxy settings it started with, one plain line each. Left out by an older brain.
   config_warnings?: string[];
 };
+// `release` is the tag baked into the image (v0.4.1) or "dev"; `latest` is set only while the admin's update check is on and has read once.
+export type Running = {
+  release: string;
+  commit: string;
+  update_check: boolean;
+  latest: string | null;
+  latest_checked_at: string | null;
+  update_available: boolean;
+};
+export function runningLine(r: Running): string {
+  if (r.release !== "dev") return `Running ${r.release}`;
+  return r.commit && r.commit !== "dev" ? `Running a development build (${r.commit.slice(0, 7)})` : "Running a development build";
+}
+export function updateLine(r: Running): string {
+  if (!r.update_check) return "The check for new releases is off.";
+  if (!r.latest) return "The check for new releases is on and has not looked yet.";
+  return r.update_available ? `Latest release ${r.latest}.` : `You are on the newest release (${r.latest}).`;
+}
 export const getOverview = () => api<Overview>("/v1/admin/overview");
 
 // The setup checklist's skipped steps, kept on the server so every admin and every browser sees the same list.

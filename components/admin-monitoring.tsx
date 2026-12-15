@@ -104,8 +104,13 @@ export function AdminMonitoring() {
   return (
     <AdminSettingsGroup
       group="monitoring"
+      toggles={["monitoring.update_check"]}
       intro={
         <>
+          New releases: the switch Look for new releases, below, is off by default. Turned on, once a day your API server makes one request to GitHub for the newest
+          SocialReins release and the Overview says when a newer one is out. Only this one request is made: nothing about your install is sent, and while the switch is off
+          nothing is requested.
+          <br />
           Error tracking is optional and off by default: nothing is sent anywhere unless you set a Sentry address here. Sentry (sentry.io, or a service that works the
           same, such as GlitchTip) tells you when the server or a browser hits an error, with where in the code it happened. Skip this page if you do not want it.
         </>

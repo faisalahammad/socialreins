@@ -117,7 +117,7 @@ export const adminNav: NavGroup[] = [
       { href: "/admin/settings/ai", label: "AI", icon: "sparkle" },
       { href: "/admin/settings/billing", label: "Billing", icon: "card" },
       { href: "/admin/settings/site", label: "Spam protection", icon: "admin" },
-      { href: "/admin/settings/monitoring", label: "Error tracking", icon: "warning", keywords: "sentry dsn errors crashes monitoring" },
+      { href: "/admin/settings/monitoring", label: "Error tracking and updates", icon: "warning", keywords: "sentry dsn errors crashes monitoring updates release version" },
       { href: "/admin/admins", label: "Admins", icon: "key" },
     ],
   },
