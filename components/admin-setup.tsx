@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getServerSettings, listAdmins, listSocialApps } from "@/lib/admin";
+import { getOverview, getServerSettings, getSignupSettings, listAdmins, listSocialApps } from "@/lib/admin";
 import { isFailure } from "@/components/team-ui";
-import { readSkipped, setupLeft, setupSteps, writeSkipped, type SetupStep } from "@/lib/setup";
+import { clearSkipped, readSkipped, setupLeft, setupSteps, writeSkipped, type SetupStep } from "@/lib/setup";
 
 const browserStorage = () => {
   try {
@@ -19,16 +19,32 @@ const browserStorage = () => {
 let cache: Promise<SetupStep[] | null> | null = null;
 const listeners = new Set<() => void>();
 
-function load(): Promise<SetupStep[] | null> {
-  cache ??= Promise.all([listAdmins(), listSocialApps(), getServerSettings()]).then(([admins, apps, settings]) =>
-    isFailure(admins) || isFailure(apps) || isFailure(settings) ? null : setupSteps(admins, apps, settings, readSkipped(browserStorage())),
-  );
+// Asked only when it can change the answer: a server with an app saved already has its network step done, so it never reads the
+// overview. A failed read leaves the fact out, so the checklist never nags on a guess.
+async function load(): Promise<SetupStep[] | null> {
+  const [admins, apps, settings, signup] = await Promise.all([listAdmins(), listSocialApps(), getServerSettings(), getSignupSettings()]);
+  if (isFailure(admins) || isFailure(apps) || isFailure(settings)) return null;
+  const overview = apps.some((a) => a.configured) ? null : await getOverview();
+  return setupSteps(admins, apps, settings, readSkipped(browserStorage()), {
+    accounts: overview && !isFailure(overview) ? overview.accounts.total : null,
+    signup: isFailure(signup) ? null : signup,
+  });
+}
+
+function cached(): Promise<SetupStep[] | null> {
+  cache ??= load();
   return cache;
 }
 
-// An optional step the admin does not want: marked skipped on this browser, and shown as skipped from then on.
+// A step the admin does not want or need: marked skipped on this browser, and shown as skipped from then on, on every page.
 export function skipSetupStep(id: string) {
   writeSkipped(browserStorage(), id);
+  setupChanged();
+}
+
+// Takes a skip back, so a step chosen by mistake counts again.
+export function unskipSetupStep(id: string) {
+  clearSkipped(browserStorage(), id);
   setupChanged();
 }
 
@@ -41,12 +57,12 @@ function useSteps(): SetupStep[] | null {
   const [steps, setSteps] = useState<SetupStep[] | null>(null);
   useEffect(() => {
     let live = true;
-    const read = () => load().then((s) => live && setSteps(s));
-    read();
-    listeners.add(read);
+    const refresh = () => cached().then((s) => live && setSteps(s));
+    refresh();
+    listeners.add(refresh);
     return () => {
       live = false;
-      listeners.delete(read);
+      listeners.delete(refresh);
     };
   }, []);
   return steps;
@@ -88,20 +104,25 @@ export function SetupChecklist() {
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-bold">
                 {s.title}
-                <span className={`badge ${s.done || s.skippable ? "bg-ink/10 text-ink" : "bg-signal-deep text-paper"}`}>
-                  {s.done ? "Done" : s.skipped ? "Skipped" : s.skippable ? "Optional" : "Needs setup"}
+                <span className={`badge ${s.done || s.skipped || (s.skippable && !s.required) ? "bg-ink/10 text-ink" : "bg-signal-deep text-paper"}`}>
+                  {s.done ? "Done" : s.skipped ? "Skipped" : s.skippable && !s.required ? "Optional" : "Needs setup"}
                 </span>
               </p>
               <p className="text-sm text-ink-soft">{s.text}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {s.skippable && !s.done && !s.skipped && (
-                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Skip: ${s.title}`} onClick={() => skipSetupStep(s.id)}>
-                  Skip
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Skip: ${s.title}`} title={s.skipLabel ? "Skips this step on this browser" : undefined} onClick={() => skipSetupStep(s.id)}>
+                  {s.skipLabel ?? "Skip"}
                 </button>
               )}
-              <Link href={s.href} className="btn btn-secondary btn-sm" aria-label={`${s.done || s.skipped ? "Open" : "Set up"}: ${s.title}`}>
-                {s.done || s.skipped ? "Open" : "Set up"}
+              {s.skippable && !s.done && s.skipped && (
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Undo skip: ${s.title}`} onClick={() => unskipSetupStep(s.id)}>
+                  Undo
+                </button>
+              )}
+              <Link href={s.href} className="btn btn-secondary btn-sm" aria-label={`${s.action ?? (s.done || s.skipped ? "Open" : "Set up")}: ${s.title}`}>
+                {s.action ?? (s.done || s.skipped ? "Open" : "Set up")}
               </Link>
             </div>
           </li>

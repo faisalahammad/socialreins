@@ -223,6 +223,7 @@ export function parseStorageBytes(text: string): number | null | "invalid" {
 export type SignupMode = "open" | "closed" | "domains";
 // `source`: "env" while the rules still come from the server's environment, "saved" once saved here.
 export type SignupSettings = { mode: SignupMode; domains: string[]; source: "env" | "saved" };
+export const SIGNUP_PATH = "/admin/settings";
 export const getSignupSettings = () => api<SignupSettings>("/v1/admin/settings/signup");
 // Needs a sign-in from the last 10 minutes, else brain answers reauth_required.
 export const saveSignupSettings = (mode: SignupMode, domains: string[]) =>

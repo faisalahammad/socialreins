@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AdminList, ServerSettings, SocialApp } from "@/lib/admin";
-import { readSkipped, setupLeft, setupSteps, SKIPPED_KEY, writeSkipped } from "@/lib/setup";
+import type { AdminList, ServerSettings, SignupSettings, SocialApp } from "@/lib/admin";
+import { clearSkipped, readSkipped, setupLeft, setupSteps, SKIPPED_KEY, writeSkipped } from "@/lib/setup";
 
 const named: AdminList = { admins: [{ email: "boss@example.com", source: "saved", removable: true }], notice: null };
 const firstUser: AdminList = { admins: [{ email: "first@example.com", source: "first_user", removable: false }], notice: "first_user" };
@@ -30,24 +30,27 @@ const mail = (provider: "resend" | "smtp" | "log", storage: "bucket" | "disk" = 
 
 describe("set up your server", () => {
   it("lists the steps in order, each with the page that does it", () => {
-    const steps = setupSteps(firstUser, [app(false)], mail("log"));
+    const steps = setupSteps(firstUser, [app(false)], mail("log"), [], { signup: signup("env") });
     expect(steps.map((s) => [s.id, s.href, s.required])).toEqual([
       ["admins", "/admin/admins", true],
+      ["signup", "/admin/settings", true],
       ["email", "/admin/settings/email", true],
       ["apps", "/admin/settings/apps", true],
       ["storage", "/admin/settings/storage", false],
       ["ai", "/admin/settings/ai", false],
       ["site", "/admin/settings/site", false],
+      ["backup", "/docs/self-hosted/operate", false],
       ["monitoring", "/admin/settings/monitoring", false],
     ]);
   });
 
   it("counts a step done once an admin is named, mail is set up and a network has an app", () => {
-    expect(setupSteps(firstUser, [app(false)], mail("log")).map((s) => s.done)).toEqual([false, false, false, false, false, false, false]);
-    expect(setupSteps(named, [app(false)], mail("log")).map((s) => s.done)).toEqual([true, false, false, false, false, false, false]);
-    expect(setupSteps(firstUser, [app(false)], mail("resend")).map((s) => s.done)).toEqual([false, true, false, false, false, false, false]);
-    expect(setupSteps(firstUser, [app(true), app(false)], mail("smtp")).map((s) => s.done)).toEqual([false, true, true, false, false, false, false]);
-    expect(setupSteps(named, [app(true)], mail("resend")).map((s) => s.done)).toEqual([true, true, true, false, false, false, false]);
+    const doneIds = (steps: ReturnType<typeof setupSteps>) => steps.filter((s) => s.done).map((s) => s.id);
+    expect(doneIds(setupSteps(firstUser, [app(false)], mail("log")))).toEqual([]);
+    expect(doneIds(setupSteps(named, [app(false)], mail("log")))).toEqual(["admins"]);
+    expect(doneIds(setupSteps(firstUser, [app(false)], mail("resend")))).toEqual(["email"]);
+    expect(doneIds(setupSteps(firstUser, [app(true), app(false)], mail("smtp")))).toEqual(["email", "apps"]);
+    expect(doneIds(setupSteps(named, [app(true)], mail("resend")))).toEqual(["admins", "email", "apps"]);
   });
 
   it("counts media storage done once a bucket is in use, and never requires it", () => {
@@ -101,5 +104,81 @@ describe("set up your server", () => {
     expect(readSkipped(broken)).toEqual([]);
     expect(writeSkipped(broken, "monitoring")).toEqual(["monitoring"]);
     expect(readSkipped(null)).toEqual([]);
+  });
+});
+
+
+const signup = (source: "env" | "saved"): SignupSettings => ({ mode: "closed", domains: [], source });
+const step = (steps: ReturnType<typeof setupSteps>, id: string) => steps.find((s) => s.id === id)!;
+
+describe("a network counts as set up when an account is connected, or the admin needs no app (S5)", () => {
+  it("is done once any account is connected, with or without an app saved here", () => {
+    expect(step(setupSteps(named, [app(false)], mail("resend"), [], { accounts: 1 }), "apps")).toMatchObject({ done: true, required: true });
+    expect(step(setupSteps(named, [app(false)], mail("resend"), [], { accounts: 0 }), "apps").done).toBe(false);
+    expect(step(setupSteps(named, [app(false)], mail("resend"), [], { accounts: null }), "apps").done).toBe(false);
+    expect(step(setupSteps(named, [app(false)], mail("resend")), "apps").done).toBe(false);
+  });
+
+  it("can be ticked 'I only use networks that need no app', and then stops counting", () => {
+    const open = step(setupSteps(named, [app(false)], mail("resend")), "apps");
+    expect(open).toMatchObject({ skippable: true, skipped: false, skipLabel: "I only use networks that need no app" });
+    expect(open.text).toMatch(/Bluesky, Mastodon and Telegram/);
+    const ticked = setupSteps(named, [app(false)], mail("resend"), ["apps"]);
+    expect(step(ticked, "apps")).toMatchObject({ done: false, skipped: true });
+    expect(setupLeft(ticked)).toEqual([]);
+  });
+});
+
+describe("email can be skipped for a private trial that only uses the log", () => {
+  it("offers 'I only use the log' and stops counting the step once it is chosen", () => {
+    expect(step(setupSteps(named, [app(true)], mail("log")), "email")).toMatchObject({ required: true, skippable: true, skipped: false, skipLabel: "I only use the log" });
+    expect(setupLeft(setupSteps(named, [app(true)], mail("log"))).map((s) => s.id)).toEqual(["email"]);
+    expect(setupLeft(setupSteps(named, [app(true)], mail("log"), ["email"]))).toEqual([]);
+  });
+
+  it("does not hide the admins step: naming who runs the server stays required", () => {
+    expect(step(setupSteps(firstUser, [app(true)], mail("resend"), ["email", "apps", "admins"]), "admins").skippable).toBeFalsy();
+    expect(setupLeft(setupSteps(firstUser, [app(true)], mail("resend"), ["admins"])).map((s) => s.id)).toEqual(["admins"]);
+  });
+});
+
+describe("decide who can sign up", () => {
+  it("is a required step after the admins, done once a policy is saved, and left out when brain would not say", () => {
+    const ids = (steps: ReturnType<typeof setupSteps>) => steps.map((s) => s.id);
+    const open = setupSteps(named, [app(true)], mail("resend"), [], { signup: signup("env") });
+    expect(ids(open).slice(0, 3)).toEqual(["admins", "signup", "email"]);
+    expect(step(open, "signup")).toMatchObject({ title: "Decide who can sign up", href: "/admin/settings", required: true, done: false, skippable: true, skipLabel: "My .env already decides this" });
+    expect(step(setupSteps(named, [app(true)], mail("resend"), [], { signup: signup("saved") }), "signup").done).toBe(true);
+    expect(ids(setupSteps(named, [app(true)], mail("resend"), [], { signup: null }))).not.toContain("signup");
+    expect(ids(setupSteps(named, [app(true)], mail("resend")))).not.toContain("signup");
+  });
+
+  it("keeps the banner up until it is saved or skipped", () => {
+    const left = (skipped: string[], source: "env" | "saved") => setupLeft(setupSteps(named, [app(true)], mail("resend"), skipped, { signup: signup(source) })).map((s) => s.id);
+    expect(left([], "env")).toEqual(["signup"]);
+    expect(left([], "saved")).toEqual([]);
+    expect(left(["signup"], "env")).toEqual([]);
+  });
+});
+
+describe("back up your server", () => {
+  it("is an optional step that opens the Operate guide, can be skipped, and is never counted", () => {
+    const backup = step(setupSteps(named, [app(true)], mail("resend")), "backup");
+    expect(backup).toMatchObject({ title: "Back up your server", href: "/docs/self-hosted/operate", required: false, skippable: true, skipped: false, done: false, skipLabel: "I already back up" });
+    expect(backup.text).toMatch(/restore/i);
+    expect(step(setupSteps(named, [app(true)], mail("resend"), ["backup"]), "backup").skipped).toBe(true);
+    expect(setupLeft(setupSteps(firstUser, [app(false)], mail("log"))).map((s) => s.id)).not.toContain("backup");
+  });
+});
+
+describe("skipping is remembered across pages", () => {
+  it("adds and removes a step without touching the others", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    writeSkipped(storage, "email");
+    writeSkipped(storage, "apps");
+    expect(clearSkipped(storage, "email")).toEqual(["apps"]);
+    expect(readSkipped(storage)).toEqual(["apps"]);
+    expect(clearSkipped(storage, "nothing")).toEqual(["apps"]);
   });
 });
