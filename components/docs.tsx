@@ -103,20 +103,27 @@ function Start({ mode }: { mode: Mode }) {
         No server of your own? <a href="https://railway.com/new/template/socialreins" className={link} rel="noopener">Deploy SocialReins on Railway</a> starts Postgres, brain and web from the release images and asks for one value, your email. Web is the only public address and passes brain&apos;s paths on over Railway&apos;s private network (<C>BRAIN_PROXY_URL</C>), so sign-in works on the default Railway address with nothing else to set up. A custom domain is optional: add it to web and set <C>BRAIN_URL</C> on web, and <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, to it. Railway domains are routing changes and do not update service variables, so do that before removing the default address: brain puts <C>BRAIN_URL</C> in emailed sign-in links, and a stale one keeps sending new links to the deleted host. The rest of this guide covers Docker Compose.
       </p>
       <h2>1. Get the files</h2>
-      <Code>{`git clone --recurse-submodules ${repo}\ncd socialreins && cp .env.example .env`}</Code>
-      <h2>2. Edit .env</h2>
+      <Code>{`git clone --recurse-submodules ${repo}\ncd socialreins`}</Code>
+      <h2>2. Write .env</h2>
+      <Code>sh scripts/init.sh</Code>
+      <p>
+        It makes <C>.env</C> from <C>.env.example</C> with a generated database password and encryption key, asks for your email and the two addresses, never prints a secret and never overwrites an existing <C>.env</C>. Doing it by hand (<C>cp .env.example .env</C>), set:
+      </p>
       <ul>
         <li>
-          <C>POSTGRES_PASSWORD</C>: a long random value, for example from <C>openssl rand -hex 24</C>.
+          <C>POSTGRES_PASSWORD</C>: a long random value, for example from <C>openssl rand -hex 24</C>. Docker Compose refuses to start while it is empty.
         </li>
         <li>
           <C>ENCRYPTION_KEY</C>: from <C>openssl rand -base64 32</C>. It encrypts the tokens of your connected accounts, so back it up together with the database.
         </li>
         <li>
+          <C>OWNER_EMAIL</C>: your email. That account is the server&apos;s admin, and Docker Compose refuses to start without it.
+        </li>
+        <li>
           <C>WEB_URL</C> and <C>BRAIN_URL</C>: where people will reach the app and the API. The defaults, <C>http://localhost:3000</C> and <C>http://localhost:8080</C>, work on your own machine.
         </li>
         <li>
-          For a personal install, set <C>REGISTRATION_DISABLED=true</C> and <C>OWNER_EMAIL</C> to your email, so only you and the people you invite can sign up. Without <C>OWNER_EMAIL</C> or <C>ADMIN_EMAILS</C>, the first account to sign up is the admin, until you name admins in the Admin console (Admins).
+          For a personal install, also set <C>REGISTRATION_DISABLED=true</C>, so only you and the people you invite can sign up. You can name more admins in the Admin console (Admins).
         </li>
       </ul>
       <h2>3. Start it</h2>
@@ -226,9 +233,9 @@ function Start({ mode }: { mode: Mode }) {
         These stay in <C>.env</C> because brain needs them before it can read the database: <C>DATABASE_URL</C>, <C>ENCRYPTION_KEY</C>, <C>BRAIN_URL</C>, <C>WEB_URL</C>, <C>PORT</C>, <C>TRUST_PROXY</C> and the database limits.
       </p>
       <h2>Update or remove</h2>
-      <Code>docker compose pull && docker compose up -d</Code>
+      <Code>git pull && docker compose pull && docker compose up -d</Code>
       <p>
-        Updates only move the database forward and are safe to run again. To remove everything, your data included, run <C>docker compose down -v</C>. The{" "}
+        Back up the database and <C>.env</C> first. <C>git pull</C> moves the image tag (<C>SOCIALREINS_VERSION</C>, the newest release your checkout knows unless you set it in <C>.env</C>) and the compose file along with it. Updates only move the database forward and are safe to run again, but going back to an older release means restoring the backup. Uploaded media is kept in the <C>media</C> volume: keep it, or use a bucket (Admin console, Storage). brain waits up to two minutes for posts in flight when it stops. To remove everything, your data included, run <C>docker compose down -v</C>. The{" "}
         <a href={`${repo}#self-host`} target="_blank" rel="noopener noreferrer" className={link}>
           README
         </a>{" "}

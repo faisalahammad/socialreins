@@ -311,13 +311,12 @@ export function SelfHosting() {
       <p>
         SocialReins runs as three containers: Postgres, brain (the Rust API) and web (the Next.js site and app). You
         need Docker with Docker Compose. The published images support <C>linux/amd64</C> and <C>linux/arm64</C>. The
-        quick start is a clone, a settings file and one command:
+        quick start is a clone, a script that writes the settings file and one command:
       </p>
       {/* A phone cannot show the commands whole, so the block scrolls: it takes focus to be reachable by keyboard. */}
       <pre tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-sm leading-relaxed text-paper">
         <code>{`git clone --recurse-submodules https://github.com/socialreins/socialreins
-cd socialreins && cp .env.example .env
-# edit .env: POSTGRES_PASSWORD, ENCRYPTION_KEY, BRAIN_URL, WEB_URL
+cd socialreins && sh scripts/init.sh   # writes .env: generated secrets, your email, the two addresses
 docker compose up -d`}</code>
       </pre>
       <p>
@@ -326,9 +325,18 @@ docker compose up -d`}</code>
       </p>
 
       <h2>Settings you cannot skip</h2>
+      <p>
+        <C>sh scripts/init.sh</C> fills in the first three below and asks for the fourth; by hand, copy{" "}
+        <C>.env.example</C> to <C>.env</C> and set them yourself. Docker Compose refuses to start while the database
+        password or the owner email is empty.
+      </p>
       <ul>
         <li>
           <C>POSTGRES_PASSWORD</C>: a long random value. <C>openssl rand -hex 24</C> is enough.
+        </li>
+        <li>
+          <C>OWNER_EMAIL</C>: your email. That account is the server&apos;s admin. Without it, whoever signs up first
+          owns the install.
         </li>
         <li>
           <C>ENCRYPTION_KEY</C>: encrypts the connected accounts&apos; tokens and app passwords. brain refuses to start
@@ -411,8 +419,9 @@ docker compose up -d`}</code>
       </p>
       <p>
         To upgrade, pull the new images and start the containers again. Migrations only move forward and are safe to
-        rerun. <C>SOCIALREINS_VERSION</C> chooses the image tag: <C>main</C>, <C>latest</C> or a release such as{" "}
-        <C>v0.1.0</C>. <C>docker compose down -v</C> removes everything, data included, so keep it for the day you
+        rerun. Pull the repo first (<C>git pull</C>): <C>SOCIALREINS_VERSION</C> chooses the image tag and, unset, is the
+        newest release your checkout knows. Set it to pin one: a release such as <C>v0.4.1</C>, <C>latest</C> or{" "}
+        <C>main</C> (unreleased work). <C>docker compose down -v</C> removes everything, data included, so keep it for the day you
         really mean it.
       </p>
 

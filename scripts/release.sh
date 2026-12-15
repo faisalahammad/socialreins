@@ -8,6 +8,11 @@
 # Run it on a clean, up-to-date `main` of this repo, after the submodule bump has been merged
 # (`git submodule update --remote brain`, commit, pull request). Brain is tagged first because
 # image.yml refuses a web tag whose pinned brain commit is not the commit of the brain tag.
+#
+# After it tags, it moves the compose install's default image tag (SOCIALREINS_VERSION in
+# docker-compose.yml and .env.example) to the new release, on a branch with a pull request
+# (scripts/bump-default-version.sh). Merge that pull request once the image workflows have published
+# both images, or `docker compose up` on main would ask for tags that do not exist yet.
 set -euo pipefail
 
 version="${1:?usage: scripts/release.sh X.Y.Z brain-notes.md web-notes.md [--publish]}"
@@ -38,9 +43,23 @@ state="$(gh api "repos/$brain_repo/commits/$pinned/check-runs" -q '[.check_runs[
 live="$(curl -fsS https://brain.socialreins.com/version | sed -E 's/.*"commit":"([0-9a-f]+)".*/\1/')"
 [ "$live" = "$pinned" ] || echo "release: warning, production brain is ${live:0:7}, not ${pinned:0:7}" >&2
 
+bump_branch="release-default-$tag"
 echo "release $tag: brain ${pinned:0:7} (pinned here), web $(git rev-parse --short HEAD)"
-[ "$publish" = "--publish" ] || { echo "checks pass; add --publish to tag both"; exit 0; }
+[ "$publish" = "--publish" ] || {
+  echo "checks pass; add --publish to tag both"
+  echo "it would then bump the compose default image tag to $tag on branch $bump_branch and open a pull request"
+  exit 0
+}
 
 gh release create "$tag" --repo "$brain_repo" --target "$pinned" --title "$tag" --notes-file "$brain_notes"
 gh release create "$tag" --repo "$web_repo" --target "$(git rev-parse HEAD)" --title "$tag" --notes-file "$web_notes"
 echo "tagged $tag on both. Wait for the image workflows, then bump the Railway template to $tag."
+
+git switch -c "$bump_branch"
+sh scripts/bump-default-version.sh "$tag"
+git add -- docker-compose.yml .env.example
+git commit -q -m "Compose installs default to $tag"
+git push -u origin "$bump_branch"
+gh pr create --repo "$web_repo" --base main --head "$bump_branch" --title "Compose installs default to $tag" \
+  --body "The default image tag of docker-compose.yml and .env.example, moved to $tag by scripts/release.sh. Merge it after the image workflows have published ghcr.io/socialreins/brain:$tag and ghcr.io/socialreins/web:$tag."
+echo "opened the pull request that moves the compose default to $tag: merge it once both images exist."

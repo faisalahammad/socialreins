@@ -1,0 +1,12 @@
+# One public address: only web is published, and it passes brain's paths (/v1, /auth, /mcp, /connect, /webhooks,
+# /media and a few more) on to brain over the private network. Use it with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.single-address.yml up -d
+# Set BRAIN_URL and WEB_URL in .env to web's public address (https://app.example.com), and send the one hostname
+# to 127.0.0.1:3000 from your reverse proxy. brain has no host port any more, so nothing reaches it around web.
+# `!reset` needs Docker Compose 2.24.4 or newer.
+services:
+  brain:
+    ports: !reset []
+  web:
+    environment:
+      BRAIN_PROXY_URL: ${BRAIN_PROXY_URL:-http://brain:8080}

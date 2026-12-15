@@ -26,8 +26,10 @@ cd socialreins
 ```
 
 `brain/` is the API server, written in Rust, included as a git submodule of
-[socialreins/brain](https://github.com/socialreins/brain). Update it with
-`git submodule update --remote brain`. Already cloned without it? Run `git submodule update --init`.
+[socialreins/brain](https://github.com/socialreins/brain), pinned to the commit this repo was released with.
+Update both together with `git pull && git submodule update --init`: that moves `brain/` to its pin, which
+`git submodule update --remote brain` would not (it jumps to brain's newest commit, a version this repo has not
+been tested with). Already cloned without it? Run `git submodule update --init`.
 
 ## Self-host
 
@@ -53,21 +55,29 @@ To connect an AI assistant to a running install: in the app open Developers, API
 
 ### Quick start
 
-1. Get the repo and the settings template:
+1. Get the repo:
 
    ```sh
    git clone --recurse-submodules https://github.com/socialreins/socialreins
-   cd socialreins && cp .env.example .env
+   cd socialreins
    ```
 
-2. Edit `.env`: set `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `ENCRYPTION_KEY`
-   (`openssl rand -base64 32`; it encrypts connected accounts' tokens, so back it up with the
-   database), and `BRAIN_URL` and
-   `WEB_URL` to where people will reach brain and web. The defaults
-   (`http://localhost:8080` and `http://localhost:3000`) work on your own machine. For a
-   personal install, set `REGISTRATION_DISABLED=true` and `OWNER_EMAIL` to your email, so
-   nobody but you (and people you invite) can sign up. Without `OWNER_EMAIL`, whoever signs up
-   first owns the install.
+2. Write `.env`:
+
+   ```sh
+   sh scripts/init.sh
+   ```
+
+   It makes `.env` from `.env.example` with a generated `POSTGRES_PASSWORD` and `ENCRYPTION_KEY`
+   (the key encrypts connected accounts' tokens, so back `.env` up with the database), asks for
+   your email (`OWNER_EMAIL`, the server's admin) and for `WEB_URL` and `BRAIN_URL`, where people
+   will reach web and brain (the defaults, `http://localhost:3000` and `http://localhost:8080`,
+   work on your own machine), and never prints a secret or overwrites an existing `.env`. It needs
+   only `openssl`, or `head`, `od` and `base64`. To do it by hand, `cp .env.example .env` and fill in
+   what it marks REQUIRED: `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `ENCRYPTION_KEY`
+   (`openssl rand -base64 32`) and `OWNER_EMAIL`. `docker compose` refuses to start while
+   `POSTGRES_PASSWORD` or `OWNER_EMAIL` is empty. For a personal install, also set
+   `REGISTRATION_DISABLED=true`, so nobody but you (and people you invite) can sign up.
 3. Start it:
 
    ```sh
@@ -92,27 +102,57 @@ To connect an AI assistant to a running install: in the app open Developers, API
    start rather than put sign-in links in its log by surprise. Error tracking is off by default: nothing is sent anywhere
    unless you set a DSN in the Admin console (Settings, Error tracking, no rebuild needed) or in `SENTRY_DSN`.
 
-Upgrade: `docker compose pull && docker compose up -d`. Installs from before `ENCRYPTION_KEY`
-existed: add it to `.env` first, or brain will not start. Migrations only move forward and are
-safe to rerun. `SOCIALREINS_VERSION` picks the image tag: `main` (the default, follows the main
-branch), `latest` (the newest release) or a release such as `v0.1.0`.
+Upgrade: back up the database and `.env` first, then `git pull && docker compose pull && docker compose up -d`.
+Migrations only move forward and are safe to rerun, but going back to an older release means restoring
+the backup. The images default to the newest release your checkout knows (`SOCIALREINS_VERSION` in
+`docker-compose.yml`, which `git pull` moves with each release), so `docker compose pull` alone
+pulls the same release again. Set `SOCIALREINS_VERSION` in `.env` to pin another: a release such as
+`v0.4.1`, `latest` (the newest release) or `main` (the newest work, unreleased). Compose now refuses to
+start without `OWNER_EMAIL`: an install made before that needs it added to `.env` (the first
+admin; without one whoever signed up first owns the install). Installs from before `ENCRYPTION_KEY` existed:
+add it to `.env` first, or brain will not start.
+
+**Uploaded media lives in the `media` volume** (`/var/lib/brain/media` in the brain container). Keep it between
+restarts and upgrades, and back it up with the database: a draft, scheduled or queued post that names
+an uploaded file needs it at publish time, and a post whose file is gone fails with a 404. Remove the
+volume only on purpose (`docker compose down -v` does). With a bucket (Admin console, Storage; Cloudflare R2,
+S3 or any S3-compatible service) nothing is kept on the server's disk.
+
+brain waits up to two minutes for posts in flight when it is stopped (`stop_grace_period: 150s`), so
+`docker compose up -d` can take that long to replace it. web has a health check; brain has none, because its image has
+neither `curl` nor `wget`, so `docker compose ps` shows brain as running, not as healthy.
 
 Remove everything, data included: `docker compose down -v`.
 
-To build brain from the `brain/` submodule instead of pulling its image:
-`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+To build brain from the `brain/` submodule and web from this folder instead of pulling their images:
+`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`. To update a source
+build: `git pull && git submodule update --init`, then the same command.
 
 ### Domains and the reverse proxy
 
 The ports are published on `127.0.0.1` only. For a public install, put a reverse proxy with
-TLS in front (Caddy, nginx, Traefik) and send one hostname to each port, for example:
+TLS in front (Caddy, nginx, Traefik). Two ways:
+
+**One address (simplest).** Web passes brain's paths on over the private network, so one hostname
+serves both and sign-in needs no second domain. Add the override file, which publishes only web
+(brain gets no host port) and sets `BRAIN_PROXY_URL=http://brain:8080`:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.single-address.yml up -d
+```
+
+Set `BRAIN_URL` and `WEB_URL` in `.env` to the same public address (`https://app.example.com`) and send
+that hostname to `127.0.0.1:3000`. It needs Docker Compose 2.24.4 or newer. With a source build, add the
+build file too: `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.single-address.yml`.
+
+**Two addresses.** One hostname for each port, for example:
 
 | Host | Proxies to | `.env` |
 |---|---|---|
 | `app.example.com` | `127.0.0.1:3000` (web) | `WEB_URL=https://app.example.com` |
 | `api.example.com` | `127.0.0.1:8080` (brain) | `BRAIN_URL=https://api.example.com` |
 
-web and brain must sit on the same registrable domain: `example.com` here (web on
+In this mode web and brain must sit on the same registrable domain: `example.com` here (web on
 `example.com` with brain on `api.example.com` works too). The session cookie lives on brain's host with
 `SameSite=Lax`, so the browser only sends it from a web page on the same site. Two unrelated
 domains, or a public suffix such as two `*.up.railway.app` hosts, will not keep you signed in.

@@ -20,8 +20,7 @@ const features: { title: string; body: string; href: string; pill?: string }[] =
 ];
 
 const compose = `git clone --recurse-submodules https://github.com/socialreins/socialreins
-cd socialreins && cp .env.example .env
-# edit .env: POSTGRES_PASSWORD, BRAIN_URL, WEB_URL
+cd socialreins && sh scripts/init.sh   # writes .env: generated secrets, your email, the two addresses
 docker compose up -d`;
 
 export const metadata: Metadata = pageMetadata("/");

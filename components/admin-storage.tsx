@@ -9,8 +9,11 @@ export function AdminStorage() {
       group="storage"
       intro={
         <>
-          Pictures and videos for your posts are kept here while a post publishes. By default they go on the server&apos;s own disk, which is fine
-          when the disk is kept between restarts. If it is not (Railway, for one), or you want them elsewhere, use a bucket.
+          Pictures and videos you upload for your posts are kept here until the posts that use them are published. By default they go on the
+          server&apos;s own disk, and that works only if the disk is kept between restarts and upgrades (with docker compose, the{" "}
+          <span className="font-mono">media</span> volume; on Railway, a volume on the brain service). If it is lost, a post that names an
+          uploaded file fails with a 404 when it goes out. A bucket (Cloudflare R2, Amazon S3 or any S3-compatible service) has no such
+          risk.
         </>
       }
       badge={(g) => (g.provider === "bucket" ? { text: "Using a bucket", on: true } : { text: "Using the server's disk", on: false })}

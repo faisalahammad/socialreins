@@ -1,7 +1,8 @@
 # Self-host SocialReins: Postgres, brain (API) and web. See README "Self-host".
-#   cp .env.example .env   # set POSTGRES_PASSWORD, BRAIN_URL and WEB_URL
+#   sh scripts/init.sh     # writes .env with generated secrets (or: cp .env.example .env, then fill it in)
 #   docker compose up -d
-# Upgrade: docker compose pull && docker compose up -d (brain migrates on start).
+# Upgrade: git pull && docker compose pull && docker compose up -d (brain migrates on start).
+# One public address instead of two: add -f docker-compose.single-address.yml (README "Domains and the reverse proxy").
 services:
   postgres:
     # postgres:17 is PostgreSQL 17.12 on Debian trixie (built 2026-11-24). The digest is the
@@ -10,7 +11,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: socialreins
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Blank in .env.example on purpose: compose cannot compare values, so an unedited copy stops here.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (sh scripts/init.sh makes one)}
       POSTGRES_DB: socialreins
     volumes: [postgres:/var/lib/postgresql/data]
     healthcheck:
@@ -20,24 +22,51 @@ services:
       retries: 20
 
   brain:
-    image: ghcr.io/socialreins/brain:${SOCIALREINS_VERSION:-main}
+    # SOCIALREINS_VERSION is the image tag. Left unset it is the newest release this checkout knows
+    # (scripts/release.sh moves it with each release): git pull, then pull the images, to upgrade.
+    image: ghcr.io/socialreins/brain:${SOCIALREINS_VERSION:-v0.4.1}
     restart: unless-stopped
+    # brain waits up to PUBLISH_DRAIN_SECONDS (120 by default) for posts in flight when it is stopped.
+    # Compose's own 10 seconds would kill it mid-publish.
+    stop_grace_period: 150s
     env_file: .env
     environment:
       DATABASE_URL: postgres://socialreins:${POSTGRES_PASSWORD}@postgres:5432/socialreins
+      # The first admin. Without it, whoever signs up first owns the install.
+      OWNER_EMAIL: ${OWNER_EMAIL:?set OWNER_EMAIL in .env to your email (sh scripts/init.sh asks for it)}
+    volumes:
+      # Uploaded pictures and videos stay here for as long as a draft, scheduled or queued post names
+      # them. Without a volume every `up -d` that recreates the container deletes them, and publishing a
+      # post that names one fails with 404. The first start copies the image's folder, owned by brain's user.
+      - media:/var/lib/brain/media
     depends_on:
       postgres:
         condition: service_healthy
+    # No healthcheck: the image has neither curl nor wget. web therefore waits for brain to start, not to be ready.
     ports: ["127.0.0.1:${BRAIN_PORT:-8080}:8080"]
 
   web:
-    image: ghcr.io/socialreins/web:${SOCIALREINS_VERSION:-main}
+    image: ghcr.io/socialreins/web:${SOCIALREINS_VERSION:-v0.4.1}
     restart: unless-stopped
     environment:
       BRAIN_URL: ${BRAIN_URL:-http://localhost:8080}
+      # One address instead of two (docker-compose.single-address.yml sets it): brain's private address.
+      BRAIN_PROXY_URL: ${BRAIN_PROXY_URL:-}
+      # The same value as brain's WEB_SERVER_KEY (openssl rand -hex 32), so web's own reads do not use up brain's per-IP limit.
+      WEB_SERVER_KEY: ${WEB_SERVER_KEY:-}
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+      GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
+      STATUS_URL: ${STATUS_URL:-}
     depends_on: [brain]
+    healthcheck:
+      # The image is node:alpine: no curl or wget, so node asks for the home page.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
 
 volumes:
   postgres:
+  media:

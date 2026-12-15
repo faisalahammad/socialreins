@@ -1,5 +1,9 @@
-# Build brain from the ./brain submodule instead of pulling its image. See README "Self-host".
+# Build brain (from the ./brain submodule) and web (from this folder) instead of pulling their images.
+# See README "Self-host".
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# Add -f docker-compose.single-address.yml after these two for one public address.
 services:
   brain:
     build: ./brain
+  web:
+    build: .
