@@ -215,6 +215,9 @@ export type Post = {
   labels?: Label[];
   // What a client said on a review link (lib/review.ts), while it still matches the post; null once the post was edited. Advice only.
   client_review?: ClientReview | null;
+  // Why a draft, scheduled or queued post would not send its video from Google Drive, said before its time: `source_disconnected` (the team's
+  // connection was removed or is another account's) or `source_broken` (Google refused it). Absent from a brain before Google Drive.
+  media_warnings?: { code: "source_disconnected" | "source_broken"; provider: string; detail: string }[];
 };
 // brain's repeat rule: every `interval` (1 to 12) days, weeks or months, until a date (YYYY-MM-DD), for
 // `remaining` (1 to 100) more posts, or for good when both are null. When the post goes out brain schedules

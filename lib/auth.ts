@@ -400,6 +400,13 @@ export const codes = [
   "invalid_verdict",
   "invalid_schedule",
   "plan_limit_learn_schedule",
+  // /v1/team/media-drive (Google Drive for media).
+  "google_drive_incomplete",
+  "drive_not_offered",
+  "drive_unavailable",
+  "drive_unreachable",
+  "invalid_file",
+  "media_source_unreadable",
 ] as const;
 export type Failure = (typeof codes)[number] | "rate_limited" | "signed_out" | "timeout" | "error";
 export type Passkey = { id: string; name: string; created_at: string; last_used_at: string | null };
@@ -545,6 +552,25 @@ async function once<T>(path: string, method: string, body: unknown, ms: number):
     return caught(e);
   }
 }
+
+// `api` for a call whose refusal says why in a plain sentence (`detail`) that is shown as it is. A refusal comes back as `{ failure, detail }`.
+export type Refused = { failure: Failure; detail: string | null };
+export async function apiDetail<T>(path: string, method = "GET", body?: unknown, ms = TIMEOUT_MS): Promise<T | Refused> {
+  try {
+    const init = body === undefined ? opts({ method, signal: AbortSignal.timeout(ms) }) : send(method, body, ms);
+    const res = await fetch(`${apiUrl}${path}`, init);
+    if (res.ok) return (await res.json()) as T;
+    const said = await res
+      .clone()
+      .json()
+      .then((b: { detail?: unknown }) => (typeof b?.detail === "string" ? b.detail : null))
+      .catch(() => null);
+    return { failure: await failure(res), detail: said };
+  } catch (e) {
+    return { failure: caught(e), detail: null };
+  }
+}
+export const isRefused = (r: unknown): r is Refused => typeof r === "object" && r !== null && "failure" in r;
 
 export type SignupMode = "open" | "closed" | "domains";
 export type Providers = { google: boolean; turnstileSiteKey: string | null; signup: SignupMode | null; mail: boolean | null };

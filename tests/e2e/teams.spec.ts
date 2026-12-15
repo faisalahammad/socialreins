@@ -520,7 +520,7 @@ test("each menu has its own tabs, each tab its own address, and Back goes to the
   await page.goto("/team");
   // Team holds the team's own pages, Danger zone last; Accounts is not one of them.
   const tabs = page.getByRole("navigation", { name: "Team" });
-  await expect(tabs.getByRole("link")).toHaveText(["General", "Members", "Plans", "Danger zone"]);
+  await expect(tabs.getByRole("link")).toHaveText(["General", "Members", "Google Drive", "Plans", "Danger zone"]);
   await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   for (const [name, url] of [
     ["Members", "/t/acme22/team/members"],

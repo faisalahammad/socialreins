@@ -19,6 +19,7 @@ export const teamMenus: Record<TeamMenuId, TeamMenu> = {
     tabs: [
       { href: "/team", label: "General", keywords: "settings name address slug rename" },
       { href: "/team/members", label: "Members", keywords: "people invite roles admins" },
+      { href: "/team/drive", label: "Google Drive", manage: true, keywords: "media videos files picker upload" },
       { href: "/billing", label: "Plans", keywords: "billing upgrade subscription pricing" },
       { href: "/team/danger", label: "Danger zone", owner: true, keywords: "delete team remove" },
     ],

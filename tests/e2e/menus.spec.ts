@@ -33,7 +33,7 @@ test("Accounts is a page of its own right after Posts, with no sub-menu and no p
   // Posts, Accounts, Calendar in the Publish group, and Accounts is not under Workspace.
   await expect(nav(page).getByRole("link")).toHaveText(["Home", "Posts", "Accounts", "Calendar", "Lists", "Library", "Analytics"]);
   await page.goto("/t/acme22/team");
-  await expect(tabs(page, "Team")).toHaveText(["General", "Members", "Plans", "Danger zone"]);
+  await expect(tabs(page, "Team")).toHaveText(["General", "Members", "Google Drive", "Plans", "Danger zone"]);
   await expect(page.getByRole("navigation", { name: "Team", exact: true }).getByRole("link", { name: "Accounts" })).toHaveCount(0);
 });
 
@@ -44,7 +44,7 @@ test("Team, Publishing rules and Developers are each a sidebar entry in Workspac
 });
 
 // Each page: its own entry is current, no other is, and only its own menu's tabs are drawn.
-const teamTabs = ["General", "Members", "Plans", "Danger zone"];
+const teamTabs = ["General", "Members", "Google Drive", "Plans", "Danger zone"];
 const ruleTabs = ["Approvals", "Client review", "Link tags", "Labels", "Public pages", "Pause automations", "AI"];
 const developerTabs = ["API tokens", "Webhooks", "Chat alerts"];
 for (const [url, entry, tabNames, current] of [
@@ -76,7 +76,7 @@ for (const [url, entry, tabNames, current] of [
 test("a menu offers a role only what it can open: an admin has no Danger zone, a member has no Developers", async ({ page }) => {
   await brain(page, "admin");
   await page.goto("/t/acme22/team");
-  await expect(tabs(page, "Team")).toHaveText(["General", "Members", "Plans"]);
+  await expect(tabs(page, "Team")).toHaveText(["General", "Members", "Google Drive", "Plans"]);
   await expect(nav(page).getByRole("link", { name: "Publishing rules", exact: true })).toHaveAttribute("href", "/t/acme22/team/approvals");
   await expect(nav(page).getByRole("link", { name: "Developers", exact: true })).toHaveAttribute("href", "/t/acme22/team/tokens");
 

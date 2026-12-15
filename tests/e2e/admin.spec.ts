@@ -172,6 +172,18 @@ const monitoringGroup = (more: Record<string, unknown> = {}, restartPending = fa
   };
 };
 
+// The Google Drive group: the Picker API key (a secret) and the project number, set together; `offered` is what the server tells teams.
+const driveGroup = (more: Record<string, Record<string, unknown>> = {}, configured = false) => ({
+  group: "google_drive",
+  label: "Google Drive for media",
+  help: "Drive.",
+  configured,
+  settings: [
+    mailSetting("google_drive.picker_api_key", "Picker API key", true, "GOOGLE_PICKER_API_KEY", more.key ?? {}),
+    mailSetting("google_drive.app_id", "Project number", false, "GOOGLE_APP_ID", more.app ?? {}),
+  ],
+});
+
 const serverAdmins = [
   { email: "me@example.com", source: "env", removable: false },
   { email: "owner@example.com", source: "owner", removable: false },
@@ -321,7 +333,7 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings, state.siteSettings, state.monitoringSettings] });
+    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings, state.siteSettings, state.monitoringSettings, driveGroup()] });
     if (req.method() === "GET") return route.fulfill({ json: all() });
     const body = req.postDataJSON();
     const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
@@ -1346,6 +1358,17 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 
+test("social apps: Google Drive for media sits under the Google card, with its steps and a status", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/settings/apps");
+  const drive = card(page, "Google Drive for media");
+  await expect(drive.getByTestId("group-status")).toHaveText("Not set up");
+  await expect(drive).toContainText("Picker API key");
+  await expect(drive).toContainText("Project number");
+  await expect(main(page)).toContainText("https://www.googleapis.com/auth/drive.file");
+  await expect(main(page)).toContainText("Google Picker API");
+});
+
 test("social apps: a banner, then a card for each network with its steps, redirect URL and status", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await brain(page);
@@ -1354,7 +1377,7 @@ test("social apps: a banner, then a card for each network with its steps, redire
   await expect(main(page)).toContainText(
     "SocialReins runs without these, but to connect a social account you must create an app on that network and paste its credentials here. Each network needs its own app.",
   );
-  await expect(main(page).getByRole("heading", { level: 2 })).toHaveText(["Facebook and Instagram", "X", "Google (YouTube and sign-in)"]);
+  await expect(main(page).getByRole("heading", { level: 2 })).toHaveText(["Facebook and Instagram", "X", "Google (YouTube and sign-in)", "Google Drive for media"]);
 
   const meta = card(page, "Facebook and Instagram");
   await expect(meta).toContainText("Not set up");

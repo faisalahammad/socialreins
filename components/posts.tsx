@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { TeamLink as Link, useTeamPath } from "@/components/team-link";
+import { MediaWarningBadge } from "@/components/media-warnings";
 import type { Failure } from "@/lib/auth";
 import { listConnections } from "@/lib/connections";
 import { partLabel } from "@/lib/lists";
@@ -66,6 +67,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   trial_reel_unavailable: "Trial reels aren't available yet. Post it as a normal Reel.",
   media_type_not_supported: "A media file is a type this platform doesn't take. Bluesky and X take JPEG, PNG, WebP or GIF images or an MP4 or MOV video, Instagram JPEG, PNG or WebP images or videos, TikTok a video or JPEG, PNG or WebP photos, Pinterest JPEG, PNG or WebP images or one video, Telegram JPEG, PNG or WebP images or MP4 videos, YouTube one MP4 or MOV video, and only LinkedIn takes a PDF.",
   mixed_media: "A video goes on its own on Bluesky, Facebook, LinkedIn, X, TikTok and Pinterest (a PDF on LinkedIn and a GIF on X too): post it without the other images.",
+  media_source_unreadable: "A video from Google Drive can't be read now. Check that it is an MP4 or MOV and that the team's Google Drive is still connected (Team, Google Drive), then pick the video again.",
   media_too_large: "A media file is too large: images of at most 1 MB on Bluesky, 5 MB on X (a GIF 15 MB), a video of at most 50 MB on Telegram, and no file over 100 MB.",
   invalid_cover_type: "The cover image must be a JPEG or PNG (Instagram also takes WebP).",
   alt_text_too_long: "An image's alt text is too long: at most 1000 characters.",
@@ -635,6 +637,7 @@ function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Po
       <ApprovalBadge post={p} />
       <RepeatBadge post={p} />
       <TrialBadge posts={posts} />
+      <MediaWarningBadge posts={posts} />
       {retryAt && (
         <span className="text-xs text-ink-soft" title="Sending again once by itself, after an error that posted nothing">
           Retrying at {retryAt.toLocaleTimeString(undefined, { timeStyle: "short", timeZone: zoneFor(p.social_set_id) })}
@@ -1263,6 +1266,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 </Link>
                 {p.lists.length > 0 && <p className="text-sm font-bold">{p.lists.map(partLabel).join(", ")}</p>}
                 <LabelChips labels={unionLabels(v)} />
+                <MediaWarningBadge posts={v} />
                 {/* Why brain put it back, e.g. it was over an hour late. */}
                 {p.error && <p className="text-sm text-signal-deep">{p.error}</p>}
                 {approvalState(p) && (

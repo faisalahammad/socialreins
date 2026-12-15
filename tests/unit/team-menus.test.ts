@@ -6,7 +6,7 @@ const labels = (menu: keyof typeof teamMenus, role: "owner" | "admin" | "member"
 
 describe("the team's menus", () => {
   it("each holds only its own pages", () => {
-    expect(labels("team", "owner")).toEqual(["General", "Members", "Plans", "Danger zone"]);
+    expect(labels("team", "owner")).toEqual(["General", "Members", "Google Drive", "Plans", "Danger zone"]);
     expect(labels("publishing", "owner")).toEqual(["Approvals", "Client review", "Link tags", "Labels", "Public pages", "Pause automations", "AI"]);
     expect(labels("developers", "owner")).toEqual(["API tokens", "Webhooks", "Chat alerts"]);
   });
@@ -27,7 +27,7 @@ describe("the team's menus", () => {
   });
 
   it("offers an admin the managing pages and a member only what a member can open", () => {
-    expect(labels("team", "admin")).toEqual(["General", "Members", "Plans"]);
+    expect(labels("team", "admin")).toEqual(["General", "Members", "Google Drive", "Plans"]);
     expect(labels("publishing", "admin")).toEqual(labels("publishing", "owner"));
     expect(labels("developers", "admin")).toEqual(["API tokens", "Webhooks", "Chat alerts"]);
     expect(labels("team", "member")).toEqual(["General", "Members", "Plans"]);
@@ -63,12 +63,12 @@ describe("menuCommands, the pages the search lists", () => {
   const pages = (role: "owner" | "admin" | "member") => menuCommands(role).map((c) => `${c.menu} > ${c.label}`);
   it("lists every page of every menu for an owner, each with its menu", () => {
     expect(pages("owner")).toEqual([
-      "Team > General", "Team > Members", "Team > Plans", "Team > Danger zone",
+      "Team > General", "Team > Members", "Team > Google Drive", "Team > Plans", "Team > Danger zone",
       "Publishing rules > Approvals", "Publishing rules > Client review", "Publishing rules > Link tags", "Publishing rules > Labels", "Publishing rules > Public pages", "Publishing rules > Pause automations", "Publishing rules > AI",
       "Developers > API tokens", "Developers > Webhooks", "Developers > Chat alerts",
     ]);
     expect(menuCommands("owner").every((c) => c.group === "Pages" && c.href?.startsWith("/"))).toBe(true);
-    expect(new Set(menuCommands("owner").map((c) => c.id)).size).toBe(14);
+    expect(new Set(menuCommands("owner").map((c) => c.id)).size).toBe(15);
   });
   it("leaves out what a role cannot open", () => {
     expect(pages("admin")).not.toContain("Team > Danger zone");

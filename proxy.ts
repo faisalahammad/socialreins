@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { brainProxyTarget, PROXY_PREFIX } from "@/lib/brain-proxy";
 import { brainUrl } from "@/lib/brain-url";
+import { brainOffersDrive } from "@/lib/drive-runtime";
 import { ingestOrigin } from "@/lib/error-tracking";
 import { runtimeBrowserDsn } from "@/lib/error-tracking-runtime";
 import { gaId } from "@/lib/ga";
@@ -23,16 +24,23 @@ const gaHits = "https://*.google-analytics.com https://*.analytics.google.com ht
 // The value lives in lib/security.ts, shared with the redirect responses in proxy.ts.
 const permissions = permissionsPolicy();
 
+// Google's Picker, for Google Drive for media (components/drive-picker.tsx): its script, and the frames it draws and talks through. Added per
+// request, and only on a team's pages of a server that offers Drive (lib/drive-runtime.ts); no other page and no other server loads anything of Google's.
+const picker = {
+  script: "https://apis.google.com",
+  frame: "https://docs.google.com https://drive.google.com https://content.googleapis.com",
+};
+
 // The CSP is set here, not in next.config headers (fixed at build), because connect-src names brain's origin from BRAIN_URL at run time and script-src needs a fresh nonce per request.
 // 'strict-dynamic' lets the app add Google Analytics and Turnstile after consent without a nonce on those tags; Next.js puts the nonce on its own scripts from the request's CSP header.
 // One image policy for every page: a public page's pictures come from brain (/v1/public/image), never from the author's host.
 // `sentry` is the origin error reports go to, from the DSN in force at run time (lib/error-tracking-runtime.ts): none while error tracking is off.
-const csp = (api: string, ga: boolean, nonce: string, sentry: string | null) =>
+const csp = (api: string, ga: boolean, nonce: string, sentry: string | null, drive: boolean) =>
   [
     "default-src 'self'",
     // Cloudflare Turnstile loads its script and runs its check in a frame (components/turnstile.tsx).
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${turnstile}${ga ? ` ${gaScript}` : ""}${dev ? " 'unsafe-eval'" : ""}`,
-    `frame-src ${turnstile}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${turnstile}${ga ? ` ${gaScript}` : ""}${drive ? ` ${picker.script}` : ""}${dev ? " 'unsafe-eval'" : ""}`,
+    `frame-src ${turnstile}${drive ? ` ${picker.frame}` : ""}`,
     "style-src 'self' 'unsafe-inline'",
     // The footer badges (components/featured-badges.tsx), then Bluesky, Facebook, Instagram, YouTube, X, Pinterest and TikTok avatars; safeAvatar in lib/connections.ts keeps to the same sources.
     // Brain serves what a post's author linked (a public page's picture, GET /v1/public/image), so the reader only ever loads it from us.
@@ -60,7 +68,9 @@ export async function proxy(req: NextRequest) {
   // A fresh, unguessable value for each request; base64 keeps it a single CSP token.
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const sentry = ingestOrigin(await runtimeBrowserDsn());
-  const policy = () => csp(new URL(brainUrl()).origin, gaId() !== null, nonce, sentry);
+  // Only a team's pages hold the composer, so only they ask brain whether Drive is offered.
+  const drive = path.startsWith("/t/") && (await brainOffersDrive());
+  const policy = () => csp(new URL(brainUrl()).origin, gaId() !== null, nonce, sentry, drive);
 
   // POST /oauth/authorize is brain's (the consent form); GET is web's page. Only with the one-address setup (lib/brain-proxy.ts).
   if (path === "/oauth/authorize" && req.method === "POST" && brainProxyTarget()) {

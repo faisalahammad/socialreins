@@ -84,6 +84,9 @@ import { ActionMenu, menuItem } from "@/components/menu";
 import { BestTimeSuggestions } from "@/components/best-times";
 import { WritingHelp } from "@/components/writing-help";
 import { isStorageFull, storageFullText, UPLOAD_ACCEPT, uploadFile, uploadRefusal } from "@/lib/uploads";
+import { isDriveFile } from "@/lib/drive";
+import { DrivePickerButton } from "@/components/drive-picker";
+import { MediaWarningNote } from "@/components/media-warnings";
 import { accountName } from "@/components/connections";
 import { PostTo } from "@/components/post-to";
 import { Tip } from "@/components/tip";
@@ -1331,6 +1334,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           </ul>
         )}
       </div>
+      <MediaWarningNote posts={group.length ? group : post && !isFailure(post) ? [post] : []} />
       <ImageLinks media={media} alts={alts} onAlts={setAlts} max={cap(mediaMain)} platforms={mediaMain} onChange={setMedia} onUploading={onUploading} />
       {issueList(issues.filter((i) => i.inline && i.tab === "all"))}
       {coverShown && (
@@ -2183,7 +2187,19 @@ function ImageLinks({
       )}
       {media.length > 0 && (
         <ul className="grid gap-2">
-          {media.map((m, i) => (
+          {media.map((m, i) =>
+            isDriveFile(m) ? (
+              // A video that stays in Google Drive: brain's own address for it means nothing to read or edit, so it shows by what it is.
+              <li key={i} className="flex items-center gap-2">
+                <span className="field flex-1 font-normal" data-testid="drive-file">
+                  Video {i + 1} from Google Drive<span className="sr-only">{of}</span>
+                  <span className="hint"> (stays in Google Drive, nothing is copied)</span>
+                </span>
+                <button type="button" className="icon-btn" aria-label={`Remove video ${i + 1}${of}`} onClick={() => removeImage(i)}>
+                  <Icon name="close" className="size-4" />
+                </button>
+              </li>
+            ) : (
             <li key={i} className="grid gap-1">
               <div className="flex items-end gap-2">
                 <label className="grid flex-1 gap-1 text-sm font-bold">
@@ -2220,7 +2236,8 @@ function ImageLinks({
               </div>
               {m.trim() && isImageLink(m) && <AltText n={i + 1} of={of} value={alts[m] ?? ""} onChange={(v) => onAlts({ ...alts, [m]: v })} />}
             </li>
-          ))}
+            ),
+          )}
         </ul>
       )}
       {saved && (
@@ -2278,6 +2295,7 @@ function ImageLinks({
             Add image<span className="sr-only">{post ? ` to post ${post}` : of}</span>
           </button>
         )}
+        <DrivePickerButton remaining={max - filled.length - sending.length} of={post ? ` to post ${post}` : of} onPick={(urls) => onChange([...filled, ...urls.filter((u) => !filled.includes(u))].slice(0, max))} />
         <LibraryPicker remaining={max - filled.length} of={post ? ` to post ${post}` : of} onPick={(urls) => onChange([...filled, ...urls.filter((u) => !filled.includes(u))].slice(0, max))} />
       </div>
     </fieldset>

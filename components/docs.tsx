@@ -423,6 +423,14 @@ function Use({ mode }: { mode: Mode }) {
         Open Library. The Media tab keeps links to images and videos, each with a name. The Snippets tab keeps Captions, Hashtag groups and Saved replies. In the composer, Add from library fills the media of a post and Insert snippet puts a caption or a hashtag group at the cursor.
       </p>
 
+      <h2 id="google-drive">Pick videos from Google Drive</h2>
+      <p>
+        A large video does not have to be uploaded. If your server offers Google Drive for media, an owner or admin opens Team, then Google Drive, turns it on, ticks that they understand the whole team can use the account&apos;s files, and connects one Google account. From then on, anyone in the team who writes a post sees Google Drive next to Upload and Add image. Choosing it opens Google&apos;s own file picker on that account, and the chosen MP4 or MOV video is added to the post. The video stays in Google Drive: SocialReins reads it when the post goes out and keeps no copy.
+      </p>
+      <p>
+        Everyone in the team can use any file of the connected account, so connect an account that holds only files your team may use. SocialReins asks Google only for the files that are picked, never for the rest of the Drive. If the account is disconnected, or Google ends its access, the posts that use one of its videos show a warning in the list and in the editor, and cannot be sent until the video is picked again. Disconnecting does not remove SocialReins from the Google account&apos;s own list of third party access: remove it there too if you want it gone. The usual size limit of a video still applies. Two other ways always work: upload the file, or add a link to it (a direct link, or a Drive file shared with anyone who has the link).
+      </p>
+
       <h2 id="inbox">Answer DMs in the inbox and comments on the Comments page</h2>
       <p>
         Open Inbox. DMs arrive there, and DMs with one person are grouped into one conversation that opens as a chat. Comments and mentions arrive on the Comments page, the next item in the sidebar. Search either list by text or author and switch between Open and Done; the inbox filters with the Assigned menu, and a custom inbox you make also has a Kind menu and can hold comments, mentions and DMs. In the reader you reply, choose Mark done, assign the item to a teammate and insert a saved reply. The inbox is live on Bluesky, Facebook Pages and Instagram. Threads is in testing: replies to your posts and posts that mention you arrive, you can reply and hide a reply, and Threads has no DMs (an account connected before replies were added needs to be connected again once). X is in testing too: under Accounts, open an X account&apos;s settings and turn on X inbox, choose how often it is read and the most it may spend a month (X charges for every post and message it returns), and reconnect the account once so X grants the DM permissions. The{" "}
@@ -1004,6 +1012,30 @@ function Apps({ mode }: { mode: Mode }) {
       <p>
         Redirect addresses start with your <C>BRAIN_URL</C>, for example <C>https://api.example.com</C>. They must match exactly, so change them when you change the domain.
       </p>
+      <section className="grid gap-3">
+        <h2 id="google-drive">Google Drive for media (optional)</h2>
+        <p>
+          Lets a team pick videos from a Google Drive account in the composer, without uploading them. It uses the same Google client as YouTube above, so set that up first. Then, in the{" "}
+          <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener noreferrer" className={link}>
+            Google Cloud console
+          </a>
+          , with the same project:
+        </p>
+        <ol className="list-decimal pl-6">
+          <li>Under APIs &amp; Services, Library, enable the Google Drive API and the Google Picker API.</li>
+          <li>Under APIs &amp; Services, OAuth consent screen (Google Auth platform, Data access), add the scope <C>https://www.googleapis.com/auth/drive.file</C>. It only reaches the files a person picks.</li>
+          <li>Under APIs &amp; Services, Credentials, open your OAuth client and add the redirect address <C>/connect/drive/callback</C> next to the YouTube one.</li>
+          <li>Under APIs &amp; Services, Credentials, create an API key. Restrict it to Websites (HTTP referrers) with your web address, and to the Google Picker API.</li>
+          <li>Copy the project number (Dashboard, Project info, or IAM &amp; Admin, Settings).</li>
+          <li>In the admin console (Social apps, Google, Google Drive for media) paste the API key and the project number and press Save, or set <C>GOOGLE_PICKER_API_KEY</C> and <C>GOOGLE_APP_ID</C> in <C>.env</C>. Set both or neither.</li>
+        </ol>
+        <p>
+          Until both are set, no team is offered Google Drive and nothing of Google&apos;s is loaded in the browser. When they are, each team still turns it on itself (Team, Google Drive) and connects its own Google account, with a warning that the whole team can use that account&apos;s files. Only an owner or admin can do either.
+        </p>
+        <p>
+          Google does not need to verify the app for this permission, because <C>drive.file</C> is not a sensitive or restricted scope, but check that in the consent screen of your project before you rely on it. While the consent screen is in Testing, only your listed test users can connect.
+        </p>
+      </section>
       {networkApps.map((n) => (
         <section key={n.name} className="grid gap-3">
           <h2 id={n.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}>{n.name}</h2>

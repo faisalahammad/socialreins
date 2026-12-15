@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import type { Failure } from "@/lib/auth";
 import { appBody, appDocsHref, appStatusText, listSocialApps, newVerifyToken, removeSocialApp, saveSocialApp, saveSocialAppFlag, type SocialApp } from "@/lib/admin";
@@ -9,6 +9,7 @@ import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
 import { setupChanged } from "@/components/admin-setup";
 import { KeyLikeField, SecretField } from "@/components/secret-field";
+import { AdminSettingsGroup } from "@/components/admin-settings-group";
 
 // What the app is called at the network, where that helps. The rest of the steps are the same everywhere.
 const kind: Record<string, string> = {
@@ -322,6 +323,29 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
   );
 }
 
+// Google Drive for media rides on the Google app above: the same OAuth client, one more permission (`drive.file`, only the files a person picks), and
+// a Picker key and project number for Google's file picker. Optional: until both are saved, no team is offered Google Drive.
+function GoogleDrive() {
+  return (
+    <AdminSettingsGroup
+      group="google_drive"
+      intro="Optional. Lets a team pick videos from a Google Drive account in the composer, without uploading them. Teams switch it on themselves, under Team, Google Drive."
+      steps={[
+        <>Use the same Google Cloud project as the Google app above. Under APIs &amp; Services, Library, enable the Google Drive API and the Google Picker API.</>,
+        <>Under APIs &amp; Services, OAuth consent screen (Google Auth platform, Data access), add the scope <code className="break-all rounded bg-ink/5 px-1.5 py-0.5 text-sm">https://www.googleapis.com/auth/drive.file</code>. It only reaches the files a person picks, not the rest of the Drive.</>,
+        <>Under APIs &amp; Services, Credentials, open your OAuth client and add the redirect address ending in /connect/drive/callback that the Google app above lists.</>,
+        <>Under APIs &amp; Services, Credentials, choose Create credentials, API key. Restrict it to Websites (HTTP referrers) with this site&apos;s web address, and to the Google Picker API. Paste it below as the Picker API key.</>,
+        <>Copy the project number (Dashboard, Project info, or IAM &amp; Admin, Settings) and paste it below. Press Save. It works straight away.</>,
+      ]}
+      badge={(g) => (g.configured ? { text: "Offered to teams", on: true } : { text: "Not set up", on: false })}
+      overrides={{
+        google_drive_incomplete: "Set the Picker API key and the project number together, or leave both empty.",
+        invalid_value: "Check what you typed. The key is letters, digits, dashes and underscores; the project number is digits only.",
+      }}
+    />
+  );
+}
+
 export function AdminApps() {
   const [apps, setApps] = useState<SocialApp[] | Failure | null>(null);
   useEffect(() => {
@@ -346,7 +370,10 @@ export function AdminApps() {
       <p className="card p-4 font-bold">{appsBanner}</p>
       <p className="text-sm text-ink-soft">{noAppText}</p>
       {apps.map((a) => (
-        <AppCard key={a.provider} app={a} onChange={(next) => setApps((list) => (Array.isArray(list) ? list.map((x) => (x.provider === next.provider ? next : x)) : list))} />
+        <Fragment key={a.provider}>
+          <AppCard app={a} onChange={(next) => setApps((list) => (Array.isArray(list) ? list.map((x) => (x.provider === next.provider ? next : x)) : list))} />
+          {a.provider === "google" && <GoogleDrive />}
+        </Fragment>
       ))}
     </div>
   );

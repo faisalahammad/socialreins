@@ -206,7 +206,7 @@ test("Add member opens the dialog on Team, Members, and a member is offered neit
 test("the search lists every page of the Team, Publishing rules and Developers menus with its menu, by role", async ({ page }) => {
   const as = (role: string) => page.route("**/auth/me", (route) => route.fulfill({ json: { ...user, current_team: { ...user.current_team, role } } }));
   const ownerPages = [
-    "Team > General", "Team > Members", "Team > Plans", "Team > Danger zone",
+    "Team > General", "Team > Members", "Team > Google Drive", "Team > Plans", "Team > Danger zone",
     "Publishing rules > Approvals", "Publishing rules > Client review", "Publishing rules > Link tags", "Publishing rules > Labels", "Publishing rules > Public pages", "Publishing rules > Pause automations", "Publishing rules > AI",
     "Developers > API tokens", "Developers > Webhooks", "Developers > Chat alerts",
   ];

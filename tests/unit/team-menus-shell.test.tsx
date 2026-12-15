@@ -93,7 +93,7 @@ describe("a menu's tabs", () => {
 
   it("show only that menu's own pages", async () => {
     await shell("/team/members", "owner", "team");
-    expect(tabs("Team")).toEqual(["General", "Members", "Plans", "Danger zone"]);
+    expect(tabs("Team")).toEqual(["General", "Members", "Google Drive", "Plans", "Danger zone"]);
     expect(screen.queryByRole("navigation", { name: "Publishing rules" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Developers" })).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "Team" })).getByRole("link", { name: "Members" }).getAttribute("aria-current")).toBe("page");
@@ -104,7 +104,7 @@ describe("a menu's tabs", () => {
     expect(tabs("Publishing rules")).toEqual(["Client review", "AI"]);
     cleanup();
     await shell("/team", "admin", "team");
-    expect(tabs("Team")).toEqual(["General", "Members", "Plans"]);
+    expect(tabs("Team")).toEqual(["General", "Members", "Google Drive", "Plans"]);
   });
 
   it("draw no tab row at all for a menu a member has no page of", async () => {
