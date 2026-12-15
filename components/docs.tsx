@@ -885,7 +885,7 @@ const networkApps: { name: string; where: string; url: string; steps: ReactNode[
     steps: [
       "Create an app of the Business type and add the Facebook Login product.",
       "Under Facebook Login settings, add the redirect address below as a valid OAuth redirect URI.",
-      "Add the Webhooks product. Set the callback URL to the webhook address below and the verify token to any long random string, and put the same string in the Webhook verify token box on the Meta card in the admin console (Settings, Social apps), or in META_WEBHOOK_VERIFY_TOKEN. Do not skip it if you want the Inbox or automations: Facebook and Instagram comments and messages reach SocialReins through this webhook, so without it publishing still works but they do not arrive. brain subscribes each connected Page to the feed and messages fields.",
+      "Add the Webhooks product. Set the callback URL to the webhook address below and the verify token to any long random string, and put the same string in the Webhook verify token box on the Meta card in the admin console (Settings, Social apps; Generate makes one), or in META_WEBHOOK_VERIFY_TOKEN. Do not skip it if you want the Inbox or automations: Facebook and Instagram comments and messages reach SocialReins through this webhook, so without it publishing still works but they do not arrive. brain subscribes each connected Page to the feed and messages fields.",
       "Copy the App ID and App secret from Settings, Basic.",
     ],
     scopes: "pages_show_list, pages_read_engagement, pages_manage_posts, business_management, instagram_basic, instagram_content_publish, instagram_manage_contents, pages_manage_metadata, pages_messaging, pages_manage_engagement, pages_read_user_content, instagram_manage_comments, instagram_manage_messages",
@@ -919,7 +919,7 @@ const networkApps: { name: string; where: string; url: string; steps: ReactNode[
     scopes: "openid, profile, email, w_member_social",
     env: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
     redirect: ["/connect/linkedin/callback"],
-    note: "This connects a personal profile. LinkedIn tokens last about 60 days and only approved partner apps get a refresh token, so you reconnect when SocialReins shows the account as expiring. There is no LinkedIn inbox and no LinkedIn automation yet: LinkedIn lets an app read comments only after it approves the app for its Community Management API (a registered organization, a verified Page and a Page administrator), and gives apps no access to messages. The code for answering and liking comments on a Page is built and stays off until you set LINKEDIN_COMMUNITY_API=true after that approval; it never works for a personal profile.",
+    note: "This connects a personal profile. LinkedIn tokens last about 60 days and only approved partner apps get a refresh token, so you reconnect when SocialReins shows the account as expiring. There is no LinkedIn inbox and no LinkedIn automation yet: LinkedIn lets an app read comments only after it approves the app for its Community Management API (a registered organization, a verified Page and a Page administrator), and gives apps no access to messages. The code for answering and liking comments on a Page is built and stays off until you tick \"LinkedIn approved the Community Management API\" on the LinkedIn card (Admin, Settings, Social apps), or set LINKEDIN_COMMUNITY_API=true, after that approval; it never works for a personal profile.",
   },
   {
     name: "X",
@@ -1006,7 +1006,7 @@ function Apps({ mode }: { mode: Mode }) {
       </p>
       {networkApps.map((n) => (
         <section key={n.name} className="grid gap-3">
-          <h2>{n.name}</h2>
+          <h2 id={n.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}>{n.name}</h2>
           <p>
             Create the app in{" "}
             <a href={n.url} target="_blank" rel="noopener noreferrer" className={link}>

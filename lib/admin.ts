@@ -251,9 +251,17 @@ export type SocialApp = {
   redirect_uri: string;
   redirect_uris: string[];
   docs_url: string;
-  extra: { name: string; label: string; set: boolean; masked?: string | null }[];
+  // The verify token. `required`: comments and messages arrive only through its webhook (Meta). `in_use`: one is in force, saved here
+  // or from the server's settings. `help` says what it is for. An older brain sends none of the three.
+  extra: { name: string; label: string; set: boolean; masked?: string | null; required?: boolean; in_use?: boolean; help?: string }[];
   // What the secret in use shows of itself (`••••••••ab12`); null when none. An older brain sends none.
   secret_masked?: string | null;
+  // Where the network sends events, the permissions to ask for and what review means, from brain. An older brain sends none of them.
+  webhook_uris?: string[];
+  scopes?: string[];
+  notes?: string[];
+  // The approval tick (Meta Human Agent, LinkedIn Community Management API), saved at once; `source` is saved, env or none.
+  flag?: { label: string; help: string; on: boolean; source: "saved" | "env" | "none" } | null;
 };
 export type SocialAppBody = { client_id: string; client_secret?: string; extra?: string };
 export const listSocialApps = () => api<SocialApp[]>("/v1/admin/settings/apps");
@@ -262,6 +270,28 @@ export const saveSocialApp = (provider: string, body: SocialAppBody) =>
   api<SocialApp>(`/v1/admin/settings/apps/${encodeURIComponent(provider)}`, "PUT", body);
 // The saved app goes; the server's own settings apply again, or the network is off. The answer is the app as it now stands.
 export const removeSocialApp = (provider: string) => api<SocialApp>(`/v1/admin/settings/apps/${encodeURIComponent(provider)}`, "DELETE");
+
+// Ticks or unticks the approval of a network. Needs a sign-in from the last 10 minutes, like a save.
+export const saveSocialAppFlag = (provider: string, enabled: boolean) =>
+  api<SocialApp>(`/v1/admin/settings/apps/${encodeURIComponent(provider)}/flag`, "PUT", { enabled });
+
+// A fresh verify token for a webhook: 32 random bytes as URL-safe base64 (43 characters), made here and sent only when the app is saved.
+export function newVerifyToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// The part of /docs/self-hosted/apps that covers a network (the ids are set in components/docs.tsx).
+const docsAnchor: Record<string, string> = {
+  meta: "facebook-and-instagram",
+  threads: "threads",
+  linkedin: "linkedin",
+  x: "x",
+  tiktok: "tiktok",
+  pinterest: "pinterest",
+  google: "youtube",
+};
+export const appDocsHref = (provider: string) => `/docs/self-hosted/apps${docsAnchor[provider] ? `#${docsAnchor[provider]}` : ""}`;
 
 export const appStatusText: Record<SocialApp["source"], string> = {
   none: "Not set up",

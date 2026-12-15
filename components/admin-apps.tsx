@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import type { Failure } from "@/lib/auth";
-import { appBody, appStatusText, listSocialApps, removeSocialApp, saveSocialApp, type SocialApp } from "@/lib/admin";
+import { appBody, appDocsHref, appStatusText, listSocialApps, newVerifyToken, removeSocialApp, saveSocialApp, saveSocialAppFlag, type SocialApp } from "@/lib/admin";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
@@ -25,6 +26,9 @@ const chip: Record<SocialApp["source"], string> = {
 export const appsBanner =
   "SocialReins runs without these, but to connect a social account you must create an app on that network and paste its credentials here. Each network needs its own app.";
 
+// The networks with no app to make, said once on the page: they are not cards because there is nothing to save.
+export const noAppText = "Bluesky, Mastodon and Telegram need no app: connect them from Accounts.";
+
 function Copy({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -42,6 +46,37 @@ function Copy({ text, label }: { text: string; label: string }) {
   );
 }
 
+// The approval a network can grant the app (Meta's Human Agent, LinkedIn's Community Management API): one tick, saved when it is pressed.
+function FlagTick({ provider, flag, onChange }: { provider: string; flag: NonNullable<SocialApp["flag"]>; onChange: (a: SocialApp) => void }) {
+  const id = useId();
+  const action = useAction();
+  const overrides: Partial<Record<Failure, ReactNode>> = {
+    forbidden: "You don't have access to the admin panel.",
+    not_found: "That network has no such tick.",
+  };
+  function toggle(on: boolean) {
+    action.run("flag", () => saveSocialAppFlag(provider, on), (a) => {
+      onChange(a);
+      return on ? "Saved. It is on." : "Saved. It is off.";
+    });
+  }
+  return (
+    <div className="grid gap-1">
+      <label htmlFor={id} className="flex items-start gap-2 font-bold">
+        <input id={id} type="checkbox" className="mt-1" checked={flag.on} disabled={action.busy !== null} aria-describedby={`${id}-hint`} onChange={(e) => toggle(e.target.checked)} />
+        <span>{flag.label}</span>
+      </label>
+      <p id={`${id}-hint`} className="hint pl-6">
+        {flag.help}
+        {flag.source === "env" && " It is on because of the server's own settings; ticking or unticking here replaces them."}
+      </p>
+      <div className="pl-6">
+        <Status problem={action.problem} done={action.done} overrides={overrides} />
+      </div>
+    </div>
+  );
+}
+
 function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) => void }) {
   const id = useId();
   const [clientId, setClientId] = useState(app.client_id ?? "");
@@ -49,11 +84,18 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
   const [secret, setSecret] = useState<string | null>(null);
   // The extra field (a webhook verify token) is a secret too, and is only sent once something was typed in it.
   const [extra, setExtra] = useState<string | null>(null);
+  // A token made here with Generate, shown once so it can be copied into the network's webhook settings. It is sent with the next Save
+  // and gone from the page after it: only its end shows then, like any saved secret.
+  const [generated, setGenerated] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const action = useAction();
   const saved = app.source === "saved";
   const field = app.extra[0];
   const several = app.redirect_uris.length > 1;
+  const webhooks = app.webhook_uris ?? [];
+  const scopes = app.scopes ?? [];
+  const notes = app.notes ?? [];
+  const missing = !!field?.required && !field.in_use && generated === null;
 
   const show = (a: SocialApp) => {
     onChange(a);
@@ -61,6 +103,7 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
     setClientId(a.client_id ?? "");
     setSecret(null);
     setExtra(null);
+    setGenerated(null);
   };
   const overrides: Partial<Record<Failure, ReactNode>> = {
     forbidden: "You don't have access to the admin panel.",
@@ -73,7 +116,7 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    action.run("save", () => saveSocialApp(app.provider, appBody(clientId, secret ?? "", field ? extra : null)), (a) => {
+    action.run("save", () => saveSocialApp(app.provider, appBody(clientId, secret ?? "", field ? (generated ?? extra) : null)), (a) => {
       show(a);
       return `Saved. ${app.name} can be connected now.`;
     });
@@ -118,6 +161,50 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
         </li>
         <li>Press Save. It works straight away.</li>
       </ol>
+      {webhooks.length > 0 && (
+        <div className="grid gap-1.5">
+          <h3 className="label">Webhook address</h3>
+          <p className="hint">
+            In the app&apos;s webhook settings, paste {webhooks.length > 1 ? "these" : "this"} as the callback URL. The verify token below goes beside it.
+          </p>
+          <ul className="grid gap-1.5">
+            {webhooks.map((uri) => (
+              <li key={uri} className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 break-all rounded bg-ink/5 px-2 py-1 text-sm">{uri}</code>
+                <Copy text={uri} label={`the webhook address ${uri}`} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {scopes.length > 0 && (
+        <div className="grid gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="label">Permissions to request</h3>
+            <Copy text={scopes.join(", ")} label="the permissions" />
+          </div>
+          <ul className="flex flex-wrap gap-1.5">
+            {scopes.map((scope) => (
+              <li key={scope}>
+                <code className="rounded bg-ink/5 px-2 py-0.5 text-sm">{scope}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {notes.length > 0 && (
+        <ul className="grid list-disc gap-1 pl-5 text-sm text-ink-soft">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+      <p className="text-sm">
+        <Link href={appDocsHref(app.provider)} className="underline decoration-2 underline-offset-4">
+          Step by step guide for {app.name}
+        </Link>
+      </p>
+      {app.flag && <FlagTick provider={app.provider} flag={app.flag} onChange={show} />}
       <form onSubmit={onSubmit} className="grid gap-3">
         <div className="grid gap-1.5">
           <label htmlFor={`${id}-id`} className="label">
@@ -154,21 +241,55 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
         </div>
         {field && (
           <div className="grid gap-1.5">
-            <label htmlFor={`${id}-extra`} className="label">
-              {field.label}
-            </label>
-            <SecretField
-              id={`${id}-extra`}
-              label={field.label}
-              masked={field.set ? (field.masked ?? "••••••••") : null}
-              value={extra}
-              onChange={setExtra}
-              describedBy={`${id}-extra-hint`}
-              invalid={action.problem === "invalid_extra"}
-            />
-            <p id={`${id}-extra-hint`} className="hint">
-              Only for webhooks: a word you make up, which you also type in the app&apos;s webhook settings.
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={`${id}-extra`} className="label">
+                {field.label}
+              </label>
+              {field.required && <span className="badge bg-signal-deep text-paper">Needed</span>}
+            </div>
+            {generated === null ? (
+              <SecretField
+                id={`${id}-extra`}
+                label={field.label}
+                masked={field.set ? (field.masked ?? "••••••••") : null}
+                value={extra}
+                onChange={setExtra}
+                describedBy={`${id}-extra-hint`}
+                invalid={action.problem === "invalid_extra"}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <code id={`${id}-extra`} data-testid="generated-token" className="min-w-0 flex-1 break-all rounded bg-ink/5 px-2 py-1 text-sm">
+                  {generated}
+                </code>
+                <Copy text={generated} label="the verify token" />
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setGenerated(null)}>
+                  Discard
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                aria-label="Generate a verify token"
+                onClick={() => {
+                  setGenerated(newVerifyToken());
+                  setExtra(null);
+                }}
+              >
+                Generate
+              </button>
+              <p id={`${id}-extra-hint`} className="hint min-w-0 flex-1">
+                {field.help ?? "Only for webhooks: a word you make up, which you also type in the app's webhook settings."}
+                {generated !== null && " This one is shown only now: copy it, paste it into the app's webhook settings, then press Save."}
+              </p>
+            </div>
+            {missing && (
+              <p role="status" aria-label="Verify token missing" className="rounded border border-ink/20 bg-ink/5 p-2 text-sm font-bold">
+                No verify token is set, so Facebook and Instagram comments and messages will not arrive. Publishing still works.
+              </p>
+            )}
           </div>
         )}
         <Status problem={action.problem} done={action.done} overrides={overrides} />
@@ -223,6 +344,7 @@ export function AdminApps() {
   return (
     <div className="grid gap-5">
       <p className="card p-4 font-bold">{appsBanner}</p>
+      <p className="text-sm text-ink-soft">{noAppText}</p>
       {apps.map((a) => (
         <AppCard key={a.provider} app={a} onChange={(next) => setApps((list) => (Array.isArray(list) ? list.map((x) => (x.provider === next.provider ? next : x)) : list))} />
       ))}
