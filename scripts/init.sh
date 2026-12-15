@@ -107,8 +107,8 @@ cat <<DONE
 Wrote $target (readable by you only) with a generated database password and encryption key.
 
 Next:
-  1. Back up .env somewhere safe. ENCRYPTION_KEY encrypts your connected accounts' tokens: lose it and
-     you reconnect every account.
+  1. Back up .env somewhere safe, and keep a copy of ENCRYPTION_KEY in a password manager. It encrypts
+     your connected accounts' tokens and must never change: lose it and you reconnect every account.
   2. docker compose up -d      (add -f docker-compose.single-address.yml for one public address)
   3. Open $WEB_URL and sign up with $OWNER_EMAIL.
      Sign-in links go to brain's log until you set up email: docker compose logs brain | grep auth/magic

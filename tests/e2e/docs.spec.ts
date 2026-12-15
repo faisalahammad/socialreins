@@ -32,6 +32,12 @@ test("the Operate guide says which release it describes, has the backup commands
   await expect(article.getByRole("note")).toContainText("follow main");
   for (const heading of ["Back up", "Restore", "Update", "Logs and health", "Security", "What your install sends out", "Sizing"]) await expect(article.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await expect(article).toContainText("pg_dump -U socialreins -Fc socialreins");
+  // The key must never change; a lost one has a documented, one-start way out, and a copy belongs off the server.
+  await expect(article.getByRole("heading", { level: 3, name: "ENCRYPTION_KEY must never change" })).toBeVisible();
+  await expect(article).toContainText("brain refuses to start and changes nothing");
+  await expect(article).toContainText("ACCEPT_NEW_ENCRYPTION_KEY=true");
+  await expect(article).toContainText("Remove ACCEPT_NEW_ENCRYPTION_KEY after that one start");
+  await expect(article).toContainText("Keep a copy of it somewhere safe other than the server, in a password manager");
   await expect(article.getByRole("link", { name: "ops/backup on GitHub" })).toHaveAttribute("href", "https://github.com/socialreins/brain/tree/main/ops/backup");
   // The switcher has no Cloud version of this guide to go to, so it lands on Cloud's first page.
   await expect(page.getByRole("navigation", { name: "Version" }).getByRole("link", { name: "Cloud" })).toHaveAttribute("href", "/docs/cloud");

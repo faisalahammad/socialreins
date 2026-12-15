@@ -77,6 +77,27 @@ describe("backups", () => {
     expect(t).toMatch(/cannot be read/);
   });
 
+  it("tells the reader to keep a copy of the key somewhere other than the server", () => {
+    const t = text().replace(/\s+/g, " ");
+    expect(t).toContain("Keep a copy of it somewhere safe other than the server, in a password manager");
+  });
+
+  it("says the key must never change, what a lost one costs and the one-start way out, as brain does", () => {
+    const el = page();
+    const t = (el.textContent ?? "").replace(/\s+/g, " ");
+    expect(screen.getByRole("heading", { level: 3, name: "ENCRYPTION_KEY must never change" })).toBeTruthy();
+    // brain's own refusal, word for word (brain's README, `server.rs` and `key_check.rs`).
+    expect(t).toContain("brain refuses to start and changes nothing");
+    expect(t).toContain("ENCRYPTION_KEY does not match the key that sealed this database: nothing was changed. Use the original key.");
+    expect(t).toContain("the saved social logins and the secrets saved in the Admin console cannot be read, and every account has to be connected again");
+    expect(t).toContain("ACCEPT_NEW_ENCRYPTION_KEY=true");
+    expect(t).toContain("brain records the new key and logs what it costs");
+    expect(t).toMatch(/Remove ACCEPT_NEW_ENCRYPTION_KEY after that one start/);
+    // The Update list points at it, and the heading is a real anchor.
+    expect(el.querySelector("h3#encryption-key")).not.toBeNull();
+    expect(hrefs(el)).toContain("#encryption-key");
+  });
+
   it("uses the compose file's own service, user, database and volume names", () => {
     expect(compose).toMatch(/^ {2}postgres:\n/m);
     expect(compose).toContain("POSTGRES_USER: socialreins");

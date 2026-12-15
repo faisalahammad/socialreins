@@ -89,7 +89,8 @@ To connect an AI assistant to a running install: in the app open Developers, API
    ```
 
    It makes `.env` from `.env.example` with a generated `POSTGRES_PASSWORD` and `ENCRYPTION_KEY`
-   (the key encrypts connected accounts' tokens, so back `.env` up with the database), asks for
+   (the key encrypts connected accounts' tokens and must never change: back `.env` up with the
+   database and keep a copy of the key in a password manager, not only on the server), asks for
    your email (`OWNER_EMAIL`, the server's admin) and for `WEB_URL` and `BRAIN_URL`, where people
    will reach web and brain (the defaults, `http://localhost:3000` and `http://localhost:8080`,
    work on your own machine), and never prints a secret or overwrites an existing `.env`. It needs
@@ -133,6 +134,12 @@ pulls the same release again. Set `SOCIALREINS_VERSION` in `.env` to pin another
 start without `OWNER_EMAIL`: an install made before that needs it added to `.env` (the first
 admin; without one whoever signed up first owns the install). Installs from before `ENCRYPTION_KEY` existed:
 add it to `.env` first, or brain will not start.
+
+`ENCRYPTION_KEY` must never change. brain refuses to start if it does not match the key that sealed the
+database. If the key is lost, saved social logins and settings secrets cannot be read and every account must
+be reconnected: `ACCEPT_NEW_ENCRYPTION_KEY=true` starts brain on a new key after you have accepted that (brain
+records the new key and logs what it costs). Remove the variable after that one start. The
+[Operate guide](https://socialreins.com/docs/self-hosted/operate#encryption-key) has the details.
 
 **Uploaded media lives in the `media` volume** (`/var/lib/brain/media` in the brain container). Keep it between
 restarts and upgrades, and back it up with the database: a draft, scheduled or queued post that names

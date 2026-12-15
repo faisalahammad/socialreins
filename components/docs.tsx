@@ -116,7 +116,7 @@ function Start({ mode }: { mode: Mode }) {
           <C>POSTGRES_PASSWORD</C>: a long random value, for example from <C>openssl rand -hex 24</C>. Docker Compose refuses to start while it is empty.
         </li>
         <li>
-          <C>ENCRYPTION_KEY</C>: from <C>openssl rand -base64 32</C>. It encrypts the tokens of your connected accounts, so back it up together with the database.
+          <C>ENCRYPTION_KEY</C>: from <C>openssl rand -base64 32</C>. It encrypts the tokens of your connected accounts, so back it up together with the database, keep a copy somewhere safe other than the server, and never change it: brain refuses to start on a different one.
         </li>
         <li>
           <C>OWNER_EMAIL</C>: your email. That account is the server&apos;s admin, and Docker Compose refuses to start without it.
@@ -1206,7 +1206,7 @@ function Operate() {
           <strong>
             <C>ENCRYPTION_KEY</C>
           </strong>{" "}
-          from your <C>.env</C>. It encrypts the tokens of your connected accounts. Without it the saved credentials cannot be read, so every account would have to be connected again, even with a perfect database dump. Keep it in a password manager, apart from the dumps: a dump with the key beside it is readable by whoever finds both.
+          from your <C>.env</C>. It encrypts the tokens of your connected accounts and the secrets you save in the Admin console. Without it they cannot be read, so every account would have to be connected again, even with a perfect database dump. Keep a copy of it somewhere safe other than the server, in a password manager: the server&apos;s own <C>.env</C> is lost with the server, and a dump with the key beside it is readable by whoever finds both.
         </li>
       </ol>
       <p>The database, from the folder you cloned (the file is a compressed Postgres dump, safe to take while the server runs):</p>
@@ -1229,6 +1229,16 @@ function Operate() {
           ops/backup on GitHub
         </a>{" "}
         for the variables, how to run it on Railway or on any machine with Docker, and its own restore commands. It backs up the database only, so the media volume and <C>ENCRYPTION_KEY</C> stay your job.
+      </p>
+
+      <h3 id="encryption-key">
+        <C>ENCRYPTION_KEY</C> must never change
+      </h3>
+      <p>
+        brain checks the key every time it starts. If it is not the key that sealed the database, brain refuses to start and changes nothing, and its log says <C>ENCRYPTION_KEY does not match the key that sealed this database: nothing was changed. Use the original key.</C> Put the original key back in <C>.env</C> and start again.
+      </p>
+      <p>
+        If the key is lost, the saved social logins and the secrets saved in the Admin console cannot be read, and every account has to be connected again. To start brain on a new key after you have accepted that, put the new key in <C>ENCRYPTION_KEY</C> (<C>openssl rand -base64 32</C>), add <C>ACCEPT_NEW_ENCRYPTION_KEY=true</C> to <C>.env</C> and start once. brain records the new key and logs what it costs: connect each account again and save the settings again. Remove <C>ACCEPT_NEW_ENCRYPTION_KEY</C> after that one start, or a wrong key would be accepted later too.
       </p>
 
       <h2 id="restore">Restore</h2>
@@ -1360,7 +1370,11 @@ function Operate() {
           <strong>Decide who can sign up.</strong> Set <C>OWNER_EMAIL</C> (compose requires it) and, for a private install, <C>REGISTRATION_DISABLED=true</C>. The Admin console, Settings, has the sign-up rules.
         </li>
         <li>
-          <strong>Keep <C>ENCRYPTION_KEY</C></strong> and never change it on a running install: changing it makes every saved credential unreadable.
+          <strong>Keep <C>ENCRYPTION_KEY</C></strong> and never change it: brain refuses to start on a different one, and a lost key makes every saved credential unreadable (see{" "}
+          <a href="#encryption-key" className={link}>
+            ENCRYPTION_KEY must never change
+          </a>
+          ).
         </li>
         <li>
           Update when releases say they fix a security issue, and report one you find as <C>SECURITY.md</C> in the{" "}

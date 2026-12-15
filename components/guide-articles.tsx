@@ -340,7 +340,7 @@ docker compose up -d`}</code>
         </li>
         <li>
           <C>ENCRYPTION_KEY</C>: encrypts the connected accounts&apos; tokens and app passwords. brain refuses to start
-          without it. Back it up with the database, because losing it means every account has to be connected again.
+          without it, and refuses to start on a different one, so never change it. Back it up with the database and keep a copy off the server, because losing it means every account has to be connected again.
         </li>
         <li>
           <C>BRAIN_URL</C> and <C>WEB_URL</C>: where people reach the API and the site, with no trailing slash. They
