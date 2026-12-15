@@ -17,10 +17,14 @@ import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
 import { setupChanged } from "@/components/admin-setup";
 import { RestartHow } from "@/components/restart-how";
+import { KeyLikeField, SecretField } from "@/components/secret-field";
+import { isKeyLike } from "@/lib/mask-secret";
 
 // A page for one group of server settings (`/v1/admin/server-settings`), built from what the server says about each setting: its
 // words, whether it is a secret, whether it only takes effect after a restart, and where its value comes from. A secret is sealed and
-// never shown again, so its box starts empty and a save that leaves it empty keeps it.
+// never sent back, only its mask (`masked`): the page shows that, read-only, with a Replace button that opens an empty box, and a save
+// that leaves the box shut or empty keeps the stored secret. An identifier that looks like a key (a DSN, a price ID) is shown shortened
+// with an eye.
 export type TestAction = {
   title: string;
   button: string;
@@ -69,8 +73,8 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
     const g = groupOf(all, name);
     if (!g) return setGroup("not_found");
     setGroup(g);
-    // Plain values show as saved; a secret box starts empty.
-    setTyped(Object.fromEntries(g.settings.map((s) => [s.key, s.secret ? "" : (s.value ?? "")])));
+    // Plain values show as saved. A secret has no entry until Replace opens its box, so nothing of it is sent by a Save.
+    setTyped(Object.fromEntries(g.settings.filter((s) => !s.secret).map((s) => [s.key, s.value ?? ""])));
     setupChanged();
   };
   useEffect(() => {
@@ -166,27 +170,44 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
               <label htmlFor={`${id}-${s.key}`} className="label">
                 {s.label}
               </label>
-              <input
-                id={`${id}-${s.key}`}
-                type={s.secret ? "password" : "text"}
-                autoComplete={s.secret ? "new-password" : "off"}
-                autoCapitalize="none"
-                spellCheck={false}
-                className={`field ${s.secret ? "font-mono text-sm" : ""}`}
-                placeholder={
-                  s.secret && s.has_value
-                    ? s.source === "saved"
-                      ? "Saved. Leave blank to keep it."
-                      : "Set in the server's settings. Paste one to replace it."
-                    : (placeholders[s.key] ?? "")
-                }
-                aria-describedby={`${id}-${s.key}-hint`}
-                value={typed[s.key] ?? ""}
-                onChange={(e) => setTyped({ ...typed, [s.key]: e.target.value })}
-              />
+              {s.secret ? (
+                <SecretField
+                  id={`${id}-${s.key}`}
+                  label={s.label}
+                  masked={s.has_value ? (s.masked ?? "••••••••") : null}
+                  value={typed[s.key] ?? null}
+                  onChange={(v) => setTyped((t) => (v === null ? Object.fromEntries(Object.entries(t).filter(([k]) => k !== s.key)) : { ...t, [s.key]: v }))}
+                  placeholder={placeholders[s.key]}
+                  describedBy={`${id}-${s.key}-hint`}
+                />
+              ) : isKeyLike(s.key) ? (
+                <KeyLikeField
+                  id={`${id}-${s.key}`}
+                  label={s.label}
+                  saved={s.value ?? ""}
+                  value={typed[s.key] ?? ""}
+                  onChange={(v) => setTyped({ ...typed, [s.key]: v })}
+                  placeholder={placeholders[s.key]}
+                  describedBy={`${id}-${s.key}-hint`}
+                />
+              ) : (
+                <input
+                  id={`${id}-${s.key}`}
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="field"
+                  placeholder={placeholders[s.key] ?? ""}
+                  aria-describedby={`${id}-${s.key}-hint`}
+                  value={typed[s.key] ?? ""}
+                  onChange={(e) => setTyped({ ...typed, [s.key]: e.target.value })}
+                />
+              )}
               <p id={`${id}-${s.key}-hint`} className="hint">
                 {s.help}
-                {s.secret && " It is stored encrypted and never shown again."}
+                {s.secret && " It is stored encrypted. Only its end is shown here, so it cannot be read back; Replace it to change it."}
+                {s.secret && s.source === "env" && " The one in use is set in the server's settings; saving one here replaces it."}
                 {s.source === "env" && !s.secret && " The server's own setting is in use; saving a value here replaces it."}
                 {s.restart && " Takes effect after the server restarts."}
               </p>

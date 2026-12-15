@@ -236,7 +236,7 @@ export const parseDomains = (text: string) => [...new Set(text.split(/[\s,]+/).m
 // Google needs the credentials of an app made at that network, and every install makes its own. They come from the server's
 // settings or, replacing those, from here; a save works at once, with no restart.
 // `source`: "saved" once set here, "env" while they come from the server's own settings, "none" before either.
-// `has_secret`: a secret is in use, whichever the source. brain never returns it. `redirect_uris`: every address the app must allow
+// `has_secret`: a secret is in use, whichever the source. brain never returns it, only `secret_masked` (the last four characters). `redirect_uris`: every address the app must allow
 // (the first is `redirect_uri`); Google's app also serves sign-in, so it lists two. `extra`: an optional value kept beside the
 // secret, Meta's and Threads' webhook verify token (`set` once saved here; the value is never shown).
 export type SocialApp = {
@@ -251,7 +251,9 @@ export type SocialApp = {
   redirect_uri: string;
   redirect_uris: string[];
   docs_url: string;
-  extra: { name: string; label: string; set: boolean }[];
+  extra: { name: string; label: string; set: boolean; masked?: string | null }[];
+  // What the secret in use shows of itself (`••••••••ab12`); null when none. An older brain sends none.
+  secret_masked?: string | null;
 };
 export type SocialAppBody = { client_id: string; client_secret?: string; extra?: string };
 export const listSocialApps = () => api<SocialApp[]>("/v1/admin/settings/apps");
@@ -312,6 +314,9 @@ export type ServerSetting = {
   source: "saved" | "env" | "none";
   has_value: boolean;
   value: string | null;
+  // What a secret in use shows of itself (`••••••••ab12`, only dots when it is short; the SMTP address with its password hidden:
+  // `smtps://user:••••@host:465`). null for a setting that is not a secret or has no value. An older brain sends none.
+  masked?: string | null;
 };
 // The email group also says whether a mail provider is set up (`provider`: "resend", "smtp" or "log", where mail only goes to the log).
 // The storage group says what the running server uses (`provider`: "bucket" or "disk") and whether a restart is due (`restart_pending`).

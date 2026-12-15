@@ -17,6 +17,7 @@ import {
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
+import { SecretField } from "@/components/secret-field";
 import { setupChanged } from "@/components/admin-setup";
 import { useSession } from "@/components/app-shell";
 
@@ -37,8 +38,9 @@ export function AdminEmail() {
   const id = useId();
   const [group, setGroup] = useState<ServerSettingGroup | Failure | null>(null);
   const [from, setFrom] = useState("");
-  const [resendKey, setResendKey] = useState("");
-  const [smtpUrl, setSmtpUrl] = useState("");
+  // null: the box is shut and the stored secret stays. Replace opens it empty; a Save sends a secret only once something was typed.
+  const [resendKey, setResendKey] = useState<string | null>(null);
+  const [smtpUrl, setSmtpUrl] = useState<string | null>(null);
   const [to, setTo] = useState(user.email);
   const [removing, setRemoving] = useState<ServerSetting | null>(null);
   const save = useAction();
@@ -49,8 +51,8 @@ export function AdminEmail() {
     if (!g) return;
     setGroup(g);
     setFrom(byKey(g, "mail.from").value ?? "");
-    setResendKey("");
-    setSmtpUrl("");
+    setResendKey(null);
+    setSmtpUrl(null);
     setupChanged();
   };
   useEffect(() => {
@@ -84,7 +86,7 @@ export function AdminEmail() {
 
   function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    save.run("save", () => saveServerSettings(emailBody(from, resendKey, smtpUrl)), (s) => {
+    save.run("save", () => saveServerSettings(emailBody(from, resendKey ?? "", smtpUrl ?? "")), (s) => {
       show(s);
       return "Saved. Mail uses these settings now.";
     });
@@ -134,20 +136,17 @@ export function AdminEmail() {
             <label htmlFor={`${id}-key`} className="label">
               {key.label}
             </label>
-            <input
+            <SecretField
               id={`${id}-key`}
-              type="password"
-              autoComplete="new-password"
-              autoCapitalize="none"
-              spellCheck={false}
-              className="field font-mono text-sm"
-              placeholder={key.has_value ? (saved(key) ? "Saved. Leave blank to keep it." : "Set in the server's settings. Paste one to replace it.") : ""}
-              aria-describedby={`${id}-key-hint`}
+              label={key.label}
+              masked={key.has_value ? (key.masked ?? "••••••••") : null}
               value={resendKey}
-              onChange={(e) => setResendKey(e.target.value)}
+              onChange={setResendKey}
+              describedBy={`${id}-key-hint`}
             />
             <p id={`${id}-key-hint`} className="hint">
-              It is stored encrypted and never shown again.
+              It is stored encrypted. Only its end is shown here, so it cannot be read back; Replace it to change it.
+              {key.has_value && !saved(key) && " The one in use is set in the server's settings; saving one here replaces it."}
             </p>
           </div>
           <div className="grid gap-1.5">
@@ -176,20 +175,18 @@ export function AdminEmail() {
               <label htmlFor={`${id}-smtp`} className="label">
                 {smtp.label}
               </label>
-              <input
+              <SecretField
                 id={`${id}-smtp`}
-                type="password"
-                autoComplete="new-password"
-                autoCapitalize="none"
-                spellCheck={false}
-                className="field font-mono text-sm"
-                placeholder={smtp.has_value ? (saved(smtp) ? "Saved. Leave blank to keep it." : "Set in the server's settings. Paste one to replace it.") : "smtps://user:password@smtp.example.com"}
-                aria-describedby={`${id}-smtp-hint`}
+                label={smtp.label}
+                masked={smtp.has_value ? (smtp.masked ?? "••••••••") : null}
                 value={smtpUrl}
-                onChange={(e) => setSmtpUrl(e.target.value)}
+                onChange={setSmtpUrl}
+                placeholder="smtps://user:password@smtp.example.com"
+                describedBy={`${id}-smtp-hint`}
               />
               <p id={`${id}-smtp-hint`} className="hint">
-                {smtp.help}
+                {smtp.help} The password in it is hidden here.
+                {smtp.has_value && !saved(smtp) && " The one in use is set in the server's settings; saving one here replaces it."}
               </p>
             </div>
           </details>

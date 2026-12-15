@@ -7,6 +7,7 @@ import { isFailure, problemText, Status, useAction } from "@/components/team-ui"
 import { Forbidden } from "@/components/admin";
 import { ConfirmDialog } from "@/components/dialog";
 import { setupChanged } from "@/components/admin-setup";
+import { KeyLikeField, SecretField } from "@/components/secret-field";
 
 // What the app is called at the network, where that helps. The rest of the steps are the same everywhere.
 const kind: Record<string, string> = {
@@ -44,9 +45,10 @@ function Copy({ text, label }: { text: string; label: string }) {
 function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) => void }) {
   const id = useId();
   const [clientId, setClientId] = useState(app.client_id ?? "");
-  const [secret, setSecret] = useState("");
-  // The extra field (a webhook verify token) is only sent once something was typed in it.
-  const [extra, setExtra] = useState("");
+  // null: the box is shut and the stored secret stays; Replace opens it empty. A Save sends a secret only once something was typed.
+  const [secret, setSecret] = useState<string | null>(null);
+  // The extra field (a webhook verify token) is a secret too, and is only sent once something was typed in it.
+  const [extra, setExtra] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const action = useAction();
   const saved = app.source === "saved";
@@ -57,8 +59,8 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
     onChange(a);
     setupChanged();
     setClientId(a.client_id ?? "");
-    setSecret("");
-    setExtra("");
+    setSecret(null);
+    setExtra(null);
   };
   const overrides: Partial<Record<Failure, ReactNode>> = {
     forbidden: "You don't have access to the admin panel.",
@@ -71,7 +73,7 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    action.run("save", () => saveSocialApp(app.provider, appBody(clientId, secret, field ? extra : null)), (a) => {
+    action.run("save", () => saveSocialApp(app.provider, appBody(clientId, secret ?? "", field ? extra : null)), (a) => {
       show(a);
       return `Saved. ${app.name} can be connected now.`;
     });
@@ -121,38 +123,33 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
           <label htmlFor={`${id}-id`} className="label">
             {app.id_label}
           </label>
-          <input
+          <KeyLikeField
             id={`${id}-id`}
+            label={app.id_label}
             required
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            className="field font-mono text-sm"
+            saved={app.client_id ?? ""}
             value={clientId}
-            onChange={(e) => setClientId(e.target.value)}
-            aria-invalid={action.problem === "invalid_client_id" || undefined}
+            onChange={setClientId}
+            invalid={action.problem === "invalid_client_id"}
           />
         </div>
         <div className="grid gap-1.5">
           <label htmlFor={`${id}-secret`} className="label">
             {app.secret_label}
           </label>
-          <input
+          <SecretField
             id={`${id}-secret`}
-            type="password"
+            label={app.secret_label}
             required={!saved}
-            autoComplete="new-password"
-            autoCapitalize="none"
-            spellCheck={false}
-            className="field font-mono text-sm"
-            placeholder={saved ? "Saved. Leave blank to keep it." : ""}
-            aria-describedby={`${id}-secret-hint`}
-            aria-invalid={action.problem === "invalid_client_secret" || action.problem === "client_secret_required" || undefined}
+            masked={saved ? (app.secret_masked ?? "••••••••") : null}
             value={secret}
-            onChange={(e) => setSecret(e.target.value)}
+            onChange={setSecret}
+            describedBy={`${id}-secret-hint`}
+            invalid={action.problem === "invalid_client_secret" || action.problem === "client_secret_required"}
           />
           <p id={`${id}-secret-hint`} className="hint">
-            It is stored encrypted and never shown again.
+            It is stored encrypted. Only its end is shown here, so it cannot be read back; Replace it to change it.
+            {app.source === "env" && ` The server's own settings have one in use (${app.secret_masked ?? "••••••••"}); saving one here replaces it.`}
           </p>
         </div>
         {field && (
@@ -160,17 +157,14 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
             <label htmlFor={`${id}-extra`} className="label">
               {field.label}
             </label>
-            <input
+            <SecretField
               id={`${id}-extra`}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              className="field font-mono text-sm"
-              placeholder={field.set ? "Saved. Leave blank to keep it." : ""}
-              aria-describedby={`${id}-extra-hint`}
-              aria-invalid={action.problem === "invalid_extra" || undefined}
+              label={field.label}
+              masked={field.set ? (field.masked ?? "••••••••") : null}
               value={extra}
-              onChange={(e) => setExtra(e.target.value)}
+              onChange={setExtra}
+              describedBy={`${id}-extra-hint`}
+              invalid={action.problem === "invalid_extra"}
             />
             <p id={`${id}-extra-hint`} className="hint">
               Only for webhooks: a word you make up, which you also type in the app&apos;s webhook settings.

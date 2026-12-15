@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { hasEmail, maskEmail, maskEmailsIn } from "@/lib/mask-email";
 
-const eye = {
+export const eye = {
   open: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 14.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5Z",
   shut: "M3.5 4.5l17 15M10.3 6a9.6 9.6 0 0 1 1.7-.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.8 3.6M6.4 7.7A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1M9.9 9.9a2.75 2.75 0 0 0 3.9 3.9",
 };
