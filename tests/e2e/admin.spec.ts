@@ -1648,7 +1648,7 @@ test("the admin home warns, in a yellow notice, when brain says its addresses or
   const notice = page.getByTestId("config-warnings");
   await expect(notice).toContainText("One setting on this server looks wrong");
   await expect(notice).toContainText("TRUST_PROXY is not true behind Railway's proxy");
-  await expect(notice.getByRole("link", { name: "how to set the addresses" })).toHaveAttribute("href", "/docs/self-hosted#domain");
+  await expect(notice.getByRole("link", { name: "how to put it on a domain" })).toHaveAttribute("href", "/docs/self-hosted#domain");
 });
 
 test("a connected account counts as the network step, with no app saved", async ({ page }) => {

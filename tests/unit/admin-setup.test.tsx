@@ -254,7 +254,7 @@ describe("what brain says is wrong with the server's settings", () => {
     expect(notice.textContent).toContain("2 settings on this server look wrong");
     expect(notice.textContent).toContain("BRAIN_URL is http but WEB_URL is https");
     expect(notice.textContent).toContain("TRUST_PROXY is not true");
-    expect(screen.getByRole("link", { name: "how to set the addresses" }).getAttribute("href")).toBe("/docs/self-hosted#domain");
+    expect(screen.getByRole("link", { name: "how to put it on a domain" }).getAttribute("href")).toBe("/docs/self-hosted#domain");
   });
 
   it("says 'one setting' for one warning", async () => {

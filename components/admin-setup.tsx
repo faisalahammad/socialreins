@@ -191,9 +191,9 @@ export function ConfigWarnings() {
         ))}
       </ul>
       <p className="text-sm">
-        These come from the server&apos;s <code>.env</code> or its host, not from this console. The install guide explains{" "}
+        These come from the server&apos;s <code>.env</code> or its host, not from this console. For the address and proxy ones, the install guide has{" "}
         <Link href="/docs/self-hosted#domain" className="font-bold underline underline-offset-4">
-          how to set the addresses
+          how to put it on a domain
         </Link>
         .
       </p>
