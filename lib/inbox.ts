@@ -752,15 +752,18 @@ export function readByThem(rows: ChatRow[], readByThemAt: string | null | undefi
 }
 
 // The inbox's one-key shortcuts. Never while typing, with a modifier key, or inside a dialog.
+// Undo is the one key that also answers to Cmd+Z (Mac) or Ctrl+Z (anywhere): either modifier counts, so it never depends on
+// the platform. Shift+Cmd+Z is redo elsewhere and Alt+Z is another key, so neither undoes; typing keeps its own undo.
 // 1 to 9 apply the saved view of that place, 0 and Escape clear every filter: the Comments page's.
 const SHORTCUTS = {
   j: "next", k: "previous", e: "done", z: "undo", r: "reply", a: "assign", "/": "search", "?": "help", "[": "previousInbox", "]": "nextInbox",
   "1": "view1", "2": "view2", "3": "view3", "4": "view4", "5": "view5", "6": "view6", "7": "view7", "8": "view8", "9": "view9", "0": "clear", escape: "clear",
 } as const;
 export type Shortcut = (typeof SHORTCUTS)[keyof typeof SHORTCUTS];
-type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; target: EventTarget | null };
+type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey?: boolean; target: EventTarget | null };
 export function shortcutFor(e: KeyLike): Shortcut | null {
-  if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  const command = e.metaKey || e.ctrlKey;
+  if (e.altKey || (command && (e.key.toLowerCase() !== "z" || e.shiftKey))) return null;
   const el = e.target as (Partial<HTMLElement> & { closest?: (s: string) => unknown }) | null;
   if (el?.isContentEditable || el?.closest?.("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable], dialog, [role=menu]")) return null;
   return SHORTCUTS[e.key.toLowerCase() as keyof typeof SHORTCUTS] ?? null;
@@ -786,7 +789,7 @@ export function shortcutGroups(comments: boolean): ShortcutGroup[] {
       title: "Acting",
       rows: [
         { keys: "E", what: "Mark done and open the next one", acts: ["done"] },
-        { keys: "Z", what: "Undo the last Mark done", acts: ["undo"] },
+        { keys: "Z or Ctrl or Cmd + Z", what: "Undo the last Mark done", acts: ["undo"] },
         { keys: "R", what: "Write a reply", acts: ["reply"] },
         { keys: "A", what: "Assign to me", acts: ["assign"] },
         { keys: "Space", what: "Tick the row in focus for a bulk change", acts: [] },

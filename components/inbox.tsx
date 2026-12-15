@@ -280,7 +280,7 @@ function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; w
           type="button"
           className={noticeButton}
           aria-label={failed ? undefined : `Undo marking ${who} done`}
-          aria-keyshortcuts={failed ? undefined : "Z"}
+          aria-keyshortcuts={failed ? undefined : "Z Meta+Z Control+Z"}
           onClick={() => (failed ? setUndos((l) => l.filter((x) => x.id !== u.id)) : onUndo())}
         >
           {failed ? "Dismiss" : "Undo"}
@@ -1171,6 +1171,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         clearPicked();
         return;
       }
+      // Undo (Z, Cmd+Z, Ctrl+Z) takes the key only when there is something to undo: otherwise the browser keeps it.
+      const last = s === "undo" ? [...undos].reverse().find((x) => !x.problem) : undefined;
+      if (s === "undo" && !last) return;
       e.preventDefault();
       if (s === "next" || s === "previous") {
         const from = heading.current;
@@ -1183,10 +1186,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         // A held key marks one item, not the whole list.
         if (!e.repeat) document.getElementById("mark-done")?.click();
       }
-      else if (s === "undo") {
-        const last = [...undos].reverse().find((x) => !x.problem);
-        if (last) undoDone(last);
-      }
+      else if (s === "undo") undoDone(last!);
       else if (s === "assign") assignMe.current?.();
       else if (s === "reply") (replyBox.current ?? (() => document.getElementById("reply-text")?.focus()))();
       else if (s === "search") document.getElementById("inbox-search")?.focus();

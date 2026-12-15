@@ -57,6 +57,48 @@ it("never fires with a modifier key, in a dialog or in a menu", () => {
   expect(press(add("<div role='menu'><button data-t>Item</button></div>"), "j")).toBeNull();
 });
 
+it("Undo is Z, Cmd+Z or Ctrl+Z, and only those", () => {
+  expect(press(document.body, "z")).toBe("undo");
+  expect(press(document.body, "Z")).toBe("undo");
+  expect(press(document.body, "z", { metaKey: true })).toBe("undo");
+  expect(press(document.body, "z", { ctrlKey: true })).toBe("undo");
+  // Caps Lock gives a capital Z: still the same key.
+  expect(press(document.body, "Z", { metaKey: true })).toBe("undo");
+  expect(press(add("<a href='#' data-t>row</a>"), "z", { metaKey: true })).toBe("undo");
+  // Shift+Cmd+Z is redo elsewhere, and Alt+Z is another key: neither undoes.
+  expect(press(document.body, "z", { metaKey: true, shiftKey: true })).toBeNull();
+  expect(press(document.body, "Z", { metaKey: true, shiftKey: true })).toBeNull();
+  expect(press(document.body, "z", { ctrlKey: true, shiftKey: true })).toBeNull();
+  expect(press(document.body, "z", { altKey: true })).toBeNull();
+  expect(press(document.body, "z", { metaKey: true, altKey: true })).toBeNull();
+  expect(press(document.body, "z", { ctrlKey: true, altKey: true })).toBeNull();
+  // Another key with Cmd or Ctrl stays the browser's.
+  for (const key of ["j", "e", "a", "r", "1", "/", "y"]) {
+    expect(press(document.body, key, { metaKey: true }), `Cmd+${key}`).toBeNull();
+    expect(press(document.body, key, { ctrlKey: true }), `Ctrl+${key}`).toBeNull();
+  }
+});
+
+it("Cmd+Z and Ctrl+Z leave the browser's own undo alone while typing, in a dialog or in a menu", () => {
+  for (const html of [
+    "<input data-t>",
+    "<input type='search' data-t>",
+    "<textarea data-t></textarea>",
+    "<select data-t><option>a</option></select>",
+    "<div contenteditable data-t></div>",
+    "<div contenteditable='true'><b data-t>deep</b></div>",
+    "<dialog open><button data-t>Close</button></dialog>",
+    "<div role='menu'><button data-t>Item</button></div>",
+  ])
+    for (const mods of [{ metaKey: true }, { ctrlKey: true }, {}]) expect(press(add(html), "z", mods), `${JSON.stringify(mods)} in ${html}`).toBeNull();
+});
+
+it("the help names both keys for Undo", () => {
+  const undo = shortcutGroups(false).flatMap((g) => g.rows).find((r) => r.acts.includes("undo"))!;
+  expect(undo.keys).toBe("Z or Ctrl or Cmd + Z");
+  expect(undo.what).toBe("Undo the last Mark done");
+});
+
 // Every Shortcut a key press gives the page: the handlers' own list, which the help must name.
 const handled = new Set(
   ["j", "k", "e", "z", "r", "a", "/", "?", "[", "]", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Escape"]

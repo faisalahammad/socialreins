@@ -1341,6 +1341,57 @@ test.describe("conversations", () => {
     await expect(rows(page)).toHaveText([/What is the price/, /I would like two of them/, /For 50 euros/, /Great post/, /Where is the shop/]);
   });
 
+  test("Cmd+Z and Ctrl+Z undo the last Mark done as Z does, and keep the browser's own undo otherwise", async ({ page }) => {
+    await page.clock.install({ time: new Date(NOW) });
+    await brain(page, "owner", { items: mixed() });
+    await page.goto("/inbox/i2?item=b4");
+    await expect(bubbles(page).last()).toContainText("I would like two of them.");
+    // Whether the page took a key: what a listener further up sees once the page's own has run.
+    await page.evaluate(() => {
+      const w = window as unknown as { taken: boolean[] };
+      w.taken = [];
+      window.addEventListener("keydown", (e) => w.taken.push(e.defaultPrevented));
+    });
+    const taken = () => page.evaluate(() => (window as unknown as { taken: boolean[] }).taken.at(-1));
+    const line = page.getByRole("status").filter({ hasText: "Marked done." });
+    // Nothing to undo yet: the key stays the browser's.
+    await page.keyboard.press("Control+z");
+    expect(await taken()).toBe(false);
+    await page.keyboard.press("Meta+z");
+    expect(await taken()).toBe(false);
+    await page.keyboard.press("z");
+    expect(await taken()).toBe(false);
+
+    await reader(page).getByRole("button", { name: "Mark done" }).click();
+    await expect(line).toBeVisible();
+    // Redo's keys and Alt+Z do nothing.
+    await page.keyboard.press("Shift+Meta+z");
+    await page.keyboard.press("Shift+Control+z");
+    await page.keyboard.press("Alt+z");
+    await expect(line).toBeVisible();
+    // Typing keeps its own undo: in the reply box the line stays.
+    await page.locator("#reply-text").focus();
+    await page.keyboard.press("Control+z");
+    expect(await taken()).toBe(false);
+    await page.keyboard.press("Meta+z");
+    expect(await taken()).toBe(false);
+    await expect(line).toBeVisible();
+    await page.mouse.move(0, 400);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    expect(await taken()).toBe(true);
+    await expect(line).toHaveCount(0);
+    await expect(rows(page)).toHaveText([/What is the price/, /I would like two of them/, /For 50 euros/, /Great post/, /Where is the shop/]);
+
+    // The same with Ctrl+Z.
+    await reader(page).getByRole("button", { name: "Mark done" }).click();
+    await expect(line).toBeVisible();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Control+z");
+    expect(await taken()).toBe(true);
+    await expect(line).toHaveCount(0);
+  });
+
   test("the Undo line goes after five seconds", { tag: "@cross-browser" }, async ({ page }) => {
     await page.clock.install({ time: new Date(NOW) });
     await brain(page, "owner", { items: mixed() });

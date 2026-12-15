@@ -272,6 +272,7 @@ const shortcuts: [string, string][] = [
   ["J", "next item"],
   ["K", "previous item"],
   ["E", "mark done and open the next one"],
+  ["Z or Ctrl or Cmd + Z", "undo the last Mark done"],
   ["R", "write a reply"],
   ["A", "assign to me"],
   ["/", "search this inbox"],
