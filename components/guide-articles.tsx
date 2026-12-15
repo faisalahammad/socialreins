@@ -348,8 +348,8 @@ docker compose up -d`}</code>
           page on the same site.
         </li>
         <li>
-          <C>MAIL_LOG</C>, <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>: brain needs one of them, or it refuses to start
-          rather than put sign-in links in a log by surprise. <C>MAIL_LOG=true</C> is fine for a private trial and
+          <C>MAIL_LOG</C>, <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>: mail can also be set up in the Admin console. With none of
+          them, brain starts and sends no sign-in links (releases up to v0.4.1 refuse to start instead). <C>MAIL_LOG=true</C> is fine for a private trial and
           wrong for a team that expects email. Once you can sign in, set real mail in the Admin console under Email, with
           no restart. The Admin console also takes media storage, the AI key, billing and spam protection in place of
           their <C>.env</C> values.

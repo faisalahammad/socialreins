@@ -1214,7 +1214,10 @@ function Operate() {
       <p>
         The media volume. Compose names it after your folder, so <C>docker volume ls</C> shows <C>socialreins_media</C> for a clone called <C>socialreins</C>; use whatever yours is called:
       </p>
-      <Code>{`docker run --rm -v socialreins_media:/media:ro -v "$PWD":/backup alpine \\\n  tar czf /backup/media-$(date +%F).tgz -C /media .`}</Code>
+      <Code>{`docker volume inspect socialreins_media > /dev/null && docker run --rm -v socialreins_media:/media:ro -v "$PWD":/backup alpine \\\n  tar czf /backup/media-$(date +%F).tgz -C /media .`}</Code>
+      <p>
+        The first part stops the command with an error when the volume does not exist. Without it, Docker would make an empty volume owned by root, write an archive with nothing in it and report success, and brain could not save uploads into that volume afterwards. A volume is missing on an install made from a release before v0.5.0, which kept uploads inside the brain container: see the first note under Update.
+      </p>
       <p>
         Then copy the <C>.dump</C> and <C>.tgz</C> files off the server (another machine, or a bucket), together with a copy of <C>.env</C> stored as above. Do it on a schedule that matches how much you can afford to lose: a cron line that runs the two commands each night is enough for a small team.
       </p>
@@ -1232,9 +1235,9 @@ function Operate() {
       <p>
         A restore is the only way back from an upgrade that went wrong, because migrations only move forward. On the same machine, with the backup files in the folder:
       </p>
-      <Code>{`docker compose stop brain web\ndocker compose exec -T postgres pg_restore -U socialreins -d socialreins --clean --if-exists --no-owner < socialreins-2026-12-15.dump\ndocker run --rm -v socialreins_media:/media -v "$PWD":/backup alpine \\\n  sh -c "tar xzf /backup/media-2026-12-15.tgz -C /media && chown -R 10001:10001 /media"\ndocker compose start brain web`}</Code>
+      <Code>{`docker compose stop brain web\ndocker compose exec -T postgres pg_restore -U socialreins -d socialreins --clean --if-exists --no-owner < socialreins-2026-12-15.dump\ndocker run --rm -v socialreins_media:/media -v "$PWD":/backup alpine \\\n  sh -c "tar xzf /backup/media-2026-12-15.tgz -C /media && chown -R 10001:999 /media"\ndocker compose start brain web`}</Code>
       <p>
-        The <C>chown</C> gives the files back to brain&apos;s user, which cannot read them otherwise. On a new machine: clone the repository, put your saved <C>.env</C> back (the same <C>ENCRYPTION_KEY</C> and <C>POSTGRES_PASSWORD</C>), run <C>docker compose up -d postgres</C>, restore the database and media as above, then run <C>docker compose up -d</C>. Pin the image tag of the release the backup was taken on first (see Update below), and update afterwards. Restore with the same Postgres major version as the dump, or newer.
+        The <C>chown</C> gives the files back to brain&apos;s user (10001) and group (999), which cannot read them otherwise. On a new machine: clone the repository, put your saved <C>.env</C> back (the same <C>ENCRYPTION_KEY</C> and <C>POSTGRES_PASSWORD</C>), run <C>docker compose up -d postgres</C>, restore the database and media as above, then run <C>docker compose up -d</C>. Pin the image tag of the release the backup was taken on first (see Update below), and update afterwards. Restore with the same Postgres major version as the dump, or newer.
       </p>
 
       <h3 id="drill">A restore drill</h3>
@@ -1259,6 +1262,27 @@ function Operate() {
       </ol>
 
       <h2 id="update">Update</h2>
+      <p className="rounded-2xl border-2 border-signal-deep bg-paper p-4">
+        <strong>Updating an install made from v0.4.1 or an older release?</strong> Do these two things first.
+      </p>
+      <ol className="list-decimal pl-6">
+        <li>
+          <strong>Copy your uploaded pictures and videos out of the brain container.</strong> Those releases kept them inside the container, with no volume, and replacing the container deletes them: a scheduled or queued post that names one would then fail to publish. This release adds the <C>media</C> volume. Skip this if you keep media in a bucket (Admin console, Storage). Before you pull anything, while the old release is still running, run this once from the folder you cloned (use a folder name that does not exist yet, or the files land in a <C>media</C> folder inside it):
+        </li>
+      </ol>
+      <Code>docker compose cp brain:/var/lib/brain/media ./media-backup</Code>
+      <ol className="list-decimal pl-6" start={2}>
+        <li>
+          <strong>Set <C>OWNER_EMAIL</C> in <C>.env</C></strong> to your email. Compose now stops with a message when it is missing, so that whoever signs up first does not own the install.
+        </li>
+      </ol>
+      <p>
+        Then update as below. When brain is running again, put the pictures into the new volume. Use the volume name from <C>docker volume ls</C> (a clone called <C>socialreins</C> has <C>socialreins_media</C>), and copy after the update has created it:
+      </p>
+      <Code>{`docker run --rm -v socialreins_media:/m -v "$PWD/media-backup":/b alpine \\\n  sh -c "cp -a /b/. /m/ && chown -R 10001:999 /m"`}</Code>
+      <p>
+        <strong>Everyone,</strong> from any release:
+      </p>
       <ol className="list-decimal pl-6">
         <li>
           <strong>Take a backup</strong> (above). Going back to an older release means restoring it.
@@ -1281,7 +1305,7 @@ function Operate() {
       <Code>git pull && docker compose pull && docker compose up -d</Code>
       <ol className="list-decimal pl-6" start={4}>
         <li>
-          <strong>Check the versions.</strong> <C>docker compose images</C> shows the image tags that are running. brain&apos;s own address answers <C>/version</C> with the commit it was built from (<C>curl http://127.0.0.1:8080/version</C>, or your API address). Compare it with the commit on the release&apos;s page. web&apos;s <C>/version</C> answers with its commit on Railway and <C>dev</C> in the release images, so trust the image tag there.
+          <strong>Check the versions.</strong> <C>docker compose images</C> shows the image tags that are running. brain&apos;s own address answers <C>/version</C> with the commit it was built from (<C>curl http://127.0.0.1:8080/version</C>, or your API address). Compare it with the commit on the release&apos;s page. web&apos;s <C>/version</C> names the release in its <C>release</C> field (for example <C>v0.5.0</C>) when the image was built from a release tag, and <C>null</C> for a build from <C>main</C>.
         </li>
         <li>
           <strong>Look at the log</strong> for a failed start (<C>docker compose logs --tail 100 brain</C>) and open the app.
@@ -1314,7 +1338,7 @@ function Operate() {
           Health: <C>curl http://127.0.0.1:8080/health</C> (or your API address) answers <C>{`{"status":"ok"}`}</C> when brain can reach its database. Point an uptime monitor at it. web has its own health check in compose, shown by <C>docker compose ps</C>.
         </li>
         <li>
-          No email set up yet (<C>MAIL_LOG=true</C>, the default of a new <C>.env</C>)? Sign-in links are written to brain&apos;s log, not sent: <C>docker compose logs brain | grep auth/magic</C>. On Railway they are in the brain service&apos;s deployment log. Set up email in the Admin console (Email) to stop needing this, but leave <C>MAIL_LOG=true</C> in <C>.env</C>: release {RELEASE} refuses to start when <C>.env</C> has none of <C>RESEND_API_KEY</C>, <C>SMTP_URL</C> and <C>MAIL_LOG</C>, even if email is saved in the Admin console.
+          No email set up yet (<C>MAIL_LOG=true</C>, the default of a new <C>.env</C>)? Sign-in links are written to brain&apos;s log, not sent: <C>docker compose logs brain | grep auth/magic</C>. On Railway they are in the brain service&apos;s deployment log. Set up email in the Admin console (Email) to stop needing this, and remove <C>MAIL_LOG</C> from <C>.env</C> once it is saved. Since v0.5.0, brain starts with no mail set up anywhere: it logs one warning and sends no sign-in links (only <C>MAIL_LOG=true</C> puts them in the log). v0.4.1 and older releases refuse to start when <C>.env</C> has none of <C>RESEND_API_KEY</C>, <C>SMTP_URL</C> and <C>MAIL_LOG</C>, even if email is saved in the Admin console, so on those keep <C>MAIL_LOG=true</C>.
         </li>
       </ul>
 

@@ -120,6 +120,37 @@ describe("upgrades", () => {
   });
 });
 
+describe("an install made before the media volume existed", () => {
+  it("tells v0.4.1 installs to copy their uploads out first, before anything is pulled, and to put them back after", () => {
+    const T = text();
+    expect(T).toContain("docker compose cp brain:/var/lib/brain/media ./media-backup");
+    expect(T).toContain('-v "$PWD/media-backup":/b');
+    expect(T).toContain("cp -a /b/. /m/");
+    expect(T).toMatch(/chown -R 10001:999 \/m/);
+    expect(T).toMatch(/replacing the container deletes them/);
+    const at = (s: string) => T.indexOf(s);
+    expect(at("docker compose cp brain")).toBeGreaterThan(-1);
+    expect(at("docker compose cp brain")).toBeLessThan(at("Take a backup"));
+    expect(at("cp -a /b/. /m/")).toBeGreaterThan(at("docker compose cp brain"));
+  });
+
+  it("asks for OWNER_EMAIL, which compose requires", () => {
+    const T = text();
+    expect(compose).toContain("OWNER_EMAIL: ${OWNER_EMAIL:?");
+    expect(T).toMatch(/Set OWNER_EMAIL in \.env/);
+  });
+
+  it("makes the media backup command fail when the volume is missing, instead of creating an empty root-owned one", () => {
+    const T = text();
+    expect(T).toContain("docker volume inspect socialreins_media > /dev/null && docker run --rm -v socialreins_media:/media:ro");
+    expect(T).toMatch(/empty volume owned by root/);
+  });
+
+  it("restores into brain's user and group", () => {
+    expect(text()).toContain("chown -R 10001:999 /media");
+  });
+});
+
 describe("logs, health, security, telemetry and sizing", () => {
   it("says where the logs, the health check and the no-mail sign-in link are", () => {
     const t = text();
@@ -127,7 +158,11 @@ describe("logs, health, security, telemetry and sizing", () => {
     expect(t).toContain("/health");
     expect(t).toContain("MAIL_LOG");
     expect(t).toContain("auth/magic");
-    expect(t).toMatch(/leave MAIL_LOG=true in \.env/);
+    expect(t).toMatch(/remove MAIL_LOG from \.env once it is saved/);
+    expect(t).toMatch(/Since v0\.5\.0, brain starts with no mail/);
+    expect(t).toMatch(/v0\.4\.1 and older releases refuse to start/);
+    // The release number is interpolated into the page, so no sentence about what refuses to start may use it.
+    expect(t).not.toContain(`${RELEASE} refuses to start`);
   });
 
   it("covers the security basics", () => {

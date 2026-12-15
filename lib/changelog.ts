@@ -12,6 +12,12 @@ export type Change = {
 
 export const changes: Change[] = [
   {
+    date: "2026-12-15",
+    title: "Version 0.5.0, everything is set in the admin console, and it is easier to host",
+    body: "Under the hood the server is rebuilt in the Laravel style, and nothing you use changes because of it. The admin console now has a page for every setting, including optional error tracking with Sentry, which is off until you save a key. Saved secrets show only their last four characters, and email is optional: the server starts without it and tells you what is missing. The Facebook inbox says why a chat that began as a comment has no reaction bar. Undo answered comments with Z or Cmd+Z, the sidebar links to the admin console and the home page, and there is a public app status page. Hosting yourself is simpler: scripts/init.sh writes your settings file with a generated password and key, uploads live in a media volume, and a new Operate guide covers backups, restores, updates and logs. If you run v0.4.1 yourself, copy your uploaded pictures out before you update, because that release kept them inside the container: the guide has the two commands. Updates only move the database forward, so take a backup first.",
+    link: { href: "/docs/self-hosted/operate", label: "Back up and update" },
+  },
+  {
     date: "2026-12-13",
     title: "Version 0.4.1, set up your server from the admin console",
     body: "Media storage (an S3 or R2 bucket, or the disk, with a test button), the server's AI key and daily limit, billing (Stripe keys, prices and the on switch) and spam protection (Turnstile) now have their own pages in the admin console, next to Social apps, Email and Admins. A saved value beats the environment variable and secrets are never shown again. Email and AI apply at once; storage, billing and spam protection apply after a restart, and the page says so. When something is not set up, an admin is sent to the right page and everyone else is told to ask the administrator of the server. These were tested against test servers and fakes, not yet against live R2, Stripe, Turnstile or Anthropic accounts.",

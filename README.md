@@ -118,8 +118,8 @@ To connect an AI assistant to a running install: in the app open Developers, API
    works straight away, and the page can send you a test email. Or set `RESEND_API_KEY` or `SMTP_URL`,
    plus `MAIL_FROM`, remove `MAIL_LOG=true` (or set it to `false`), then `docker compose up -d`.
    The Admin console also takes media storage (a bucket), the AI key, billing and spam protection
-   (Turnstile, the contact address), each in place of its `.env` value. With no mail and no `MAIL_LOG=true`, brain refuses to
-   start rather than put sign-in links in its log by surprise. Error tracking (Sentry) is optional and has no `.env` value: it is off,
+   (Turnstile, the contact address), each in place of its `.env` value. With no mail and no `MAIL_LOG=true`, brain starts and logs a warning, but no sign-in links are sent
+   (v0.4.1 and older refuse to start instead). Error tracking (Sentry) is optional and has no `.env` value: it is off,
    and nothing is sent anywhere, until you set a DSN in the Admin console (Settings, Error tracking, no rebuild needed).
 
 Backups, restores, upgrades, logs, security and what an install sends out are in the [Operate guide](https://socialreins.com/docs/self-hosted/operate).
