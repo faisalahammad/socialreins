@@ -218,9 +218,12 @@ function Start({ mode }: { mode: Mode }) {
         <li>
           <strong>Spam protection</strong> (<C>TURNSTILE_SITE_KEY</C>, <C>TURNSTILE_SECRET_KEY</C>, <C>CONTACT_TO</C>): a Cloudflare Turnstile check on sign-up and the contact form, and where contact messages are emailed. It takes effect after the server restarts.
         </li>
+        <li>
+          <strong>Error tracking</strong> (<C>SENTRY_DSN</C>): optional, and off by default. Nothing is sent anywhere unless you paste a Sentry DSN (from sentry.io or a Sentry-compatible server of your own) on this page, or set <C>SENTRY_DSN</C>. Then the API server, the website and your visitors&apos; browsers report errors to your Sentry project: the error message, where in the code it happened and the version, never your posts, comments or messages, and no request details, cookies or account details. A Send a test error button checks it. The website and browsers use a saved DSN within a minute, with no rebuild; the API server uses it after it restarts. A DSN saved on the page replaces <C>SENTRY_DSN</C>. The first-run list on the Overview page offers it as an optional step you can skip.
+        </li>
       </ul>
       <p>
-        These stay in <C>.env</C> because brain needs them before it can read the database: <C>DATABASE_URL</C>, <C>ENCRYPTION_KEY</C>, <C>BRAIN_URL</C>, <C>WEB_URL</C>, <C>PORT</C>, <C>TRUST_PROXY</C>, the database limits and <C>SENTRY_DSN</C> (error reports).
+        These stay in <C>.env</C> because brain needs them before it can read the database: <C>DATABASE_URL</C>, <C>ENCRYPTION_KEY</C>, <C>BRAIN_URL</C>, <C>WEB_URL</C>, <C>PORT</C>, <C>TRUST_PROXY</C> and the database limits.
       </p>
       <h2>Update or remove</h2>
       <Code>docker compose pull && docker compose up -d</Code>

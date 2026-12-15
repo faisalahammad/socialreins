@@ -355,6 +355,12 @@ export const STORAGE_PATH = "/admin/settings/storage";
 export const AI_PATH = "/admin/settings/ai";
 export const BILLING_PATH = "/admin/settings/billing";
 export const SITE_PATH = "/admin/settings/site";
+export const MONITORING_PATH = "/admin/settings/monitoring";
+export const SENTRY_DSN_KEY = "monitoring.sentry_dsn";
+// Posts one marked test error from brain to the Sentry address in force and says whether Sentry took it (`event_id` is what to look for in
+// Sentry; `running` is false while the API server still waits for a restart to use the address).
+export type ErrorTrackingChecked = { ok: boolean; host: string; event_id: string; running: boolean };
+export const testErrorTracking = () => api<ErrorTrackingChecked>("/v1/admin/server-settings/monitoring/test", "POST");
 // Writes, reads and deletes one small file in the saved bucket (or the disk when none is saved), so the keys are proven.
 export const testStorage = () => api<{ ok: boolean; provider: "bucket" | "disk" }>("/v1/admin/server-settings/storage/test", "POST");
 

@@ -4,7 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getServerSettings, listAdmins, listSocialApps } from "@/lib/admin";
 import { isFailure } from "@/components/team-ui";
-import { setupLeft, setupSteps, type SetupStep } from "@/lib/setup";
+import { readSkipped, setupLeft, setupSteps, writeSkipped, type SetupStep } from "@/lib/setup";
+
+const browserStorage = () => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
 
 // The steps are read once and shared by the banner and the checklist; a page that changes a setting calls `setupChanged` so the
 // next read is fresh. A failed read shows nothing: this is a nudge, never a blocker.
@@ -13,9 +21,15 @@ const listeners = new Set<() => void>();
 
 function load(): Promise<SetupStep[] | null> {
   cache ??= Promise.all([listAdmins(), listSocialApps(), getServerSettings()]).then(([admins, apps, settings]) =>
-    isFailure(admins) || isFailure(apps) || isFailure(settings) ? null : setupSteps(admins, apps, settings),
+    isFailure(admins) || isFailure(apps) || isFailure(settings) ? null : setupSteps(admins, apps, settings, readSkipped(browserStorage())),
   );
   return cache;
+}
+
+// An optional step the admin does not want: marked skipped on this browser, and shown as skipped from then on.
+export function skipSetupStep(id: string) {
+  writeSkipped(browserStorage(), id);
+  setupChanged();
 }
 
 export function setupChanged() {
@@ -74,13 +88,22 @@ export function SetupChecklist() {
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-bold">
                 {s.title}
-                <span className={`badge ${s.done ? "bg-ink/10 text-ink" : "bg-signal-deep text-paper"}`}>{s.done ? "Done" : "Needs setup"}</span>
+                <span className={`badge ${s.done || s.skippable ? "bg-ink/10 text-ink" : "bg-signal-deep text-paper"}`}>
+                  {s.done ? "Done" : s.skipped ? "Skipped" : s.skippable ? "Optional" : "Needs setup"}
+                </span>
               </p>
               <p className="text-sm text-ink-soft">{s.text}</p>
             </div>
-            <Link href={s.href} className="btn btn-secondary btn-sm" aria-label={`${s.done ? "Open" : "Set up"}: ${s.title}`}>
-              {s.done ? "Open" : "Set up"}
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              {s.skippable && !s.done && !s.skipped && (
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Skip: ${s.title}`} onClick={() => skipSetupStep(s.id)}>
+                  Skip
+                </button>
+              )}
+              <Link href={s.href} className="btn btn-secondary btn-sm" aria-label={`${s.done || s.skipped ? "Open" : "Set up"}: ${s.title}`}>
+                {s.done || s.skipped ? "Open" : "Set up"}
+              </Link>
+            </div>
           </li>
         ))}
       </ol>

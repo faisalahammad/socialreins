@@ -4,6 +4,9 @@ import { permissionsPolicy } from "@/lib/security";
 import { forgetWalls } from "@/lib/wall-address";
 import { proxy } from "@/proxy";
 
+// Error tracking is read from brain at run time (tests/unit/proxy-error-tracking.test.ts); here it is off, so no test below asks brain for it.
+vi.mock("@/lib/error-tracking-runtime", () => ({ runtimeBrowserDsn: async () => null }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const run = async (path = "/") => proxy(new NextRequest(`http://localhost:3000${path}`));

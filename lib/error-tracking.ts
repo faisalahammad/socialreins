@@ -1,4 +1,5 @@
-// Error tracking with Sentry, off until a DSN is set (SENTRY_DSN on the server, NEXT_PUBLIC_SENTRY_DSN in the browser).
+// Error tracking with Sentry, off until a DSN is set: saved in the admin panel (brain hands it to the web server and the browser at run
+// time, lib/error-tracking-runtime.ts), or SENTRY_DSN on the server and NEXT_PUBLIC_SENTRY_DSN in the browser (SocialReins Cloud).
 // What leaves: the error, its stack, the release (the commit), the environment and the route. What never leaves: request
 // bodies, cookies, headers, the person, query strings (a search term or a token can sit in one), a token or private
 // capability in the path, breadcrumbs, traces, replays.
@@ -6,16 +7,42 @@
 
 import type { ErrorEvent } from "@sentry/nextjs";
 
-/** The DSN when it is a usable https address, else null (unset, empty or malformed means error tracking stays off). */
+// A server on this machine may be plain http (a local Sentry-compatible server); anything else must be https, because a page
+// served over https may not send to an http address.
+const local = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** The DSN when it is a usable https address (http only for this machine), else null (unset, empty or malformed means error tracking stays off). */
 export function dsnOf(value: string | undefined | null): string | null {
   const v = value?.trim();
   if (!v) return null;
   try {
     const u = new URL(v);
-    return u.protocol === "https:" && u.username && u.pathname.length > 1 ? v : null;
+    const scheme = u.protocol === "https:" || (u.protocol === "http:" && local.has(u.hostname));
+    // The project id (the last path segment) is a number, as in brain's check.
+    return scheme && u.username && /\/\d+\/?$/.test(u.pathname) ? v : null;
   } catch {
     return null;
   }
+}
+
+/** What brain says about error tracking (`error_tracking` in GET /auth/providers): the DSN in force there, and whether an admin saved it
+ *  in the panel (not just the server's own environment). Null while it is off. */
+export type BrainErrorTracking = { dsn: string; saved: boolean } | null;
+
+/** The DSN this side reports to: the one saved in the admin panel wins, else this side's own environment, else none (off). */
+export function pickDsn(own: string | undefined | null, brain: BrainErrorTracking | undefined): string | null {
+  if (brain?.saved) {
+    const saved = dsnOf(brain.dsn);
+    if (saved) return saved;
+  }
+  return dsnOf(own);
+}
+
+/** Reads brain's answer defensively: anything but a usable DSN is "off". */
+export function brainErrorTracking(body: unknown): BrainErrorTracking {
+  const raw = (body as { error_tracking?: { dsn?: unknown; saved?: unknown } | null } | null)?.error_tracking;
+  const dsn = typeof raw?.dsn === "string" ? dsnOf(raw.dsn) : null;
+  return dsn ? { dsn, saved: raw?.saved === true } : null;
 }
 
 /** The origin the browser sends events to, for the CSP's connect-src; null with no DSN. */

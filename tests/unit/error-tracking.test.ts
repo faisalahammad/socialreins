@@ -1,6 +1,6 @@
 import type { ErrorEvent } from "@sentry/nextjs";
 import { describe, expect, it } from "vitest";
-import { dsnOf, ignoredErrors, ingestOrigin, plainUrl, redactPath, scrubEvent, sentryOptions } from "@/lib/error-tracking";
+import { brainErrorTracking, dsnOf, ignoredErrors, ingestOrigin, pickDsn, plainUrl, redactPath, scrubEvent, sentryOptions } from "@/lib/error-tracking";
 
 const ev = (e: object) => e as ErrorEvent;
 const dsn = "https://abc123@o42.ingest.de.sentry.io/7";
@@ -13,7 +13,41 @@ describe("error tracking", () => {
     expect(dsnOf("not a url")).toBeNull();
     expect(dsnOf("http://abc@host/1")).toBeNull();
     expect(dsnOf("https://host/1")).toBeNull();
+    expect(dsnOf("https://abc@host/not-a-number")).toBeNull();
+    expect(dsnOf("https://abc@host/")).toBeNull();
+    expect(dsnOf("https://abc@host/sentry/17")).toBe("https://abc@host/sentry/17");
     expect(dsnOf(` ${dsn} `)).toBe(dsn);
+  });
+
+  it("takes plain http only for this machine, where a local Sentry-compatible server may run", () => {
+    expect(dsnOf("http://abc@127.0.0.1:9000/1")).toBe("http://abc@127.0.0.1:9000/1");
+    expect(dsnOf("http://abc@localhost/1")).toBe("http://abc@localhost/1");
+    expect(dsnOf("http://abc@o1.ingest.sentry.io/1")).toBeNull();
+    expect(dsnOf("ftp://abc@127.0.0.1/1")).toBeNull();
+  });
+
+  it("uses the DSN saved in the admin panel over its own environment, and its own environment otherwise", () => {
+    const own = "https://own@o1.ingest.sentry.io/1";
+    const saved = { dsn: "https://saved@o2.ingest.sentry.io/2", saved: true };
+    expect(pickDsn(own, saved)).toBe(saved.dsn);
+    expect(pickDsn(undefined, saved)).toBe(saved.dsn);
+    // Brain's own environment is brain's business: the web server keeps its own DSN, and turns on only for a saved one.
+    expect(pickDsn(own, { ...saved, saved: false })).toBe(own);
+    expect(pickDsn(undefined, { ...saved, saved: false })).toBeNull();
+    expect(pickDsn(own, null)).toBe(own);
+    expect(pickDsn(own, undefined)).toBe(own);
+    expect(pickDsn(undefined, null)).toBeNull();
+    expect(pickDsn("junk", null)).toBeNull();
+    expect(pickDsn(own, { dsn: "junk", saved: true })).toBe(own);
+  });
+
+  it("reads what brain says defensively: anything but a usable DSN is off", () => {
+    expect(brainErrorTracking({ error_tracking: { dsn, saved: true } })).toEqual({ dsn, saved: true });
+    expect(brainErrorTracking({ error_tracking: { dsn, saved: false } })).toEqual({ dsn, saved: false });
+    expect(brainErrorTracking({ error_tracking: { dsn } })).toEqual({ dsn, saved: false });
+    for (const body of [null, undefined, {}, { error_tracking: null }, { error_tracking: { dsn: 5 } }, { error_tracking: { dsn: "junk", saved: true } }, "text"]) {
+      expect(brainErrorTracking(body), JSON.stringify(body)).toBeNull();
+    }
   });
 
   it("names the origin events go to, for the CSP, and none without a DSN", () => {

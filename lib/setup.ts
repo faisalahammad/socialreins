@@ -1,4 +1,4 @@
-import { ADMINS_PATH, AI_PATH, EMAIL_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SocialApp } from "@/lib/admin";
+import { ADMINS_PATH, AI_PATH, EMAIL_PATH, MONITORING_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SocialApp } from "@/lib/admin";
 
 // "Set up your server": what a new install still needs, one step each, shown to site admins on the admin home and as a banner
 // in the app until the required ones are done. A later settings group (email, storage, AI, billing) adds its step here.
@@ -11,9 +11,35 @@ export type SetupStep = {
   href: string;
   // A required step that is not done keeps the banner up; the others are only listed.
   required: boolean;
+  // An optional step an admin may decide against: "Skip" marks it skipped on this browser, and it is never nagged about.
+  skippable?: boolean;
+  skipped?: boolean;
 };
 
-export function setupSteps(admins: AdminList, apps: SocialApp[], settings: ServerSettings): SetupStep[] {
+// The steps an admin skipped, kept in this browser only: skipping nothing is not worth a row on the server, and an optional step never
+// nags, so another browser showing it again as optional costs nothing.
+export const SKIPPED_KEY = "sr-setup-skipped";
+
+export function readSkipped(storage: Pick<Storage, "getItem"> | null | undefined): string[] {
+  try {
+    const v: unknown = JSON.parse(storage?.getItem(SKIPPED_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeSkipped(storage: Pick<Storage, "getItem" | "setItem"> | null | undefined, id: string): string[] {
+  const next = [...new Set([...readSkipped(storage), id])];
+  try {
+    storage?.setItem(SKIPPED_KEY, JSON.stringify(next));
+  } catch {
+    // A browser that will not keep it: the step shows as optional again next time.
+  }
+  return next;
+}
+
+export function setupSteps(admins: AdminList, apps: SocialApp[], settings: ServerSettings, skipped: string[] = []): SetupStep[] {
   return [
     {
       id: "admins",
@@ -62,6 +88,16 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
       done: groupOf(settings, "site")?.configured === true,
       href: SITE_PATH,
       required: false,
+    },
+    {
+      id: "monitoring",
+      title: "Error tracking (optional)",
+      text: "Report crashes and server errors to your own Sentry project. Off by default: nothing is sent anywhere unless you set it up. Skip it if you do not want it.",
+      done: groupOf(settings, "monitoring")?.configured === true,
+      href: MONITORING_PATH,
+      required: false,
+      skippable: true,
+      skipped: skipped.includes("monitoring"),
     },
   ];
 }

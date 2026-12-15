@@ -6,6 +6,9 @@ import { shortLinksOut, shortLinkText } from "@/lib/short-links";
 import { forgetWalls } from "@/lib/wall-address";
 import { proxy } from "@/proxy";
 
+// Error tracking is read from brain at run time (tests/unit/proxy-error-tracking.test.ts); here it is off, so the calls counted below are the short link's.
+vi.mock("@/lib/error-tracking-runtime", () => ({ runtimeBrowserDsn: async () => null }));
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();

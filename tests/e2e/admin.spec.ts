@@ -151,6 +151,21 @@ const siteGroup = (more: Record<string, Record<string, unknown>> = {}) => {
   return { group: "site", label: "Spam protection and contact", help: "Site.", configured: false, restart_pending: false, settings };
 };
 
+// The error tracking group: one plain setting (a DSN is public, so brain shows it back). `configured` says an address is in force and `provider`
+// is its host.
+const monitoringGroup = (more: Record<string, unknown> = {}, restartPending = false) => {
+  const dsn = { ...mailSetting("monitoring.sentry_dsn", "Sentry DSN", false, "SENTRY_DSN", more), restart: true };
+  return {
+    group: "monitoring",
+    label: "Error tracking (Sentry)",
+    help: "Monitoring.",
+    configured: dsn.has_value,
+    ...(dsn.value ? { provider: new URL(dsn.value).hostname } : {}),
+    restart_pending: restartPending,
+    settings: [dsn],
+  };
+};
+
 const serverAdmins = [
   { email: "me@example.com", source: "env", removable: false },
   { email: "owner@example.com", source: "owner", removable: false },
@@ -191,6 +206,7 @@ async function brain(page: Page, isAdmin = true) {
     aiSettings: aiGroup(),
     billingSettings: billingGroup(),
     siteSettings: siteGroup(),
+    monitoringSettings: monitoringGroup(),
     mailSettings: emailGroup("resend", { key: { source: "env", has_value: true }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
     settingWrites: [] as string[],
     settingError: null as { status: number; error: string } | null,
@@ -289,7 +305,7 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings, state.siteSettings] });
+    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings, state.siteSettings, state.monitoringSettings] });
     if (req.method() === "GET") return route.fulfill({ json: all() });
     const body = req.postDataJSON();
     const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
@@ -297,17 +313,22 @@ async function brain(page: Page, isAdmin = true) {
     const isSite = (removed ?? Object.keys(values)[0] ?? "").startsWith("site.");
     const isBilling = (removed ?? Object.keys(values)[0] ?? "").startsWith("billing.");
     const isAi = (removed ?? Object.keys(values)[0] ?? "").startsWith("ai.");
+    const isMonitoring = path.endsWith("/monitoring/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("monitoring.");
     const isStorage = path.endsWith("/storage/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("storage.");
     state.settingWrites.push(
       path.endsWith("/storage/test")
         ? "TEST storage"
-        : req.method() === "PUT"
+        : path.endsWith("/monitoring/test")
+          ? "TEST monitoring"
+          : req.method() === "PUT"
           ? `PUT ${JSON.stringify(body.values)}`
           : req.method() === "DELETE"
             ? `DELETE ${removed}`
             : `TEST ${body.to}`,
     );
     if (state.settingError) return route.fulfill({ status: state.settingError.status, json: { error: state.settingError.error } });
+    if (path.endsWith("/monitoring/test"))
+      return route.fulfill({ json: { ok: true, host: state.monitoringSettings.provider, event_id: "0123456789abcdef0123456789abcdef", running: false } });
     if (req.method() === "POST") return route.fulfill({ json: path.endsWith("/storage/test") ? { ok: true, provider: state.storageSettings.provider } : { ok: true } });
     const update = <T extends { settings: { key: string; secret: boolean }[] }>(group: T): T["settings"] =>
       group.settings.map((x) => {
@@ -317,6 +338,18 @@ async function brain(page: Page, isAdmin = true) {
         if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
         return { ...x, source: "saved", has_value: true, value: x.secret ? null : v };
       });
+    if (isMonitoring) {
+      const settings = update(state.monitoringSettings) as typeof state.monitoringSettings.settings;
+      const dsn = settings[0];
+      state.monitoringSettings = {
+        ...state.monitoringSettings,
+        configured: dsn.has_value,
+        provider: dsn.value ? new URL(dsn.value).hostname : undefined,
+        restart_pending: dsn.source === "saved",
+        settings,
+      } as typeof state.monitoringSettings;
+      return route.fulfill({ json: all() });
+    }
     if (isSite) {
       const settings = update(state.siteSettings) as typeof state.siteSettings.settings;
       state.siteSettings = { ...state.siteSettings, restart_pending: true, settings };
@@ -458,7 +491,7 @@ test("the sidebar lists the thirteen admin pages and marks the current one", asy
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1466,7 +1499,7 @@ test("the admin home lists what a new server still needs, each step with its pag
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(6);
+  await expect(steps).toHaveCount(7);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
@@ -1492,7 +1525,7 @@ test("the admin home says so when everything is set up", async ({ page }) => {
   await page.goto("/admin");
   const list = page.getByTestId("setup-checklist");
   await expect(list).toContainText("Everything this server needs is set up.");
-  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup", "Needs setup", "Needs setup"]);
+  await expect(list.getByRole("listitem")).toContainText(["Done", "Done", "Done", "Needs setup", "Needs setup", "Needs setup", "Optional"]);
 });
 
 test("email: how mail goes now, the steps, and which values come from the server", async ({ page }) => {
@@ -1732,4 +1765,112 @@ test("site: the Turnstile secret stays hidden, the contact address is saved, and
   await page.getByLabel("Contact address").fill("nope");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("the contact address must be an email address");
+});
+
+test("error tracking: off by default, says so plainly, and has nothing to test", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/settings/monitoring");
+  await expect(page.getByRole("heading", { name: "Error tracking (Sentry)", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("group-status")).toHaveText("Error tracking is off. Nothing is sent anywhere.");
+  await expect(main(page)).toContainText("off by default");
+  await expect(page.getByRole("heading", { name: "What is sent" })).toBeVisible();
+  await expect(main(page)).toContainText("Nothing, until you save an address above.");
+  await expect(page.getByRole("link", { name: "What is a DSN? (Sentry's guide)" })).toHaveAttribute("href", "https://docs.sentry.io/concepts/key-terms/dsn-explainer/");
+  // A DSN is public by design: its box is plain text, not a password box.
+  await expect(page.getByLabel("Sentry DSN")).toHaveAttribute("type", "text");
+  await expect(page.getByRole("button", { name: "Send a test error" })).toBeDisabled();
+  await expect(main(page)).toContainText("Save a DSN first.");
+  await expect(page.getByRole("button", { name: /^Remove the saved/ })).toHaveCount(0);
+});
+
+test("error tracking: saving a DSN turns it on, says what is waiting for a restart, and the test says how it went", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/monitoring");
+  await page.getByLabel("Sentry DSN").fill(" https://abc123@o1.ingest.de.sentry.io/2 ");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. The website and browsers use it within a minute. Restart the API server for it to report too.");
+  expect(state.settingWrites).toEqual(['PUT {"monitoring.sentry_dsn":"https://abc123@o1.ingest.de.sentry.io/2"}']);
+  await expect(page.getByTestId("group-status")).toHaveText("On, reports go to o1.ingest.de.sentry.io");
+  await expect(page.getByTestId("restart-pending")).toContainText("The API server uses it after its next restart.");
+  // The address is shown back.
+  await expect(page.getByLabel("Sentry DSN")).toHaveValue("https://abc123@o1.ingest.de.sentry.io/2");
+  await page.getByRole("button", { name: "Send a test error" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "The API server's test error was accepted" })).toHaveText(
+    "The API server's test error was accepted by o1.ingest.de.sentry.io (id 0123456789abcdef0123456789abcdef). The API server starts reporting its own errors after its next restart.",
+  );
+  expect(state.settingWrites.at(-1)).toBe("TEST monitoring");
+  // The browser's half is tried too. Here the page's security policy was set before the address was saved, so it cannot reach Sentry, and it says what to do.
+  await expect(page.getByTestId("browser-test")).toContainText(/could not reach Sentry|accepted by Sentry/);
+});
+
+test("error tracking: a value that is not a DSN is explained, and clearing the box turns it off again", async ({ page }) => {
+  const state = await brain(page);
+  state.monitoringSettings = monitoringGroup({ source: "saved", has_value: true, value: "https://abc123@o1.ingest.de.sentry.io/2" }, true);
+  await page.goto("/admin/settings/monitoring");
+  await expect(page.getByTestId("group-status")).toHaveText("On, reports go to o1.ingest.de.sentry.io");
+  state.settingError = { status: 422, error: "invalid_value" };
+  await page.getByLabel("Sentry DSN").fill("nope");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("That is not a Sentry DSN.");
+  state.settingError = null;
+  await page.getByLabel("Sentry DSN").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("group-status")).toHaveText("Error tracking is off. Nothing is sent anywhere.");
+  expect(state.settingWrites.at(-1)).toBe('PUT {"monitoring.sentry_dsn":""}');
+});
+
+test("error tracking: a DSN from the server's own setting is shown as in use, and a failed test says so", async ({ page }) => {
+  const state = await brain(page);
+  state.monitoringSettings = monitoringGroup({ source: "env", has_value: true, value: "https://abc123@o1.ingest.de.sentry.io/2" });
+  await page.goto("/admin/settings/monitoring");
+  await expect(page.getByTestId("group-status")).toHaveText("On, reports go to o1.ingest.de.sentry.io");
+  await expect(main(page)).toContainText("The server's own setting is in use; saving a value here replaces it.");
+  state.settingError = { status: 502, error: "sentry_failed" };
+  await page.getByRole("button", { name: "Send a test error" }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("Sentry did not take the test error.");
+});
+
+test("the admin home offers error tracking as optional, lets it be skipped, and never counts it", async ({ page }) => {
+  const state = await brain(page);
+  state.admins = { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" };
+  state.mailSettings = emailGroup("log");
+  await page.goto("/admin");
+  const list = page.getByTestId("setup-checklist");
+  const step = list.getByRole("listitem").filter({ hasText: "Error tracking (optional)" });
+  await expect(step).toContainText("Optional");
+  await expect(step).toContainText("nothing is sent anywhere unless you set it up");
+  await expect(step.getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/monitoring");
+  await step.getByRole("button", { name: "Skip: Error tracking (optional)" }).click();
+  await expect(step).toContainText("Skipped");
+  await expect(step.getByRole("button", { name: /^Skip/ })).toHaveCount(0);
+  await expect(step.getByRole("link", { name: /Open/ })).toHaveAttribute("href", "/admin/settings/monitoring");
+  await page.reload();
+  await expect(list.getByRole("listitem").filter({ hasText: "Error tracking (optional)" })).toContainText("Skipped");
+});
+
+test("the admin home ticks error tracking once an address is saved", async ({ page }) => {
+  const state = await brain(page);
+  state.monitoringSettings = monitoringGroup({ source: "saved", has_value: true, value: "https://abc123@o1.ingest.de.sentry.io/2" });
+  await page.goto("/admin");
+  const step = page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Error tracking (optional)" });
+  await expect(step).toContainText("Done");
+  await expect(step.getByRole("button", { name: /^Skip/ })).toHaveCount(0);
+});
+
+test("the search box finds the error tracking page by its name and by Sentry", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin");
+  const palette = page.getByRole("dialog", { name: "Search" });
+  const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+  // Pressed again until the box is there: the key does nothing before the top bar has mounted and started to listen.
+  await expect(async () => {
+    await page.keyboard.press(mac ? "Meta+k" : "Control+k");
+    await expect(palette.getByRole("combobox")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  for (const typed of ["error tracking", "sentry"]) {
+    await palette.getByRole("combobox").fill(typed);
+    await expect(palette.getByRole("option", { name: "Error tracking" })).toBeVisible();
+  }
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/admin\/settings\/monitoring$/);
 });

@@ -87,9 +87,10 @@ To connect an AI assistant to a running install: in the app open Developers, API
    the Admin console (account menu), Email, paste a Resend key and a From address and press Save: it
    works straight away, and the page can send you a test email. Or set `RESEND_API_KEY` or `SMTP_URL`,
    plus `MAIL_FROM`, remove `MAIL_LOG=true` (or set it to `false`), then `docker compose up -d`.
-   The Admin console also takes media storage (a bucket), the AI key, billing and spam protection
-   (Turnstile, the contact address), each in place of its `.env` value. With no mail and no `MAIL_LOG=true`, brain refuses to
-   start rather than put sign-in links in its log by surprise.
+   The Admin console also takes media storage (a bucket), the AI key, billing, spam protection
+   (Turnstile, the contact address) and optional error tracking (a Sentry DSN), each in place of its `.env` value. With no mail and no `MAIL_LOG=true`, brain refuses to
+   start rather than put sign-in links in its log by surprise. Error tracking is off by default: nothing is sent anywhere
+   unless you set a DSN in the Admin console (Settings, Error tracking, no rebuild needed) or in `SENTRY_DSN`.
 
 Upgrade: `docker compose pull && docker compose up -d`. Installs from before `ENCRYPTION_KEY`
 existed: add it to `.env` first, or brain will not start. Migrations only move forward and are

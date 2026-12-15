@@ -43,6 +43,10 @@ type Props = {
   toggles?: string[];
   overrides?: Partial<Record<Failure, ReactNode>>;
   test?: TestAction;
+  // What the page adds after the settings (and before the test): its own sections, built from the group as brain says it now.
+  after?: (g: ServerSettingGroup) => ReactNode;
+  // Replaces the note shown while a restart is due, and the sentence after a save, when only part of the server waits for it.
+  restartNote?: { pending: ReactNode; saved: string };
 };
 
 const shared: Partial<Record<Failure, ReactNode>> = {
@@ -51,7 +55,7 @@ const shared: Partial<Record<Failure, ReactNode>> = {
   invalid_value: "Check what you typed. Each box takes one line.",
 };
 
-export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, toggles = [], overrides, test }: Props) {
+export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, toggles = [], overrides, test, after, restartNote }: Props) {
   const id = useId();
   const [group, setGroup] = useState<ServerSettingGroup | Failure | null>(null);
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -96,7 +100,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
     save.run("save", () => saveServerSettings(settingsBody(group as ServerSettingGroup, typed)), (all) => {
       show(all);
       const g = groupOf(all, name);
-      return g?.restart_pending ? "Saved. Restart the server for this to take effect." : "Saved.";
+      return g?.restart_pending ? (restartNote?.saved ?? "Saved. Restart the server for this to take effect.") : "Saved.";
     });
   }
   async function remove(s: ServerSetting) {
@@ -127,7 +131,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
         </div>
         {group.restart_pending && (
           <p role="note" className="card p-3 font-bold" data-testid="restart-pending">
-            You changed these settings. They take effect when the server restarts.
+            {restartNote?.pending ?? "You changed these settings. They take effect when the server restarts."}
           </p>
         )}
         {steps && <ol className="grid list-decimal gap-2 pl-5">{steps.map((t, i) => <li key={i}>{t}</li>)}</ol>}
@@ -194,6 +198,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
           </div>
         </form>
       </section>
+      {after?.(group)}
       {test && (
         <form onSubmit={onTest} aria-labelledby={`${id}-test`} className="card grid gap-3 p-5">
           <h2 id={`${id}-test`} className="font-display text-lg font-extrabold tracking-tight">
