@@ -4,12 +4,14 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: For security problems, do not file an issue. Email security@socialreins.com instead.
+      value: |
+        Security problem? Do not file it here: use [private reporting](https://github.com/socialreins/socialreins/security/advisories/new).
+        Setting up a server? The [self-hosting docs](https://socialreins.com/docs/self-hosted) may already answer it.
   - type: textarea
     id: what-happened
     attributes:
       label: What happened
-      description: What you did, what you expected, and what happened instead.
+      description: What you did, what you expected, and what happened instead. A screenshot helps (remove anything private).
     validations:
       required: true
   - type: textarea
@@ -22,19 +24,29 @@ body:
         3.
     validations:
       required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The image tag (`v0.4.1`, `main`), or `/version` of your web and brain, or the commit you run from source."
+    validations:
+      required: true
   - type: dropdown
     id: where
     attributes:
-      label: Where
+      label: Where it runs
       options:
-        - Hosted (socialreins.com)
-        - Self-hosted
+        - Self-hosted with Docker Compose
+        - Self-hosted on Railway
+        - Self-hosted another way
+        - Running from source (npm run dev)
+        - socialreins.com
     validations:
       required: true
   - type: dropdown
     id: platform
     attributes:
-      label: Platform involved
+      label: Network involved
       multiple: true
       options:
         - Facebook Pages
@@ -43,12 +55,22 @@ body:
         - LinkedIn
         - Bluesky
         - X
+        - TikTok
+        - YouTube
+        - Pinterest
+        - Mastodon
+        - Telegram
         - REST API
         - MCP server
         - None of these
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      description: For a problem on a page, such as "Safari 19 on iPhone".
   - type: textarea
     id: logs
     attributes:
       label: Logs or error messages
-      description: Remove any tokens, passwords or personal data first.
+      description: Remove any tokens, passwords, keys and personal data first.
       render: text

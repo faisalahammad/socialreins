@@ -2,34 +2,54 @@
 
 <h1 align="center">SocialReins</h1>
 
-SocialReins is an open-source, self-hosted social media manager for teams. It schedules one post to
-Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest, and can hold a
-team member's post for approval before it goes live. Run it on your own server with Docker, free,
-under AGPL-3.0.
+SocialReins is an open-source, self-hosted social media manager for teams. Schedule one post to Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube, Pinterest and Mastodon, hold a member's post for approval, and answer comments and messages from one inbox. You run it on your own server with Docker, free, under AGPL-3.0.
 
-It is in development, and these work today, along with sign-in, teams and self-hosting:
+## Run it in 5 minutes
 
-- Publish and schedule one post to several networks at once, with its own text and media for each network, from a shared calendar and queue.
-- Approvals: hold a member's scheduled post until an owner or admin approves it or asks for changes. Owners' and admins' own posts go out as before.
-- Inbox and automations for comments and direct messages: live on Bluesky, Facebook Pages and Instagram, in testing on Threads, X and YouTube. What each network has approved is on https://socialreins.com/app-status.
-- Take down published posts.
-- Group accounts into sets, and posts into ordered lists.
-- Drive it all from a REST API or an MCP server.
-
-Self-host it free today: see the [docs](https://socialreins.com/docs), the [self-hosting guide](https://socialreins.com/guides/self-hosting-a-social-media-scheduler) and the [approvals guide](https://socialreins.com/guides/social-media-approval-workflow). SocialReins Cloud is not open yet; join the waitlist at [socialreins.com](https://socialreins.com).
-
-This repo is the starting point: the website and the app, built with Next.js. One clone gets everything:
+You need Docker with Compose. Nothing else is installed on your machine.
 
 ```sh
-git clone --recurse-submodules https://github.com/socialreins/socialreins
-cd socialreins
+git clone --recurse-submodules https://github.com/socialreins/socialreins && cd socialreins
+sh scripts/init.sh        # writes .env with generated secrets; asks for your email, the server's admin
+docker compose up -d      # Postgres, brain (the API) and web
 ```
 
-`brain/` is the API server, written in Rust, included as a git submodule of
-[socialreins/brain](https://github.com/socialreins/brain), pinned to the commit this repo was released with.
-Update both together with `git pull && git submodule update --init`: that moves `brain/` to its pin, which
-`git submodule update --remote brain` would not (it jumps to brain's newest commit, a version this repo has not
-been tested with). Already cloned without it? Run `git submodule update --init`.
+Open http://localhost:3000, choose **Sign up** and use the email you gave `init.sh`. A new install sends no mail: **the sign-in link is in brain's log**, not in your inbox. Print it, open it and press the sign-in button:
+
+```sh
+docker compose logs brain | grep -o 'http[^ "\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1
+```
+
+You are in, as admin of your own server. Add mail and your social network apps in the Admin console (account menu). Stop and delete everything, data included: `docker compose down -v`.
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins) Prefer a hosted deploy? One click starts the same three services on Railway; the sign-in link is in the `brain` service's deploy log. More ways to run it, a public address with HTTPS, upgrades and backups are under [Self-host](#self-host) below and in the [docs](https://socialreins.com/docs/self-hosted).
+
+<p align="center"><img src="https://raw.githubusercontent.com/socialreins/socialreins/main/public/demo/comments-inbox-poster.jpg" width="720" alt="The Comments page: two comments on an Instagram post, grouped under it, with a reply being written (sample data)"></p>
+
+## What it does today
+
+- Publish and schedule one post to several networks at once, with its own text and media for each network, from a shared calendar and queue.
+- Approvals: hold a member's scheduled post until an owner or admin approves it or asks for changes.
+- Inbox and automations for comments and direct messages. How far each network has come is on https://socialreins.com/app-status.
+- Take down published posts, group accounts into sets and posts into ordered lists.
+- Drive it all from a REST API or an MCP server, so an AI assistant can use it.
+
+## Links
+
+[Docs](https://socialreins.com/docs) · [Self-hosting guide](https://socialreins.com/guides/self-hosting-a-social-media-scheduler) · [Operate guide](https://socialreins.com/docs/self-hosted/operate) (backups, upgrades, logs) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](#license)
+
+## Contribute in 15 minutes
+
+```sh
+git clone --recurse-submodules https://github.com/socialreins/socialreins && cd socialreins
+sh scripts/dev.sh        # Postgres and brain in Docker, web with hot reload at http://localhost:3000
+```
+
+Then read [CONTRIBUTING.md](CONTRIBUTING.md): how to run the checks, what a good pull request looks like, and where to find a first issue ([`good first issue`](https://github.com/socialreins/socialreins/labels/good%20first%20issue)). [docs/architecture.md](docs/architecture.md) is the map of the code.
+
+## This repo and brain
+
+This repo is the website and the app, built with Next.js, and the starting point: one clone gets everything. `brain/` is the API server, written in Rust, included as a git submodule of [socialreins/brain](https://github.com/socialreins/brain), pinned to the commit this repo was released with. Update both together with `git pull && git submodule update --init`: that moves `brain/` to its pin, which `git submodule update --remote brain` would not (it jumps to brain's newest commit, a version this repo has not been tested with). Already cloned without it? Run `git submodule update --init`.
 
 ## Self-host
 
@@ -90,7 +110,7 @@ To connect an AI assistant to a running install: in the app open Developers, API
    so the sign-in link is written to brain's log instead of sent:
 
    ```sh
-   docker compose logs brain | grep auth/magic
+   docker compose logs brain | grep -o 'http[^ "\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1
    ```
 
    Open that link and press the sign-in button, and you land in the app with your own team. (`.env` also sets `TERMS_REQUIRED=false`: the Terms and Privacy Policy the hosted service asks people to accept are not yours, so a private install skips that screen. Set it to `true` to ask.) To send real mail, open
@@ -190,25 +210,23 @@ Bluesky needs no app: you connect it with an app password.
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/socialreins/socialreins/blob/main/CONTRIBUTING.md) and the [Code of Conduct](https://github.com/socialreins/socialreins/blob/main/CODE_OF_CONDUCT.md). To report a vulnerability, follow [SECURITY.md](https://github.com/socialreins/socialreins/blob/main/SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and, for a map of the code, [docs/architecture.md](docs/architecture.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## Develop
 
-Requires Node 24 (the version CI and the Dockerfile use).
+Needs Docker with Compose and Node 24 (the version CI and the Dockerfile use). One command starts Postgres and brain (from its published image, on a throwaway database) and then web with hot reload:
 
-```
-cp .env.example .env.local   # BRAIN_URL: where brain runs
-npm ci
-npm run dev                  # http://localhost:3000
+```sh
+sh scripts/dev.sh        # web on http://localhost:3000, brain on http://localhost:8080
+sh scripts/dev.sh link   # the sign-in link (no mail is sent; it is in brain's log)
+sh scripts/dev.sh down   # stop, and delete the dev database
 ```
 
-Checks:
+Checks, as CI runs them:
 
-```
-npm run lint
-npm run typecheck
-npm test                     # vitest
-npm run build && npm run test:e2e   # Playwright against the production build
+```sh
+npm run lint && npm run typecheck && npm test      # a minute
+npm run build && npm run test:e2e                  # Playwright against the production build
 ```
 
 ## Deploy
@@ -221,4 +239,4 @@ SocialReins is free and open source. If it helps you, you can support its develo
 
 ## License
 
-[AGPL-3.0](LICENSE)
+SocialReins is licensed under the [GNU AGPL-3.0](LICENSE). In plain words: you may use, study, change and self-host it for free, for yourself or for your clients. If you run a changed version as a service that other people use over a network, you must offer those users the source of your changes under the same license. The license text governs; this is not legal advice. brain is under the same license.

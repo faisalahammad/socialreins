@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Report a security vulnerability
-    url: https://github.com/socialreins/socialreins/blob/main/SECURITY.md
-    about: Please email security@socialreins.com instead of opening an issue.
-  - name: Join the hosted waitlist
-    url: https://socialreins.com
-    about: Sign up for the hosted version of SocialReins.
+  - name: Report a security vulnerability (private)
+    url: https://github.com/socialreins/socialreins/security/advisories/new
+    about: Never in a public issue. This opens a private report only the maintainers can read.
+  - name: Install, upgrade, back up
+    url: https://socialreins.com/docs/self-hosted
+    about: The self-hosting docs. Read these before opening an installation question.
+  - name: A problem with the API
+    url: https://github.com/socialreins/brain/issues/new/choose
+    about: brain is the API server (posting, inbox, sign-in). Screens, forms and layout are in this repository.
