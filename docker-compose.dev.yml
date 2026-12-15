@@ -1,0 +1,51 @@
+# Backend for developing the web app: Postgres and brain (the API, from its published image), on a
+# throwaway database. Started and stopped by scripts/dev.sh; you run web yourself with `npm run dev`.
+#   sh scripts/dev.sh up      start it all, web with hot reload included
+#   sh scripts/dev.sh down    stop it and delete the database (the volume)
+# Everything is published on 127.0.0.1 only, and the passwords below are known defaults: never expose this.
+name: socialreins-dev
+services:
+  postgres:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: socialreins
+      POSTGRES_PASSWORD: socialreins
+      POSTGRES_DB: socialreins
+    volumes: [pg:/var/lib/postgresql/data]
+    # Also published, on a free port Docker picks (so it never collides with a Postgres you already run), so a brain
+    # contributor can `cargo run` against this database. `sh scripts/dev.sh backend` prints the address.
+    ports: ["127.0.0.1::5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U socialreins -d socialreins"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  brain:
+    # dev.sh sets BRAIN_IMAGE_TAG to the brain commit this checkout pins (the image of that commit), else main.
+    image: ghcr.io/socialreins/brain:${BRAIN_IMAGE_TAG:-main}
+    mem_limit: 1g
+    # Nothing to wait for in development: a post in flight is not worth two minutes.
+    stop_grace_period: 10s
+    environment:
+      DATABASE_URL: postgres://socialreins:socialreins@postgres:5432/socialreins
+      # Written by dev.sh into .dev/env (gitignored) the first time, so it survives `dev.sh up` after `dev.sh down`.
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run this through scripts/dev.sh}
+      BRAIN_URL: http://localhost:8080
+      # dev.sh sets WEB_PORT (3000 unless you chose another): sign-in lands there and brain allows that origin.
+      WEB_URL: http://localhost:${WEB_PORT:-3000}
+      # No mail server: sign-in links are written to brain's log (`sh scripts/dev.sh link` prints the latest).
+      MAIL_LOG: "true"
+      # The Terms and Privacy Policy are the hosted service's, so a development install skips that screen.
+      TERMS_REQUIRED: "false"
+      # This account is the server's admin (Admin console): sign up with it.
+      OWNER_EMAIL: ${DEV_OWNER_EMAIL:-dev@example.com}
+      RUST_LOG: ${RUST_LOG:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ["127.0.0.1:8080:8080"]
+
+volumes:
+  pg:

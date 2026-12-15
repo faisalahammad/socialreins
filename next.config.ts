@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // AGENTS.md is hand-written; the generated Next.js block contains em dashes.
   agentRules: false,
+  // `next dev` and `next build` would otherwise append an "upgrade reminders" block to AGENTS.md (a changed file nobody
+  // meant to touch, in every contributor's working tree).
+  experimental: { agentUpgrade: false },
   // brain/ is the Rust API submodule: never part of the web build or its standalone output.
   outputFileTracingExcludes: { "*": ["brain/**"] },
   cacheComponents: true,

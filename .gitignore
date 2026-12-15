@@ -48,3 +48,6 @@ next-env.d.ts
 
 # perf run results
 /tests/perf/results/
+
+# scripts/dev.sh state (the dev ENCRYPTION_KEY)
+/.dev/
