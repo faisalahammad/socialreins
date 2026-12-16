@@ -515,6 +515,8 @@ test("likes and reposts are quiet activity behind their own filter, and a reply 
   const post = (author: string, text: string) => ({ uri: `at://${author}/p`, url: `https://bsky.app/profile/${author}/post/p`, author: { id: author, handle: `${author}.test`, name: author, avatar_url: null }, text, created_at: ago(300), attachments: [] });
   state.above.p1 = [post("alice", "Our launch post"), post("carol", "How does it work?")];
   await page.goto("/inbox/i2");
+  // /inbox/... moves on to the team's address: let that settle before the page is used, or it can land on the next step.
+  await expect(page).toHaveURL("/t/acme22/inbox/i2");
   const list = page.getByRole("region", { name: "Questions" }).getByRole("list", { name: "Items" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await page.getByRole("combobox", { name: "Kind" }).selectOption({ label: "Activity (likes, reposts, follows)" });
@@ -523,11 +525,14 @@ test("likes and reposts are quiet activity behind their own filter, and a reply 
   await expect(list).toContainText("Reposted your post");
   // Activity has nothing to answer.
   await list.getByRole("link", { name: /Liked your post/ }).click();
+  // The click is a navigation of its own: wait for it to land, or the goto below is interrupted by it (WebKit, now and then).
+  await expect(page).toHaveURL("/t/acme22/inbox/i2?item=l1&kind=activity");
   const detail = page.getByRole("region", { name: "Item" });
   await expect(detail.getByRole("heading", { name: "Bob" })).toBeVisible();
   await expect(detail.getByLabel("Reply publicly")).toBeHidden();
   // A reply shows what it answers, oldest first.
   await page.goto("/inbox/i2?item=p1");
+  await expect(page).toHaveURL("/t/acme22/inbox/i2?item=p1");
   const context = detail.locator('[data-row="context"]');
   await expect(context).toHaveCount(2);
   await expect(context.first()).toContainText("Our launch post");
