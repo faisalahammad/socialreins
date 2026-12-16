@@ -573,7 +573,16 @@ export async function apiDetail<T>(path: string, method = "GET", body?: unknown,
 export const isRefused = (r: unknown): r is Refused => typeof r === "object" && r !== null && "failure" in r;
 
 export type SignupMode = "open" | "closed" | "domains";
-export type Providers = { google: boolean; turnstileSiteKey: string | null; signup: SignupMode | null; mail: boolean | null };
+export type Providers = {
+  google: boolean;
+  turnstileSiteKey: string | null;
+  signup: SignupMode | null;
+  mail: boolean | null;
+  // The addresses of the server operator's own Terms of Service and Privacy Policy (admin, Settings, Server), null while none is set or
+  // when brain is older: the sign-up page, the accept screen and the footer then link to this site's own /terms and /privacy.
+  termsUrl: string | null;
+  privacyUrl: string | null;
+};
 
 // Sign-in methods this brain offers besides email links and passkeys; self-hosters may skip Google.
 // turnstileSiteKey is null when brain has Turnstile off, so forms submit without a token.
@@ -586,7 +595,7 @@ export async function getProviders(retryMs = 2000): Promise<Providers> {
     await new Promise((done) => setTimeout(done, retryMs));
     res = await request("/auth/providers");
   }
-  if (typeof res === "string" || !res.ok) return { google: false, turnstileSiteKey: null, signup: null, mail: null };
+  if (typeof res === "string" || !res.ok) return { google: false, turnstileSiteKey: null, signup: null, mail: null, termsUrl: null, privacyUrl: null };
   const body = await res.json().catch(() => null);
   const key: unknown = body?.turnstile_site_key;
   const signup: unknown = body?.signup;
@@ -595,7 +604,20 @@ export async function getProviders(retryMs = 2000): Promise<Providers> {
     turnstileSiteKey: typeof key === "string" && key ? key : null,
     signup: signup === "open" || signup === "closed" || signup === "domains" ? signup : null,
     mail: typeof body?.mail === "boolean" ? body.mail : null,
+    termsUrl: legalUrl(body?.terms_url),
+    privacyUrl: legalUrl(body?.privacy_url),
   };
+}
+
+// An operator's legal address as brain sends it: only an http or https address is ever linked to, whatever else arrives.
+export function legalUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? raw : null;
+  } catch {
+    return null;
+  }
 }
 
 // A path on this site to return to after sign-in, else the current team's home. Mirrors brain's oauth::safe_next, and

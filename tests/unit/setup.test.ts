@@ -18,13 +18,14 @@ const app = (configured: boolean): SocialApp => ({
   docs_url: "https://developer.x.com",
   extra: [],
 });
-const mail = (provider: "resend" | "smtp" | "log", storage: "bucket" | "disk" = "disk", ai = false, site = false, monitoring = false): ServerSettings => ({
+const mail = (provider: "resend" | "smtp" | "log", storage: "bucket" | "disk" = "disk", ai = false, site = false, monitoring = false, server = false): ServerSettings => ({
   groups: [
     { group: "email", label: "Email", help: "", configured: provider !== "log", provider, settings: [] },
     { group: "storage", label: "Media storage", help: "", provider: storage, restart_pending: false, settings: [] },
     { group: "ai", label: "AI", help: "", configured: ai, settings: [] },
     { group: "site", label: "Spam protection and contact", help: "", configured: site, restart_pending: false, settings: [] },
     { group: "monitoring", label: "Error tracking (Sentry)", help: "", configured: monitoring, restart_pending: false, settings: [] },
+    { group: "server", label: "Server", help: "", configured: server, restart_pending: false, settings: [] },
   ],
 });
 
@@ -39,6 +40,7 @@ describe("set up your server", () => {
       ["storage", "/admin/settings/storage", false],
       ["ai", "/admin/settings/ai", false],
       ["site", "/admin/settings/site", false],
+      ["server", "/admin/settings/server", false],
       ["backup", "/docs/self-hosted/operate", false],
       ["monitoring", "/admin/settings/monitoring", false],
       ["diagnostics", "/admin/settings/diagnostics", false],
@@ -81,6 +83,18 @@ describe("set up your server", () => {
     expect(step(false)).toMatchObject({ title: "Error tracking (optional)", done: false, required: false, skippable: true, skipped: false });
     expect(step(true)).toMatchObject({ done: true, required: false });
     expect(step(false, ["monitoring"])).toMatchObject({ done: false, skipped: true, required: false });
+  });
+
+  it("lists the Server page as an optional step that is done once the Terms and Privacy Policy are sorted, and never counts it", () => {
+    const step = (server: boolean, skipped: string[] = []) => setupSteps(named, [app(true)], mail("resend", "disk", false, false, false, server), skipped).find((s) => s.id === "server")!;
+    expect(step(false)).toMatchObject({ title: "Terms, retention and upload size (optional)", href: "/admin/settings/server", done: false, required: false, skippable: true, skipped: false });
+    expect(step(true)).toMatchObject({ done: true, required: false });
+    expect(step(false, ["server"])).toMatchObject({ done: false, skipped: true });
+    expect(setupLeft(setupSteps(firstUser, [app(false)], mail("log"))).map((s) => s.id)).not.toContain("server");
+    // An older brain that has no such group: the step is simply not done.
+    const old = mail("resend");
+    old.groups = old.groups.filter((g) => g.group !== "server");
+    expect(setupSteps(named, [app(true)], old).find((s) => s.id === "server")).toMatchObject({ done: false });
   });
 
   it("never nags about error tracking: it is not counted whether it is done, skipped or neither", () => {

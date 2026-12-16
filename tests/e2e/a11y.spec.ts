@@ -298,6 +298,28 @@ async function adminBrain(page: Page) {
   await page.route("**/auth/me", (r) => r.fulfill({ json: { ...me, is_admin: true } }));
 }
 
+// The Server page reads one group; the others have no part in it.
+async function serverBrain(page: Page) {
+  await adminBrain(page);
+  const row = (key: string, label: string, env: string, more: Record<string, unknown> = {}) => ({ key, label, help: `Help for ${label}.`, secret: false, env, restart: false, source: "none", has_value: false, value: null, default: null, masked: null, ...more });
+  const group = {
+    group: "server",
+    label: "Server",
+    help: "Server.",
+    configured: false,
+    restart_pending: true,
+    settings: [
+      row("server.terms_required", "Ask people to accept Terms and Privacy Policy when they sign up", "TERMS_REQUIRED", { default: "true" }),
+      row("server.terms_url", "Your Terms of Service address", "TERMS_URL"),
+      row("server.privacy_url", "Your Privacy Policy address", "PRIVACY_URL"),
+      row("server.inbox_retention_days", "Keep inbox items for this many days", "INBOX_RETENTION_DAYS", { default: "365" }),
+      row("server.team_storage_bytes", "Upload storage each team may use", "TEAM_STORAGE_BYTES", { default: "5368709120", source: "env", has_value: true, value: "10737418240" }),
+      row("server.media_max_bytes", "Largest video a post may carry", "MEDIA_MAX_BYTES", { default: "1073741824", restart: true, source: "saved", has_value: true, value: "524288000" }),
+    ],
+  };
+  await page.route("**/v1/admin/server-settings", (r) => r.fulfill({ json: { groups: [group] } }));
+}
+
 // The open reader loads after the list, so on a busy runner it gets longer than the 5 s default (main CI after #373).
 // The app's surfaces that carry the four things this pass names: a primary button, links, muted text and status
 // chips. Home and the lists draw all of them; the open reader and the composer add the rest.
@@ -317,6 +339,7 @@ const darkPages: DarkPage[] = [
   { name: "Admin AI", url: "/admin/settings/ai", ready: async (page) => expect(page.getByRole("heading", { name: "AI", level: 1 })).toBeVisible(), brain: adminBrain },
   { name: "Admin billing", url: "/admin/settings/billing", ready: async (page) => expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible(), brain: adminBrain },
   { name: "Admin site", url: "/admin/settings/site", ready: async (page) => expect(page.getByRole("heading", { name: "Spam protection and contact", level: 1 })).toBeVisible(), brain: adminBrain },
+  { name: "Admin server", url: "/admin/settings/server", ready: async (page) => expect(page.getByTestId("legal-warning")).toBeVisible(), brain: serverBrain },
   { name: "Admin social apps", url: "/admin/settings/apps", ready: async (page) => expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible(), brain: adminBrain },
 ];
 

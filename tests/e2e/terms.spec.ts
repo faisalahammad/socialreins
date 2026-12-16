@@ -105,3 +105,37 @@ test("signing out from the terms page leaves the app for the landing page", asyn
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/");
 });
+
+test("a server with its own Terms and Privacy Policy sends people to those, on the accept screen, the sign-up page and the footer", async ({ page }) => {
+  await shell(page);
+  await brain(page, { accepted: false, version: null });
+  const own = { terms: "https://example.com/our-terms", privacy: "https://example.com/our-privacy" };
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, mail: true, terms_url: own.terms, privacy_url: own.privacy } }));
+  await page.goto("/welcome/terms");
+  await expect(termsHeading(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", own.terms);
+  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", own.privacy);
+  // The hosted service's own sentence and descriptions are not said for somebody else's texts.
+  await expect(page.getByText(/Binary Labs/)).toHaveCount(0);
+  await expect(page.getByText(/what the service does and does not promise/)).toHaveCount(0);
+
+  await page.goto("/signup");
+  await expect(page.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", own.terms);
+  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", own.privacy);
+
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", own.terms);
+  await expect(footer.getByRole("link", { name: "Privacy", exact: true })).toHaveAttribute("href", own.privacy);
+});
+
+test("a server with no addresses of its own keeps the hosted pages in the footer and on the sign-up page", async ({ page }) => {
+  await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: false, mail: true, terms_url: null, privacy_url: null } }));
+  await page.goto("/signup");
+  await expect(page.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", "/terms");
+  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", "/terms");
+  await expect(footer.getByRole("link", { name: "Privacy", exact: true })).toHaveAttribute("href", "/privacy");
+});

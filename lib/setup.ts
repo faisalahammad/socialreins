@@ -1,4 +1,4 @@
-import { ADMINS_PATH, AI_PATH, DIAGNOSTICS_PATH, EMAIL_PATH, MONITORING_PATH, SIGNUP_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SignupSettings, type SocialApp } from "@/lib/admin";
+import { ADMINS_PATH, AI_PATH, DIAGNOSTICS_PATH, EMAIL_PATH, MONITORING_PATH, SERVER_PATH, SIGNUP_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SignupSettings, type SocialApp } from "@/lib/admin";
 
 // The guide the backup step opens: this server serves its own docs.
 export const OPERATE_PATH = "/docs/self-hosted/operate";
@@ -118,6 +118,15 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
       done: groupOf(settings, "site")?.configured === true,
       href: SITE_PATH,
       required: false,
+    },
+    {
+      id: "server",
+      title: "Terms, retention and upload size (optional)",
+      text: "People are asked to accept Terms and a Privacy Policy when they sign up. Add the addresses of your own, or the hosted SocialReins texts are shown. Also how long inbox items are kept and the largest video a post may carry.",
+      done: groupOf(settings, "server")?.configured === true,
+      href: SERVER_PATH,
+      required: false,
+      ...skip("server"),
     },
     {
       id: "backup",

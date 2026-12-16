@@ -114,7 +114,7 @@ To connect an AI assistant to a running install: in the app open Developers, API
    docker compose logs brain | grep -o 'http[^ "\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1
    ```
 
-   Open that link and press the sign-in button, and you land in the app with your own team. (`.env` also sets `TERMS_REQUIRED=false`: the Terms and Privacy Policy the hosted service asks people to accept are not yours, so a private install skips that screen. Set it to `true` to ask.) To send real mail, open
+   Open that link and press the sign-in button, and you land in the app with your own team. (`.env` also sets `TERMS_REQUIRED=false`: the Terms and Privacy Policy the hosted service asks people to accept are not yours, so a private install skips that screen. To ask people to accept your own, open Admin, Server, switch the question on and paste the addresses of your Terms and Privacy Policy: what you save there beats `.env`.) To send real mail, open
    the Admin console (account menu), Email, paste a Resend key and a From address and press Save: it
    works straight away, and the page can send you a test email. Or set `RESEND_API_KEY` or `SMTP_URL`,
    plus `MAIL_FROM`, remove `MAIL_LOG=true` (or set it to `false`), then `docker compose up -d`.

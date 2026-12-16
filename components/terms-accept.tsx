@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { acceptTerms, getMe, safeNext, signOut, type Failure, type MeResult } from "@/lib/auth";
+import { LegalLink, useLegalAddresses } from "@/components/legal-links";
 import { linkButton } from "@/components/team-ui";
 
 const failures: Partial<Record<Failure, string>> = {
@@ -20,6 +20,7 @@ export function TermsAccept() {
   const next = safeNext(useSearchParams().get("next"));
   const [me, setMe] = useState<MeResult | null>(null);
   const [state, setState] = useState<"idle" | "saving" | Failure>("idle");
+  const own = useLegalAddresses();
 
   useEffect(() => {
     getMe().then((r) => (r === "signed_out" ? router.replace("/login") : setMe(r)));
@@ -38,7 +39,7 @@ export function TermsAccept() {
       </p>
     );
   }
-  if (me === null || me === "signed_out") return <p className="text-ink-soft">Checking your sign-in...</p>;
+  if (me === null || me === "signed_out" || !own.loaded) return <p className="text-ink-soft">Checking your sign-in...</p>;
   const terms = me.user.terms;
   if (!terms || terms.accepted) return <p className="text-ink-soft">Taking you to the app...</p>;
   const version = terms.current;
@@ -65,21 +66,23 @@ export function TermsAccept() {
           Agree to our Terms and Privacy Policy
         </h1>
         <p className="text-ink-soft">
-          SocialReins is run by Binary Labs LLC. Before you use the app, please accept the two documents that cover it:
+          {own.terms || own.privacy
+            ? "Before you use the app, please accept the two documents that cover this server:"
+            : "SocialReins is run by Binary Labs LLC. Before you use the app, please accept the two documents that cover it:"}
         </p>
       </div>
       <ul className="grid gap-3">
         <li>
-          <Link href="/terms" className={linkButton}>
+          <LegalLink kind="terms" className={linkButton}>
             Terms of Service
-          </Link>
-          <span className="text-ink-soft">: what the service does and does not promise, what it asks of you, and how plans and payment work.</span>
+          </LegalLink>
+          {!own.terms && <span className="text-ink-soft">: what the service does and does not promise, what it asks of you, and how plans and payment work.</span>}
         </li>
         <li>
-          <Link href="/privacy" className={linkButton}>
+          <LegalLink kind="privacy" className={linkButton}>
             Privacy Policy
-          </Link>
-          <span className="text-ink-soft">: what we store about you and the accounts you connect, why, and who else sees it.</span>
+          </LegalLink>
+          {!own.privacy && <span className="text-ink-soft">: what we store about you and the accounts you connect, why, and who else sees it.</span>}
         </li>
       </ul>
       <p className="text-ink-soft">

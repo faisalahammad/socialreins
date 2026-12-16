@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LegalLink } from "@/components/legal-links";
 import { LogoMark } from "@/components/logo";
 
 const legalLink = "underline underline-offset-2 hover:text-signal-deep";
@@ -17,13 +18,13 @@ export function AuthPage({ title, terms = false, children }: { title: string; te
       {terms && (
         <p className="text-sm text-ink-soft">
           By continuing you agree to the{" "}
-          <Link href="/terms" className={legalLink}>
+          <LegalLink kind="terms" className={legalLink}>
             Terms
-          </Link>{" "}
+          </LegalLink>{" "}
           and{" "}
-          <Link href="/privacy" className={legalLink}>
+          <LegalLink kind="privacy" className={legalLink}>
             Privacy Policy
-          </Link>
+          </LegalLink>
           .
         </p>
       )}

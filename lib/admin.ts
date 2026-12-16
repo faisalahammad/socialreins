@@ -425,6 +425,8 @@ export type ServerSetting = {
   source: "saved" | "env" | "none";
   has_value: boolean;
   value: string | null;
+  // What applies while nothing is saved and the server's own setting names nothing (a number in its own unit: days, bytes). An older brain sends none.
+  default?: string | null;
   // What a secret in use shows of itself (`••••••••ab12`, only dots when it is short; the SMTP address with its password hidden:
   // `smtps://user:••••@host:465`). null for a setting that is not a secret or has no value. An older brain sends none.
   masked?: string | null;
@@ -473,6 +475,44 @@ export const AI_PATH = "/admin/settings/ai";
 export const BILLING_PATH = "/admin/settings/billing";
 export const SITE_PATH = "/admin/settings/site";
 export const MONITORING_PATH = "/admin/settings/monitoring";
+export const SERVER_PATH = "/admin/settings/server";
+export const TERMS_REQUIRED_KEY = "server.terms_required";
+export const TERMS_URL_KEY = "server.terms_url";
+export const PRIVACY_URL_KEY = "server.privacy_url";
+export const RETENTION_KEY = "server.inbox_retention_days";
+export const TEAM_STORAGE_KEY = "server.team_storage_bytes";
+export const MEDIA_MAX_KEY = "server.media_max_bytes";
+
+// A number the page shows in a unit people think in (days, GB, MB) while brain keeps it as the number its environment variable takes.
+export type Unit = { factor: number; unit: string };
+export const SERVER_UNITS: Record<string, Unit> = {
+  [RETENTION_KEY]: { factor: 1, unit: "days" },
+  [TEAM_STORAGE_KEY]: { factor: 1024 ** 3, unit: "GB" },
+  [MEDIA_MAX_KEY]: { factor: 1024 ** 2, unit: "MB" },
+};
+
+// What brain keeps, as it is shown: "1073741824" in MB is "1024". Anything that is not a whole count of bytes comes back as it is.
+export function toUnit(stored: string, { factor }: Unit): string {
+  const n = Number(stored);
+  if (!stored.trim() || !Number.isFinite(n) || n < 0) return stored;
+  return String(Number((n / factor).toFixed(3)));
+}
+
+// What was typed, as brain keeps it: "0.5" GB is "536870912". A box left empty stays empty (the default applies); something that is not a plain
+// number goes on as typed, so brain refuses it and the page says so.
+export function fromUnit(typed: string, { factor }: Unit): string {
+  const text = typed.trim();
+  if (!text) return "";
+  const n = Number(text);
+  if (!/^\d+(\.\d+)?$/.test(text) || !Number.isFinite(n)) return text;
+  return String(Math.round(n * factor));
+}
+
+// A setting's value in force: what is saved or set by the server, else its default.
+export const inUse = (s: ServerSetting): string | null => s.value ?? s.default ?? null;
+
+// The words for where a value in force comes from.
+export const sourceText = (s: ServerSetting) => (s.source === "saved" ? "saved here" : s.source === "env" ? "set by the server's own settings" : "the default");
 export const SENTRY_DSN_KEY = "monitoring.sentry_dsn";
 // Posts one marked test error from brain to the Sentry address in force and says whether Sentry took it (`event_id` is what to look for in
 // Sentry; `running` is false while the API server still waits for a restart to use the address).

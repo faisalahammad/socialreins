@@ -96,6 +96,7 @@ const mailSetting = (key: string, label: string, secret: boolean, env: string, m
   source: "none",
   has_value: false,
   value: null as string | null,
+  default: null as string | null,
   masked: null as string | null,
   ...more,
 });
@@ -181,6 +182,21 @@ const monitoringGroup = (more: Record<string, unknown> = {}, restartPending = fa
   };
 };
 
+// The Server group: Terms and Privacy (a switch with a default of on, two addresses), retention, the team storage default and the video cap (the
+// only one that waits for a restart). `configured` is brain's word: false while people are asked and an address of the operator's is missing.
+const serverGroup = (more: Record<string, Record<string, unknown>> = {}, restartPending = false) => {
+  const settings = [
+    mailSetting("server.terms_required", "Ask people to accept Terms and Privacy Policy when they sign up", false, "TERMS_REQUIRED", { default: "true", ...more.terms }),
+    mailSetting("server.terms_url", "Your Terms of Service address", false, "TERMS_URL", { default: null, ...more.termsUrl }),
+    mailSetting("server.privacy_url", "Your Privacy Policy address", false, "PRIVACY_URL", { default: null, ...more.privacyUrl }),
+    mailSetting("server.inbox_retention_days", "Keep inbox items for this many days", false, "INBOX_RETENTION_DAYS", { default: "365", ...more.retention }),
+    mailSetting("server.team_storage_bytes", "Upload storage each team may use", false, "TEAM_STORAGE_BYTES", { default: "5368709120", ...more.storage }),
+    { ...mailSetting("server.media_max_bytes", "Largest video a post may carry", false, "MEDIA_MAX_BYTES", { default: "1073741824", ...more.media }), restart: true },
+  ];
+  const asked = (settings[0].value ?? settings[0].default) !== "false";
+  return { group: "server", label: "Server", help: "Server.", configured: !asked || (!!settings[1].value && !!settings[2].value), restart_pending: restartPending, settings };
+};
+
 // The Google Drive group: the Picker API key (a secret) and the project number, set together; `offered` is what the server tells teams.
 const driveGroup = (more: Record<string, Record<string, unknown>> = {}, configured = false) => ({
   group: "google_drive",
@@ -256,6 +272,7 @@ async function brain(page: Page, isAdmin = true) {
     billingSettings: billingGroup(),
     siteSettings: siteGroup(),
     monitoringSettings: monitoringGroup(),
+    serverSettings: serverGroup(),
     mailSettings: emailGroup("resend", { key: { source: "env", has_value: true, masked: "••••••••1234" }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
     // The "Check my setup" answer brain gives, and each address the page said it was opened at.
     diagnostics: diagnosticsReport() as object,
@@ -374,7 +391,7 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/server-settings(\/.*)?$/, (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings, state.siteSettings, state.monitoringSettings, driveGroup()] });
+    const all = () => ({ groups: [state.mailSettings.groups[0], state.storageSettings, state.aiSettings, state.billingSettings, state.siteSettings, state.monitoringSettings, state.serverSettings, driveGroup()] });
     if (req.method() === "GET") return route.fulfill({ json: all() });
     const body = req.postDataJSON();
     const removed = req.method() === "DELETE" ? decodeURIComponent(path.split("/").pop()!) : null;
@@ -382,6 +399,7 @@ async function brain(page: Page, isAdmin = true) {
     const isSite = (removed ?? Object.keys(values)[0] ?? "").startsWith("site.");
     const isBilling = (removed ?? Object.keys(values)[0] ?? "").startsWith("billing.");
     const isAi = (removed ?? Object.keys(values)[0] ?? "").startsWith("ai.");
+    const isServer = (removed ?? Object.keys(values)[0] ?? "").startsWith("server.");
     const isMonitoring = path.endsWith("/monitoring/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("monitoring.");
     const isStorage = path.endsWith("/storage/test") || (removed ?? Object.keys(values)[0] ?? "").startsWith("storage.");
     state.settingWrites.push(
@@ -407,6 +425,19 @@ async function brain(page: Page, isAdmin = true) {
         if (v === "") return x.secret ? x : { ...x, source: "none", has_value: false, value: null };
         return { ...x, source: "saved", has_value: true, value: x.secret ? null : v, masked: x.secret ? tail(v) : null };
       });
+    if (isServer) {
+      const settings = update(state.serverSettings) as typeof state.serverSettings.settings;
+      const next = serverGroup({}, false);
+      const by = (k: string) => settings.find((x) => x.key === k)!;
+      // Rebuilt from what is saved now, as brain answers: the group's own words follow the values.
+      state.serverSettings = {
+        ...next,
+        restart_pending: by("server.media_max_bytes").source === "saved",
+        configured: (by("server.terms_required").value ?? by("server.terms_required").default) === "false" || (!!by("server.terms_url").value && !!by("server.privacy_url").value),
+        settings,
+      } as typeof state.serverSettings;
+      return route.fulfill({ json: all() });
+    }
     if (isMonitoring) {
       const settings = update(state.monitoringSettings) as typeof state.monitoringSettings.settings;
       const dsn = settings[0];
@@ -606,7 +637,7 @@ test("the sidebar lists the fifteen admin pages and marks the current one", asyn
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Failed posts", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking and updates", "Check my setup", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Failed posts", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Server", "Error tracking and updates", "Check my setup", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1702,7 +1733,7 @@ test("the admin home lists what a new server still needs, each step with its pag
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(10);
+  await expect(steps).toHaveCount(11);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
@@ -1714,9 +1745,11 @@ test("the admin home lists what a new server still needs, each step with its pag
   await expect(steps.nth(3).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/apps");
   await expect(steps.nth(4)).toContainText("Choose where media is kept");
   await expect(steps.nth(4).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/storage");
-  await expect(steps.nth(7)).toContainText("Back up your server");
-  await expect(steps.nth(7)).toContainText("Optional");
-  await expect(steps.nth(7).getByRole("link", { name: "Read the guide: Back up your server" })).toHaveAttribute("href", "/docs/self-hosted/operate");
+  await expect(steps.nth(7)).toContainText("Terms, retention and upload size (optional)");
+  await expect(steps.nth(7).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/server");
+  await expect(steps.nth(8)).toContainText("Back up your server");
+  await expect(steps.nth(8)).toContainText("Optional");
+  await expect(steps.nth(8).getByRole("link", { name: "Read the guide: Back up your server" })).toHaveAttribute("href", "/docs/self-hosted/operate");
   // Naming an admin ticks the first step, and a network with an app the second.
   await steps.nth(0).getByRole("link", { name: /Set up/ }).click();
   await page.getByLabel("Email address").fill("me@example.com");
@@ -2237,4 +2270,113 @@ test("check my setup: it is in the admin menu and the search, and a refusal says
   await page.goto("/admin/settings/diagnostics");
   await page.getByRole("button", { name: "Run checks" }).click();
   await expect(page.getByText("You don't have access to the admin panel.")).toBeVisible();
+});
+
+test("server: asked to accept the hosted texts by default, the page says so and warns that they are not the operator's", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin/settings/server");
+  await expect(page.getByRole("heading", { name: "Server", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("group-status")).toHaveText("Asked to accept, but showing the hosted SocialReins texts");
+  await expect(page.getByRole("checkbox", { name: /Ask people to accept Terms and Privacy Policy/ })).toBeChecked();
+  const warning = page.getByTestId("legal-warning");
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("People are shown texts that are not yours");
+  await expect(warning).toContainText("do not describe how your server works");
+  // What is in force, in the unit people use, and where it comes from.
+  await expect(page.getByTestId("in-use-server.inbox_retention_days")).toHaveText("In use now: 365 days (the default).");
+  await expect(page.getByTestId("in-use-server.team_storage_bytes")).toHaveText("In use now: 5 GB (the default).");
+  await expect(page.getByTestId("in-use-server.media_max_bytes")).toHaveText("In use now: 1024 MB (the default).");
+  await expect(page.getByLabel("Largest video a post may carry (MB)")).toHaveValue("");
+});
+
+test("server: saving the operator's own addresses ends the warning and saves them as typed", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/server");
+  await page.getByLabel("Your Terms of Service address").fill("https://example.com/terms");
+  await page.getByLabel("Your Privacy Policy address").fill("https://example.com/privacy");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  const write = JSON.parse(state.settingWrites[0].replace(/^PUT /, ""));
+  expect(write).toMatchObject({ "server.terms_required": "true", "server.terms_url": "https://example.com/terms", "server.privacy_url": "https://example.com/privacy" });
+  await expect(page.getByTestId("legal-warning")).toHaveCount(0);
+  await expect(page.getByTestId("group-status")).toHaveText("Asked to accept your own Terms and Privacy Policy");
+  await expect(page.getByLabel("Your Terms of Service address")).toHaveValue("https://example.com/terms");
+});
+
+test("server: switching the question off is allowed and needs no addresses", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/server");
+  await page.getByRole("checkbox", { name: /Ask people to accept Terms and Privacy Policy/ }).uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("group-status")).toHaveText("Sign-up does not ask for Terms or a Privacy Policy");
+  expect(JSON.parse(state.settingWrites[0].replace(/^PUT /, ""))["server.terms_required"]).toBe("false");
+  await expect(page.getByTestId("legal-warning")).toHaveCount(0);
+});
+
+test("server: retention, storage and video size are typed in days, GB and MB, saved as brain keeps them, and only the video size waits for a restart", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/server");
+  await page.getByLabel("Keep inbox items for this many days (days)").fill("30");
+  await page.getByLabel("Upload storage each team may use (GB)").fill("2.5");
+  await page.getByLabel("Largest video a post may carry (MB)").fill("500");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // A shorter time deletes more, so it is asked about first, and a no changes nothing.
+  const sure = page.getByRole("dialog", { name: "Save this change?" });
+  await expect(sure).toContainText("inbox items older than 30 days are deleted for good");
+  await expect(sure).toContainText("Today the limit is 365 days.");
+  await sure.getByRole("button", { name: "Cancel" }).click();
+  await expect(sure).toBeHidden();
+  expect(state.settingWrites).toHaveLength(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await sure.getByRole("button", { name: "Yes, save" }).click();
+  await expect(page.getByTestId("restart-pending")).toContainText("The API server uses it after its next restart. Everything else here already applies.");
+  expect(JSON.parse(state.settingWrites[0].replace(/^PUT /, ""))).toMatchObject({
+    "server.inbox_retention_days": "30",
+    "server.team_storage_bytes": "2684354560",
+    "server.media_max_bytes": "524288000",
+  });
+  // Shown back in the same units, as saved here.
+  await expect(page.getByLabel("Largest video a post may carry (MB)")).toHaveValue("500");
+  await expect(page.getByLabel("Upload storage each team may use (GB)")).toHaveValue("2.5");
+  await expect(page.getByTestId("in-use-server.inbox_retention_days")).toHaveText("In use now: 30 days (saved here).");
+  await expect(page.getByTestId("in-use-server.media_max_bytes")).toHaveText("In use now: 500 MB (saved here).");
+});
+
+test("server: a value brain refuses is explained", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/server");
+  state.settingError = { status: 422, error: "invalid_value" };
+  await page.getByLabel("Your Terms of Service address").fill("javascript:alert(1)");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").filter({ hasText: "An address starts with https://" })).toBeVisible();
+});
+
+test("the admin home offers the Server page as an optional step, and the search box finds it", async ({ page }) => {
+  const state = await brain(page);
+  state.admins = { admins: [{ email: "me@example.com", source: "first_user", removable: false }], notice: "first_user" };
+  state.mailSettings = emailGroup("log");
+  await page.goto("/admin");
+  const step = page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Terms, retention and upload size (optional)" });
+  await expect(step).toContainText("Optional");
+  await expect(step.getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/settings/server");
+  const palette = page.getByRole("dialog", { name: "Search" });
+  const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+  await expect(async () => {
+    await page.keyboard.press(mac ? "Meta+k" : "Control+k");
+    await expect(palette.getByRole("combobox")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  for (const typed of ["server", "terms", "retention", "video size"]) {
+    await palette.getByRole("combobox").fill(typed);
+    await expect(palette.getByRole("option", { name: "Server", exact: true })).toBeVisible();
+  }
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/admin\/settings\/server$/);
+});
+
+test("the admin home ticks the Server step once the addresses are saved", async ({ page }) => {
+  const state = await brain(page);
+  state.serverSettings = serverGroup({ termsUrl: { source: "saved", has_value: true, value: "https://example.com/terms" }, privacyUrl: { source: "saved", has_value: true, value: "https://example.com/privacy" } });
+  await page.goto("/admin");
+  const step = page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Terms, retention and upload size (optional)" });
+  await expect(step).toContainText("Done");
 });

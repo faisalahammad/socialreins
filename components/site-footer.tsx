@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CookieSettings } from "@/components/cookie-settings";
 import { FeaturedBadges } from "@/components/featured-badges";
+import { LegalLink } from "@/components/legal-links";
 import { LogoMark } from "@/components/logo";
 
 // The year the service first went public; a fixed year, as a page cannot read the clock while it is built.
@@ -78,14 +79,14 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
         ))}
         <FooterColumn title="Legal">
           <li>
-            <Link href="/privacy" className={footerLink}>
+            <LegalLink kind="privacy" className={footerLink}>
               Privacy
-            </Link>
+            </LegalLink>
           </li>
           <li>
-            <Link href="/terms" className={footerLink}>
+            <LegalLink kind="terms" className={footerLink}>
               Terms
-            </Link>
+            </LegalLink>
           </li>
           <li>
             <CookieSettings className={footerButton} />

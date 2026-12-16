@@ -12,7 +12,7 @@ vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNod
 import { getProviders } from "@/lib/auth";
 import { EmailLinkForm, RESEND_AFTER_MS } from "@/components/email-link-form";
 
-const providers = (mail: boolean | null) => vi.mocked(getProviders).mockResolvedValue({ google: false, turnstileSiteKey: null, signup: null, mail });
+const providers = (mail: boolean | null) => vi.mocked(getProviders).mockResolvedValue({ google: false, turnstileSiteKey: null, signup: null, mail, termsUrl: null, privacyUrl: null });
 const sendLink = async () => {
   fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "a@b.co" } });
   await act(async () => {

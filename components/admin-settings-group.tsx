@@ -3,14 +3,19 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import type { Failure } from "@/lib/auth";
 import {
+  fromUnit,
   getServerSettings,
   groupOf,
+  inUse,
   removeServerSetting,
   saveServerSettings,
   settingsBody,
+  sourceText,
+  toUnit,
   type ServerSetting,
   type ServerSettingGroup,
   type ServerSettings,
+  type Unit,
 } from "@/lib/admin";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { Forbidden } from "@/components/admin";
@@ -44,10 +49,18 @@ type Props = {
   // The badge: what the server does now.
   badge?: (g: ServerSettingGroup) => { text: string; on: boolean };
   placeholders?: Record<string, string>;
-  // Settings that are a switch: shown as a checkbox, saved as "true" or "false".
+  // Settings that are a switch: shown as a checkbox, saved as "true" or "false". A switch with nothing saved shows what is in force, its default.
   toggles?: string[];
+  // Settings that are a number the page shows in a unit (days, GB, MB): typed and shown in it, saved as the number brain keeps, with the value
+  // in force written under the box.
+  units?: Record<string, Unit>;
   overrides?: Partial<Record<Failure, ReactNode>>;
   test?: TestAction;
+  // A save that cannot be taken back asks first: given the group and what would be sent (as brain keeps it), the words of the question, or null
+  // when nothing needs asking.
+  confirmSave?: (g: ServerSettingGroup, values: Record<string, string>) => ReactNode | null;
+  // What the page adds above the settings: a warning that comes first.
+  before?: (g: ServerSettingGroup) => ReactNode;
   // What the page adds after the settings (and before the test): its own sections, built from the group as brain says it now.
   after?: (g: ServerSettingGroup) => ReactNode;
   // Replaces the note shown while a restart is due, and the sentence after a save, when only part of the server waits for it.
@@ -60,11 +73,12 @@ const shared: Partial<Record<Failure, ReactNode>> = {
   invalid_value: "Check what you typed. Each box takes one line.",
 };
 
-export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, toggles = [], overrides, test, after, restartNote }: Props) {
+export function AdminSettingsGroup({ group: name, intro, steps, badge, placeholders = {}, toggles = [], units = {}, overrides, test, confirmSave, before, after, restartNote }: Props) {
   const id = useId();
   const [group, setGroup] = useState<ServerSettingGroup | Failure | null>(null);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [removing, setRemoving] = useState<ServerSetting | null>(null);
+  const [asking, setAsking] = useState<{ question: ReactNode; values: Record<string, string> } | null>(null);
   const save = useAction();
   const tried = useAction();
   const messages = { ...shared, ...overrides };
@@ -74,7 +88,13 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
     if (!g) return setGroup("not_found");
     setGroup(g);
     // Plain values show as saved. A secret has no entry until Replace opens its box, so nothing of it is sent by a Save.
-    setTyped(Object.fromEntries(g.settings.filter((s) => !s.secret).map((s) => [s.key, s.value ?? ""])));
+    setTyped(
+      Object.fromEntries(
+        g.settings
+          .filter((s) => !s.secret)
+          .map((s) => [s.key, toggles.includes(s.key) ? (inUse(s) ?? "") : units[s.key] && s.value ? toUnit(s.value, units[s.key]) : (s.value ?? "")]),
+      ),
+    );
     setupChanged();
   };
   useEffect(() => {
@@ -102,11 +122,18 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
 
   function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    save.run("save", () => saveServerSettings(settingsBody(group as ServerSettingGroup, typed)), (all) => {
+    const scaled = settingsBody(group as ServerSettingGroup, Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, units[k] ? fromUnit(v, units[k]) : v])));
+    const question = confirmSave?.(group as ServerSettingGroup, scaled) ?? null;
+    if (question) setAsking({ question, values: scaled });
+    else send(scaled);
+  }
+  async function send(values: Record<string, string>) {
+    const ok = await save.run("save", () => saveServerSettings(values), (all) => {
       show(all);
       const g = groupOf(all, name);
       return g?.restart_pending ? (restartNote?.saved ?? "Saved. Restart the server for this to take effect.") : "Saved.";
     });
+    if (ok) setAsking(null);
   }
   async function remove(s: ServerSetting) {
     const ok = await save.run("remove", () => removeServerSetting(s.key), (all) => {
@@ -123,6 +150,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
   return (
     <div className="grid gap-5">
       <p className="card p-4 font-bold">{intro}</p>
+      {before?.(group)}
       <section aria-labelledby={`${id}-settings`} className="card grid gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={`${id}-settings`} className="font-display text-lg font-extrabold tracking-tight">
@@ -169,6 +197,7 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
             <div key={s.key} className="grid gap-1.5">
               <label htmlFor={`${id}-${s.key}`} className="label">
                 {s.label}
+                {units[s.key] && ` (${units[s.key].unit})`}
               </label>
               {s.secret ? (
                 <SecretField
@@ -203,6 +232,11 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
                   value={typed[s.key] ?? ""}
                   onChange={(e) => setTyped({ ...typed, [s.key]: e.target.value })}
                 />
+              )}
+              {units[s.key] && inUse(s) !== null && (
+                <p className="hint" data-testid={`in-use-${s.key}`}>
+                  In use now: {toUnit(inUse(s) ?? "", units[s.key])} {units[s.key].unit} ({sourceText(s)}).
+                </p>
               )}
               <p id={`${id}-${s.key}-hint`} className="hint">
                 {s.help}
@@ -241,6 +275,19 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
             {needs && <p className="hint mt-2">{needs}</p>}
           </div>
         </form>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title="Save this change?"
+          action={["Yes, save", "Saving..."]}
+          busy={save.busy === "save"}
+          problem={save.failedKey === "save" ? save.problem : null}
+          overrides={messages}
+          onConfirm={() => send(asking.values)}
+          onClose={() => setAsking(null)}
+        >
+          {asking.question}
+        </ConfirmDialog>
       )}
       {removing && (
         <ConfirmDialog
