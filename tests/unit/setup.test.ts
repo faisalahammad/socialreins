@@ -129,7 +129,7 @@ describe("set up your server", () => {
 });
 
 
-const signup = (source: "env" | "saved"): SignupSettings => ({ mode: "closed", domains: [], source });
+const signup = (source: "env" | "saved", env_set?: boolean): SignupSettings => ({ mode: "closed", domains: [], source, ...(env_set === undefined ? {} : { env_set }) });
 const step = (steps: ReturnType<typeof setupSteps>, id: string) => steps.find((s) => s.id === id)!;
 
 describe("a network counts as set up when an account is connected, or the admin needs no app (S5)", () => {
@@ -179,6 +179,30 @@ describe("decide who can sign up", () => {
     expect(left([], "env")).toEqual(["signup"]);
     expect(left([], "saved")).toEqual([]);
     expect(left(["signup"], "env")).toEqual([]);
+  });
+
+  it("is done, and says the .env decides, when the server's environment sets the rules (even to the default)", () => {
+    const decided = step(setupSteps(named, [app(true)], mail("resend"), [], { signup: signup("env", true) }), "signup");
+    expect(decided).toMatchObject({ done: true, href: "/admin/settings", required: true });
+    expect(decided.text).toContain("Your server's .env decides this");
+    // The link still opens the sign-up page, so the choice can be moved here.
+    expect(decided.skipped).toBe(false);
+  });
+
+  it("is still open on a server where nothing is set or saved, or when an older brain does not say", () => {
+    for (const signupFacts of [signup("env", false), signup("env")]) {
+      const open = step(setupSteps(named, [app(true)], mail("resend"), [], { signup: signupFacts }), "signup");
+      expect(open.done).toBe(false);
+      expect(open.text).not.toContain("Your server's .env decides this");
+    }
+  });
+
+  it("does not count towards the banner once the environment decides", () => {
+    const left = (facts: SignupSettings) => setupLeft(setupSteps(named, [app(true)], mail("resend"), [], { signup: facts })).map((s) => s.id);
+    expect(left(signup("env", true))).toEqual([]);
+    expect(left(signup("env", false))).toEqual(["signup"]);
+    expect(left(signup("saved", false))).toEqual([]);
+    expect(left(signup("saved", true))).toEqual([]);
   });
 });
 

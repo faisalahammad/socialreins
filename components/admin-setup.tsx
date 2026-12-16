@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getOverview, getServerSettings, getSetupState, getSignupSettings, listAdmins, listSocialApps, saveSetupState } from "@/lib/admin";
+import { getOverview, getServerSettings, getSetupState, getSignupSettings, hideConfigWarning, listAdmins, listSocialApps, saveSetupState, type ConfigWarningList, type Overview } from "@/lib/admin";
 import { isFailure } from "@/components/team-ui";
 import { forgetSkipped, mergeSkipped, readSkipped, setupLeft, setupSteps, type SetupStep } from "@/lib/setup";
 
@@ -168,35 +168,94 @@ export function SetupChecklist() {
   );
 }
 
-// At the top of the admin home: what brain found wrong in the addresses and proxy settings it started with (it writes the same lines to
-// its log at boot). Nothing when there is none, or when the overview cannot be read.
+// After a hide or an undo the shared read shows the new lists too, so the notice opened again in this session does not bring a warning back.
+function keepOverviewLists(lists: ConfigWarningList) {
+  overviewCache = overviewOnce().then((o) => (isFailure(o) ? o : { ...o, ...lists }));
+}
+
+// One boot warning as the notice lists it. `id` is null for an older brain that sends only the lines: those cannot be hidden.
+type Line = { id: string | null; text: string; hidden: boolean };
+const linesOf = (o: Overview): Line[] => o.config_warning_items ?? (o.config_warnings ?? []).map((text) => ({ id: null, text, hidden: false }));
+
+// At the top of the admin home: what brain found wrong in the settings it started with (it writes the same lines to its log at boot).
+// A warning that is right for this server (billing switched off on purpose, a review link still needed) is hidden with "Got it, hide this"
+// for every admin; it is listed under "hidden warnings" with an Undo, never counted, and comes back by itself if brain words it differently.
+// Nothing when there is none, or when the overview cannot be read.
 export function ConfigWarnings() {
-  const [lines, setLines] = useState<string[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [unsaved, setUnsaved] = useState(false);
   useEffect(() => {
     let live = true;
-    overviewOnce().then((o) => live && setLines(isFailure(o) ? [] : (o.config_warnings ?? [])));
+    overviewOnce().then((o) => live && setLines(isFailure(o) ? [] : linesOf(o)));
     return () => {
       live = false;
     };
   }, []);
+  // Hide or bring back one warning. Brain answers with the lists as they are now, which the page and the shared read both take over.
+  const hide = async (id: string, hidden: boolean) => {
+    const saved = await hideConfigWarning(id, hidden);
+    setUnsaved(isFailure(saved));
+    if (isFailure(saved)) return;
+    keepOverviewLists(saved);
+    setLines(saved.config_warning_items.map((i) => ({ id: i.id, text: i.text, hidden: i.hidden })));
+  };
+  const shown = lines.filter((l) => !l.hidden);
+  const hidden = lines.filter((l) => l.hidden);
   if (lines.length === 0) return null;
   return (
-    <section role="note" aria-labelledby="config-warnings-title" className="config-warnings grid gap-2 p-4" data-testid="config-warnings">
-      <h2 id="config-warnings-title" className="font-bold">
-        {lines.length === 1 ? "One setting on this server looks wrong" : `${lines.length} settings on this server look wrong`}
-      </h2>
-      <ul className="grid list-disc gap-1 pl-5 text-sm">
-        {lines.map((l) => (
-          <li key={l}>{l}</li>
-        ))}
-      </ul>
-      <p className="text-sm">
-        These come from the server&apos;s <code>.env</code> or its host, not from this console. For the address and proxy ones, the install guide has{" "}
-        <Link href="/docs/self-hosted#domain" className="font-bold underline underline-offset-4">
-          how to put it on a domain
-        </Link>
-        .
-      </p>
-    </section>
+    <div className="grid gap-3">
+      {unsaved && (
+        <p role="alert" className="waitlist-error">
+          That could not be saved. Try again in a moment.
+        </p>
+      )}
+      {shown.length > 0 && (
+        <section role="note" aria-labelledby="config-warnings-title" className="config-warnings grid gap-2 p-4" data-testid="config-warnings">
+          <h2 id="config-warnings-title" className="font-bold">
+            {shown.length === 1 ? "One setting on this server looks wrong" : `${shown.length} settings on this server look wrong`}
+          </h2>
+          <ul className="grid gap-2 text-sm">
+            {shown.map((l, n) => (
+              <li key={l.id ?? l.text} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                <span id={`config-warning-${n}`} className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">
+                  {l.text}
+                </span>
+                {l.id && (
+                  <button type="button" className="btn btn-secondary btn-sm" aria-describedby={`config-warning-${n}`} onClick={() => hide(l.id!, true)}>
+                    Got it, hide this
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm">
+            These come from the server&apos;s <code>.env</code> or its host, not from this console. For the address and proxy ones, the install guide has{" "}
+            <Link href="/docs/self-hosted#domain" className="font-bold underline underline-offset-4">
+              how to put it on a domain
+            </Link>
+            .
+          </p>
+        </section>
+      )}
+      {hidden.length > 0 && (
+        <details className="text-sm" data-testid="hidden-config-warnings">
+          <summary className="cursor-pointer font-bold text-ink-soft">{hidden.length === 1 ? "1 hidden warning" : `${hidden.length} hidden warnings`}</summary>
+          <ul className="mt-2 grid gap-2">
+            {hidden.map((l, n) => (
+              <li key={l.id ?? l.text} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t border-ink/10 pt-2 first:border-0 first:pt-0">
+                <span id={`hidden-config-warning-${n}`} className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere] text-ink-soft">
+                  {l.text}
+                </span>
+                {l.id && (
+                  <button type="button" className="btn btn-secondary btn-sm" aria-describedby={`hidden-config-warning-${n}`} onClick={() => hide(l.id!, false)}>
+                    Undo
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

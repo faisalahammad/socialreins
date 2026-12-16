@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AdminList, Overview, ServerSettings, SignupSettings, SocialApp } from "@/lib/admin";
+import type { AdminList, ConfigWarningItem, Overview, ServerSettings, SignupSettings, SocialApp } from "@/lib/admin";
 
-const api = vi.hoisted(() => ({ listAdmins: vi.fn(), listSocialApps: vi.fn(), getServerSettings: vi.fn(), getOverview: vi.fn(), getSignupSettings: vi.fn(), getSetupState: vi.fn(), saveSetupState: vi.fn() }));
+const api = vi.hoisted(() => ({ listAdmins: vi.fn(), listSocialApps: vi.fn(), getServerSettings: vi.fn(), getOverview: vi.fn(), getSignupSettings: vi.fn(), getSetupState: vi.fn(), saveSetupState: vi.fn(), hideConfigWarning: vi.fn() }));
 vi.mock("@/lib/admin", async (orig) => ({ ...(await orig<typeof import("@/lib/admin")>()), ...api }));
 
 const named: AdminList = { admins: [{ email: "boss@example.com", source: "saved", removable: true }], notice: null };
@@ -30,8 +30,11 @@ const settings = (mail: "resend" | "log"): ServerSettings => ({
     { group: "monitoring", label: "Error tracking (Sentry)", help: "", configured: false, restart_pending: false, settings: [] },
   ],
 });
-const signup = (source: "env" | "saved"): SignupSettings => ({ mode: "closed", domains: [], source });
-const overview = (accounts: number, config_warnings?: string[]): Overview => ({ users: 1, new_users_7d: 0, teams: 1, accounts: { total: accounts, by_provider: {} }, posts: {}, waitlist: { total: 0, verified: 0, approved: 0, signed_up: 0 }, config_warnings });
+const signup = (source: "env" | "saved", env_set?: boolean): SignupSettings => ({ mode: "closed", domains: [], source, ...(env_set === undefined ? {} : { env_set }) });
+const overview = (accounts: number, config_warnings?: string[], config_warning_items?: ConfigWarningItem[]): Overview => ({ users: 1, new_users_7d: 0, teams: 1, accounts: { total: accounts, by_provider: {} }, posts: {}, waitlist: { total: 0, verified: 0, approved: 0, signed_up: 0 }, config_warnings, config_warning_items });
+const warn = (id: string, text: string, hidden = false): ConfigWarningItem => ({ id, text, hidden });
+// What brain answers to a hide or an undo: the whole list again, the older field leaving out the hidden ones.
+const answer = (items: ConfigWarningItem[]) => ({ config_warnings: items.filter((i) => !i.hidden).map((i) => i.text), config_warning_items: items });
 // What brain keeps: the same list for every page and browser.
 let server: string[] = [];
 
@@ -85,6 +88,48 @@ describe("the setup banner", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Skip: Decide who can sign up" }));
     await waitFor(() => expect(screen.queryByTestId("setup-banner")).toBeNull());
     expect((screen.getByTestId("setup-checklist")).textContent).toContain("Everything this server needs is set up.");
+  });
+
+  it("does not count the sign-up step on a server whose .env sets the rules, and says so in the checklist", async () => {
+    api.getSignupSettings.mockResolvedValue(signup("env", true));
+    const { SetupBanner, SetupChecklist } = await pages();
+    render(
+      <>
+        <SetupBanner />
+        <SetupChecklist />
+      </>,
+    );
+    // Email and the network are left; sign-up is decided.
+    expect((await screen.findByTestId("setup-banner")).textContent).toContain("2 steps left.");
+    const item = screen.getByText("Decide who can sign up").closest("li")!;
+    expect(item.textContent).toContain("Done");
+    expect(item.textContent).toContain("Your server's .env decides this");
+    expect(within(item).queryByRole("button")).toBeNull();
+    expect(within(item).getByRole("link", { name: "Open: Decide who can sign up" }).getAttribute("href")).toBe("/admin/settings");
+  });
+
+  it("still counts the sign-up step when nothing is set in the .env and nothing is saved", async () => {
+    api.getSignupSettings.mockResolvedValue(signup("env", false));
+    const { SetupBanner, SetupChecklist } = await pages();
+    render(
+      <>
+        <SetupBanner />
+        <SetupChecklist />
+      </>,
+    );
+    expect((await screen.findByTestId("setup-banner")).textContent).toContain("3 steps left.");
+    expect(screen.getByText("Decide who can sign up").closest("li")!.textContent).toContain("Needs setup");
+  });
+
+  it("is gone with one step left when only the .env-decided sign-up step was open", async () => {
+    api.getSignupSettings.mockResolvedValue(signup("env", true));
+    api.getServerSettings.mockResolvedValue(settings("resend"));
+    api.getOverview.mockResolvedValue(overview(1));
+    const { SetupBanner } = await pages();
+    render(<SetupBanner />);
+    await waitFor(() => expect(api.getOverview).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByTestId("setup-banner")).toBeNull();
   });
 
   it("is not shown for a server whose signup rules are saved, mail is set up and an account is connected", async () => {
@@ -285,5 +330,83 @@ describe("what brain says is wrong with the server's settings", () => {
     await screen.findByTestId("config-warnings");
     await screen.findByTestId("setup-checklist");
     expect(api.getOverview).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("hiding a warning that is right for this server", () => {
+  const stripe = warn("stripe_without_billing", "STRIPE_SECRET_KEY is set but BILLING_ENABLED is not");
+  const review = warn("review_login_token", "REVIEW_LOGIN_TOKEN is set: remove it when the app review ends");
+
+  it("offers 'Got it, hide this' on each warning and moves it under a collapsed 'hidden warnings' with Undo", async () => {
+    api.getOverview.mockResolvedValue(overview(0, [stripe.text, review.text], [stripe, review]));
+    api.hideConfigWarning.mockResolvedValue(answer([{ ...stripe, hidden: true }, review]));
+    const { ConfigWarnings } = await pages();
+    render(<ConfigWarnings />);
+    const notice = await screen.findByTestId("config-warnings");
+    expect(notice.textContent).toContain("2 settings on this server look wrong");
+    expect(screen.queryByTestId("hidden-config-warnings")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Got it, hide this" })[0]);
+    await waitFor(() => expect(screen.getByTestId("config-warnings").textContent).toContain("One setting on this server looks wrong"));
+    expect(api.hideConfigWarning).toHaveBeenCalledWith("stripe_without_billing", true);
+    expect(screen.getByTestId("config-warnings").textContent).not.toContain("STRIPE_SECRET_KEY");
+    const hidden = screen.getByTestId("hidden-config-warnings") as HTMLDetailsElement;
+    expect(hidden.open).toBe(false);
+    expect(hidden.querySelector("summary")!.textContent).toBe("1 hidden warning");
+    expect(hidden.textContent).toContain("STRIPE_SECRET_KEY is set but BILLING_ENABLED is not");
+  });
+
+  it("shows no yellow notice, only the collapsed list, when every warning is hidden, and brings one back with Undo", async () => {
+    api.getOverview.mockResolvedValue(overview(0, [], [{ ...stripe, hidden: true }, { ...review, hidden: true }]));
+    api.hideConfigWarning.mockResolvedValue(answer([stripe, { ...review, hidden: true }]));
+    const { ConfigWarnings } = await pages();
+    render(<ConfigWarnings />);
+    const hidden = await screen.findByTestId("hidden-config-warnings");
+    expect(screen.queryByTestId("config-warnings")).toBeNull();
+    expect(hidden.querySelector("summary")!.textContent).toBe("2 hidden warnings");
+    fireEvent.click(within(hidden).getAllByRole("button", { name: "Undo" })[0]);
+    await waitFor(() => expect(screen.getByTestId("config-warnings").textContent).toContain("One setting on this server looks wrong"));
+    expect(api.hideConfigWarning).toHaveBeenCalledWith("stripe_without_billing", false);
+    expect(screen.getByTestId("hidden-config-warnings").querySelector("summary")!.textContent).toBe("1 hidden warning");
+  });
+
+  it("does not list or count a hidden warning in the notice", async () => {
+    api.getOverview.mockResolvedValue(overview(0, [review.text], [{ ...stripe, hidden: true }, review]));
+    const { ConfigWarnings } = await pages();
+    render(<ConfigWarnings />);
+    expect((await screen.findByTestId("config-warnings")).textContent).toContain("One setting on this server looks wrong");
+    expect(screen.getAllByRole("button", { name: "Got it, hide this" })).toHaveLength(1);
+  });
+
+  it("says so, and changes nothing, when brain would not save the choice", async () => {
+    api.getOverview.mockResolvedValue(overview(0, [stripe.text], [stripe]));
+    api.hideConfigWarning.mockResolvedValue("network");
+    const { ConfigWarnings } = await pages();
+    render(<ConfigWarnings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Got it, hide this" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("could not be saved");
+    expect(screen.getByTestId("config-warnings").textContent).toContain("STRIPE_SECRET_KEY");
+    expect(screen.queryByTestId("hidden-config-warnings")).toBeNull();
+  });
+
+  it("keeps working with an older brain that sends only the lines: no buttons, nothing hidden", async () => {
+    api.getOverview.mockResolvedValue(overview(0, ["TRUST_PROXY is not true"]));
+    const { ConfigWarnings } = await pages();
+    render(<ConfigWarnings />);
+    expect((await screen.findByTestId("config-warnings")).textContent).toContain("TRUST_PROXY is not true");
+    expect(screen.queryByRole("button", { name: "Got it, hide this" })).toBeNull();
+    expect(screen.queryByTestId("hidden-config-warnings")).toBeNull();
+  });
+
+  it("keeps a hidden warning hidden when the admin home is opened again in the same session", async () => {
+    api.getOverview.mockResolvedValue(overview(0, [stripe.text], [stripe]));
+    api.hideConfigWarning.mockResolvedValue(answer([{ ...stripe, hidden: true }]));
+    const { ConfigWarnings } = await pages();
+    const first = render(<ConfigWarnings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Got it, hide this" }));
+    await screen.findByTestId("hidden-config-warnings");
+    first.unmount();
+    render(<ConfigWarnings />);
+    await screen.findByTestId("hidden-config-warnings");
+    expect(screen.queryByTestId("config-warnings")).toBeNull();
   });
 });

@@ -317,6 +317,9 @@ html:has(.admin-bar) { --admin-bar: 2.25rem; }
 }
 /* Yellow with near-black text in both themes, like the bar: the notice on the admin home about settings that look wrong. */
 .config-warnings { background: #fef08a; color: #1c1917; border: 1px solid #a16207; border-radius: 0.75rem; }
+.config-warnings .btn { background: #fffbeb; color: #1c1917; border-color: #a16207; }
+.config-warnings .btn:hover:not(:disabled) { border-color: #1c1917; }
+.config-warnings .btn:focus-visible { outline: 2px solid #1c1917; outline-offset: 2px; }
 .config-warnings a:focus-visible { outline: 2px solid #1c1917; outline-offset: 2px; border-radius: 2px; }
 .admin-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; font-weight: 700; }
 .admin-bar a:hover { text-decoration-thickness: 2px; }

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 test.use({ timezoneId: "Europe/Berlin", locale: "en-US" });
@@ -245,10 +246,14 @@ async function brain(page: Page, isAdmin = true) {
     invited: [] as string[][],
     inviteAnswer: null as object | null,
     mail: "sent" as "sent" | "failed" | "already_approved",
-    settings: { mode: "closed", domains: [] as string[], source: "env" },
+    settings: { mode: "closed", domains: [] as string[], source: "env" } as { mode: string; domains: string[]; source: string; env_set?: boolean },
     // The setup steps skipped on the server (what brain keeps), and the lines the overview says are wrong with its settings.
     skipped: [] as string[],
     configWarnings: [] as string[],
+    // The warnings a current brain lists with an id each (null: an older brain that sends only the lines), and each hide or undo as "id true|false".
+    warningItems: null as { id: string; text: string; hidden: boolean }[] | null,
+    warningWrites: [] as string[],
+    warningError: false,
     // The accounts the overview counts.
     accounts: overview.accounts.total,
     saves: [] as unknown[],
@@ -293,7 +298,18 @@ async function brain(page: Page, isAdmin = true) {
   };
   await page.route(/\/v1\/admin\/overview$/, (route) => {
     get(route);
-    return route.fulfill({ json: { ...overview, accounts: { ...overview.accounts, total: state.accounts }, config_warnings: state.configWarnings } });
+    const items = state.warningItems;
+    const warnings = items ? { config_warnings: items.filter((i) => !i.hidden).map((i) => i.text), config_warning_items: items } : { config_warnings: state.configWarnings };
+    return route.fulfill({ json: { ...overview, accounts: { ...overview.accounts, total: state.accounts }, ...warnings } });
+  });
+  await page.route(/\/v1\/admin\/config-warnings\/[^/]+$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").pop()!;
+    const { hidden } = route.request().postDataJSON() as { hidden: boolean };
+    state.warningWrites.push(`${id} ${hidden}`);
+    const found = state.warningItems?.find((i) => i.id === id);
+    if (state.warningError || !state.warningItems || !found) return route.fulfill({ status: state.warningError ? 500 : 404, json: { error: state.warningError ? "internal" : "not_found" } });
+    found.hidden = hidden;
+    return route.fulfill({ json: { config_warnings: state.warningItems.filter((i) => !i.hidden).map((i) => i.text), config_warning_items: state.warningItems } });
   });
   await page.route(/\/v1\/admin\/diagnostics$/, (route) => {
     state.diagnosticsOrigins.push((route.request().postDataJSON() as { origin: string | null }).origin);
@@ -1816,6 +1832,116 @@ test("the admin home warns, in a yellow notice, when brain says its addresses or
   await expect(notice).toContainText("One setting on this server looks wrong");
   await expect(notice).toContainText("TRUST_PROXY is not true behind Railway's proxy");
   await expect(notice.getByRole("link", { name: "how to put it on a domain" })).toHaveAttribute("href", "/docs/self-hosted#domain");
+});
+
+test("a server whose .env sets the sign-up rules shows that step as done and the banner does not count it", async ({ page }) => {
+  const state = await brain(page);
+  // Production decides sign-up through REGISTRATION_DISABLED or SIGNUP_DOMAINS and has saved nothing here.
+  state.settings = { mode: "closed", domains: [], source: "env", env_set: true };
+  await page.goto("/admin");
+  const step = page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Decide who can sign up" });
+  await expect(step).toContainText("Done");
+  await expect(step).toContainText("Your server's .env decides this");
+  await expect(step.getByRole("button")).toHaveCount(0);
+  await expect(step.getByRole("link", { name: "Open: Decide who can sign up" })).toHaveAttribute("href", "/admin/settings");
+  // The banner is on the app pages, not in the admin area.
+  await page.goto("/connections");
+  await expect(page.getByTestId("setup-banner")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible();
+});
+
+test("a server with nothing set in .env and nothing saved still asks who can sign up", async ({ page }) => {
+  const state = await brain(page);
+  state.settings = { mode: "open", domains: [], source: "env", env_set: false };
+  await page.goto("/admin");
+  const step = page.getByTestId("setup-checklist").getByRole("listitem").filter({ hasText: "Decide who can sign up" });
+  await expect(step).toContainText("Needs setup");
+  await page.goto("/connections");
+  await expect(page.getByTestId("setup-banner")).toContainText("Your server is not fully set up yet: 1 step left.");
+});
+
+const stripeWarning = { id: "stripe_without_billing", text: "STRIPE_SECRET_KEY is set but BILLING_ENABLED is not: every team has every plan feature", hidden: false };
+const reviewWarning = { id: "review_login_token", text: "REVIEW_LOGIN_TOKEN is set: a link signs in as the demo team's owner; remove it when the app review ends", hidden: false };
+
+test("an admin hides a warning that is right for this server, finds it under hidden warnings, and brings it back with Undo", async ({ page }) => {
+  const state = await brain(page);
+  state.settings = { mode: "closed", domains: [], source: "saved" };
+  state.warningItems = [{ ...stripeWarning }, { ...reviewWarning }];
+  await page.goto("/admin");
+  const notice = page.getByTestId("config-warnings");
+  await expect(notice).toContainText("2 settings on this server look wrong");
+  await notice.getByRole("button", { name: "Got it, hide this" }).first().click();
+  await expect(notice).toContainText("One setting on this server looks wrong");
+  await expect(notice).not.toContainText("STRIPE_SECRET_KEY");
+  expect(state.warningWrites).toEqual(["stripe_without_billing true"]);
+  // Collapsed until opened; the hidden text is in it with an Undo.
+  const hidden = page.getByTestId("hidden-config-warnings");
+  await expect(hidden.locator("summary")).toHaveText("1 hidden warning");
+  await expect(hidden.getByRole("button", { name: "Undo" })).toBeHidden();
+  await hidden.locator("summary").click();
+  await expect(hidden).toContainText("STRIPE_SECRET_KEY is set but BILLING_ENABLED is not");
+  // The yellow notice, its buttons and the open list read well enough for a screen reader and for contrast.
+  const scan = await new AxeBuilder({ page }).include('[data-testid="config-warnings"]').include('[data-testid="hidden-config-warnings"]').analyze();
+  expect(scan.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+  // It stays hidden on a reload (brain keeps it), and no warning, shown or hidden, makes the banner on the app pages say a step is left.
+  await page.reload();
+  await expect(page.getByTestId("config-warnings")).toContainText("One setting on this server looks wrong");
+  await page.goto("/connections");
+  await expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("setup-banner")).toHaveCount(0);
+  await page.goto("/admin");
+  await page.getByTestId("hidden-config-warnings").locator("summary").click();
+  await page.getByTestId("hidden-config-warnings").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByTestId("config-warnings")).toContainText("2 settings on this server look wrong");
+  await expect(page.getByTestId("hidden-config-warnings")).toHaveCount(0);
+  expect(state.warningWrites).toEqual(["stripe_without_billing true", "stripe_without_billing false"]);
+});
+
+test("with every warning hidden the yellow notice is gone and only the collapsed list is left", async ({ page }) => {
+  const state = await brain(page);
+  state.warningItems = [{ ...stripeWarning, hidden: true }, { ...reviewWarning, hidden: true }];
+  await page.goto("/admin");
+  await expect(page.getByTestId("config-warnings")).toHaveCount(0);
+  await expect(page.getByTestId("hidden-config-warnings").locator("summary")).toHaveText("2 hidden warnings");
+  await expect(page.getByTestId("setup-banner")).toHaveCount(0);
+});
+
+test("a hide brain would not save says so and leaves the warning showing", async ({ page }) => {
+  const state = await brain(page);
+  state.warningItems = [{ ...stripeWarning }];
+  state.warningError = true;
+  await page.goto("/admin");
+  await page.getByTestId("config-warnings").getByRole("button", { name: "Got it, hide this" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "could not be saved" })).toBeVisible();
+  await expect(page.getByTestId("config-warnings")).toContainText("STRIPE_SECRET_KEY");
+});
+
+test("an older brain's plain lines show with no hide button", async ({ page }) => {
+  const state = await brain(page);
+  state.configWarnings = ["TRUST_PROXY is not true behind Railway's proxy: every visitor shares one address"];
+  await page.goto("/admin");
+  await expect(page.getByTestId("config-warnings")).toContainText("TRUST_PROXY is not true");
+  await expect(page.getByRole("button", { name: "Got it, hide this" })).toHaveCount(0);
+});
+
+test("the warnings and their hide buttons fit a phone: nothing scrolls sideways", async ({ page }) => {
+  const state = await brain(page);
+  state.warningItems = [{ ...stripeWarning }, { ...reviewWarning }, { id: "web_url_http", text: "WEB_URL is http://very-long-address-that-does-not-break.example.com/with/a/long/path/and/more/and/more while TRUST_PROXY=true", hidden: false }];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
+  const notice = page.getByTestId("config-warnings");
+  await expect(notice.getByRole("button", { name: "Got it, hide this" })).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  // Each button is inside the notice, not pushed out of it.
+  const box = await notice.boundingBox();
+  for (const button of await notice.getByRole("button", { name: "Got it, hide this" }).all()) {
+    const b = (await button.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(box!.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+  }
+  await notice.getByRole("button", { name: "Got it, hide this" }).first().click();
+  await page.getByTestId("hidden-config-warnings").locator("summary").click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
 test("a connected account counts as the network step, with no app saved", async ({ page }) => {

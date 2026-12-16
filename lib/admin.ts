@@ -120,9 +120,16 @@ export type Overview = {
   waitlist: { total: number; verified: number; approved: number; signed_up: number };
   // What the server runs and what the update check found. An older brain sends none.
   running?: Running;
-  // What brain found wrong in the addresses and proxy settings it started with, one plain line each. Left out by an older brain.
+  // What brain found wrong in its settings and started with, one plain line each, without the ones an admin hid. Left out by an older brain.
   config_warnings?: string[];
+  // The same warnings, hidden ones too, each with a stable id and whether an admin hid it. Left out by a brain from before warnings could be hidden.
+  config_warning_items?: ConfigWarningItem[];
 };
+export type ConfigWarningItem = { id: string; text: string; hidden: boolean };
+// What brain answers to a hide or an undo: the lists as the overview has them now.
+export type ConfigWarningList = { config_warnings: string[]; config_warning_items: ConfigWarningItem[] };
+// Hides a warning as it reads now, for every admin, or shows it again. It comes back by itself when its text changes. 404 when no warning has that id any more.
+export const hideConfigWarning = (id: string, hidden: boolean) => api<ConfigWarningList>(`/v1/admin/config-warnings/${encodeURIComponent(id)}`, "PUT", { hidden });
 // `release` is the tag baked into the image (v0.4.1) or "dev"; `latest` is set only while the admin's update check is on and has read once.
 export type Running = {
   release: string;
@@ -303,7 +310,8 @@ export function parseStorageBytes(text: string): number | null | "invalid" {
 
 export type SignupMode = "open" | "closed" | "domains";
 // `source`: "env" while the rules still come from the server's environment, "saved" once saved here.
-export type SignupSettings = { mode: SignupMode; domains: string[]; source: "env" | "saved" };
+// `env_set`: the server's .env sets REGISTRATION_DISABLED or SIGNUP_DOMAINS (even to the default), so whoever runs it has decided. Left out by an older brain.
+export type SignupSettings = { mode: SignupMode; domains: string[]; source: "env" | "saved"; env_set?: boolean };
 export const SIGNUP_PATH = "/admin/settings";
 export const getSignupSettings = () => api<SignupSettings>("/v1/admin/settings/signup");
 // Needs a sign-in from the last 10 minutes, else brain answers reauth_required.

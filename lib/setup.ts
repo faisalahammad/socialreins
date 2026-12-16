@@ -51,6 +51,23 @@ export function forgetSkipped(storage: Pick<Storage, "removeItem"> | null | unde
 // Every id of both lists once, the first list's order first.
 export const mergeSkipped = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 
+// Decided when the rules are saved here, or when the server's .env sets them (REGISTRATION_DISABLED or SIGNUP_DOMAINS, even to the default):
+// production decides through the environment on purpose. A server where neither is true has not decided yet, which a self-hoster should hear.
+function signupStep(signup: SignupSettings, skip: Pick<SetupStep, "skippable" | "skipLabel" | "skipped">): SetupStep {
+  const envDecides = signup.source === "env" && signup.env_set === true;
+  return {
+    id: "signup",
+    title: "Decide who can sign up",
+    text: envDecides
+      ? "Your server's .env decides this (REGISTRATION_DISABLED and SIGNUP_DOMAINS). To manage it here instead, open the page and save a choice."
+      : "Choose whether anyone can create an account, only people you invite, or only certain email domains. Until you save a choice here, the server follows what its .env says (REGISTRATION_DISABLED and SIGNUP_DOMAINS).",
+    done: signup.source === "saved" || envDecides,
+    href: SIGNUP_PATH,
+    required: true,
+    ...skip,
+  };
+}
+
 export function setupSteps(admins: AdminList, apps: SocialApp[], settings: ServerSettings, skipped: string[] = [], facts: SetupFacts = {}): SetupStep[] {
   // The fields every skippable step carries.
   const skip = (id: string, skipLabel?: string) => ({ skippable: true, skipLabel, skipped: skipped.includes(id) });
@@ -64,19 +81,7 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
       required: true,
     },
     // Left out when brain would not say what the rules are: this is a nudge, never a blocker.
-    ...(facts.signup
-      ? [
-          {
-            id: "signup",
-            title: "Decide who can sign up",
-            text: "Choose whether anyone can create an account, only people you invite, or only certain email domains. Until you save a choice here, the server follows what its .env says (REGISTRATION_DISABLED and SIGNUP_DOMAINS).",
-            done: facts.signup.source === "saved",
-            href: SIGNUP_PATH,
-            required: true,
-            ...skip("signup", "My .env already decides this"),
-          },
-        ]
-      : []),
+    ...(facts.signup ? [signupStep(facts.signup, skip("signup", "My .env already decides this"))] : []),
     {
       id: "email",
       title: "Set up email",
