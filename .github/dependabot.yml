@@ -37,6 +37,13 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # The dev container's features (docker-in-docker in .devcontainer/devcontainer.json) are moved to the latest
+  # major version. This does not move the base image tag (typescript-node:24): Dependabot's devcontainers
+  # updater reads features only, so the Node major follows the Node LTS bump by hand, like the Dockerfile.
+  - package-ecosystem: devcontainers
+    directory: /
+    schedule:
+      interval: weekly
   # The brain submodule follows brain's main branch (.gitmodules). A release pins it to the exact commit of
   # the brain tag; see scripts/release.sh.
   - package-ecosystem: gitsubmodule
