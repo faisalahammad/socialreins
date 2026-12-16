@@ -111,5 +111,5 @@ Next:
      your connected accounts' tokens and must never change: lose it and you reconnect every account.
   2. docker compose up -d      (add -f docker-compose.single-address.yml for one public address)
   3. Open $WEB_URL and sign up with $OWNER_EMAIL.
-     Sign-in links go to brain's log until you set up email: docker compose logs brain | grep auth/magic
+     Sign-in links go to brain's log until you set up email: docker compose logs brain | grep -o 'http[^ "\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1
 DONE

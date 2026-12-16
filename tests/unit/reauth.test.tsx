@@ -77,7 +77,7 @@ describe("the confirm it's you dialog", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("No email is set up on this server");
     expect(text).toContain("not emailed: it is in the server's log");
-    expect(text).toContain("docker compose logs brain | grep auth/magic");
+    expect(text).toContain("docker compose logs brain | grep -o 'http[^ \"\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1");
   });
 
   it("after the link is made, does not claim it was emailed and still puts the passkey first", async () => {

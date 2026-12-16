@@ -78,7 +78,7 @@ describe("EmailLinkForm", () => {
     const page = document.body.textContent ?? "";
     expect(page).toContain("No email is set up on this server, so nothing was sent to a@b.co");
     expect(page).toContain("the sign-in link is in the server's log");
-    expect(page).toContain("docker compose logs brain | grep auth/magic");
+    expect(page).toContain("docker compose logs brain | grep -o 'http[^ \"\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1");
     expect(page).toContain("/auth/magic");
     expect(page).toMatch(/Railway/);
     expect(page).toContain("expires in 15 minutes");

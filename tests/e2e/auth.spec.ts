@@ -28,7 +28,7 @@ test("a server with no mail says the link is in its log, not on its way", async 
   const done = page.getByRole("heading", { name: "Check the server's log" });
   await expect(done).toBeFocused();
   await expect(page.getByText("No email is set up on this server, so nothing was sent to someone@example.com")).toBeVisible();
-  await expect(page.getByText("docker compose logs brain | grep auth/magic")).toBeVisible();
+  await expect(page.getByText("docker compose logs brain | grep -o 'http[^ \"\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1")).toBeVisible();
   await expect(page.getByText(/on its way/)).toHaveCount(0);
   await page.getByRole("button", { name: "Use a different email" }).click();
   await expect(page.getByLabel("Email")).toBeFocused();

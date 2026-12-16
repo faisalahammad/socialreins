@@ -1,8 +1,9 @@
 // Where a sign-in link goes on a server with no email set up (/auth/providers says `mail: false`): brain writes it to its log. Said once,
 // for the check-your-email page and the confirm-it's-you dialog.
-export const LOG_COMMAND = "docker compose logs brain | grep auth/magic";
+export const LOG_COMMAND =
+  "docker compose logs brain | grep -o 'http[^ \"\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1";
 
-const code = "rounded bg-ink/10 px-1 font-mono text-sm";
+const code = "rounded bg-ink/10 px-1 font-mono text-sm [overflow-wrap:anywhere]";
 
 export function LogLinkWhere() {
   return (
