@@ -131,6 +131,14 @@ describe("upgrades", () => {
     expect(hrefs(el)).toContain("/changelog");
   });
 
+  it("says where to read the version of web and of brain", () => {
+    const t = text();
+    expect(t).toContain("curl http://127.0.0.1:8080/version");
+    expect(t).toContain("curl http://127.0.0.1:3000/version");
+    expect(t).toMatch(/commit field is the commit the image was built from/);
+    expect(t).toMatch(/release field names the release/);
+  });
+
   it("explains pinning, forward-only migrations and Railway", () => {
     const t = text();
     expect(t).toContain("SOCIALREINS_VERSION");

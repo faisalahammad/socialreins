@@ -1352,7 +1352,7 @@ function Operate() {
       <Code>git pull && docker compose pull && docker compose up -d</Code>
       <ol className="list-decimal pl-6" start={4}>
         <li>
-          <strong>Check the versions.</strong> <C>docker compose images</C> shows the image tags that are running. brain&apos;s own address answers <C>/version</C> with the commit it was built from (<C>curl http://127.0.0.1:8080/version</C>, or your API address). Compare it with the commit on the release&apos;s page. web&apos;s <C>/version</C> names the release in its <C>release</C> field (for example <C>v0.5.0</C>) when the image was built from a release tag, and <C>null</C> for a build from <C>main</C>.
+          <strong>Check the versions.</strong> <C>docker compose images</C> shows the image tags that are running. brain&apos;s own address answers <C>/version</C> with the commit it was built from (<C>curl http://127.0.0.1:8080/version</C>, or your API address). Compare it with the commit on the release&apos;s page. web answers <C>/version</C> too (<C>curl http://127.0.0.1:3000/version</C>, or your <C>WEB_URL</C>): its <C>commit</C> field is the commit the image was built from, and its <C>release</C> field names the release (for example <C>v0.5.0</C>) when the image was built from a release tag, and <C>null</C> for a build from <C>main</C>. Leave its <C>version</C> field aside: that one is Railway&apos;s deploy commit and reads <C>dev</C> everywhere else.
         </li>
         <li>
           <strong>Look at the log</strong> for a failed start (<C>docker compose logs --tail 100 brain</C>) and open the app.
