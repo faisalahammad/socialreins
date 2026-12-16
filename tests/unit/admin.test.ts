@@ -19,6 +19,9 @@ import {
   appBody,
   appStatusText,
   approvalText,
+  inviteState,
+  resendInvite,
+  resendText,
   listSocialApps,
   removeSocialApp,
   saveSocialApp,
@@ -101,23 +104,51 @@ describe("admin waitlist search and approval", () => {
   });
 
   it("names the person as it is told to, so a masked address stays masked", () => {
-    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "" };
+    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "", invite_sent_at: null };
     const text = approvalText({ signup, mail: "sent" }, "ha***@gm***.com");
-    expect(text).toBe("Approved ha***@gm***.com. An email telling them they can sign up was sent.");
+    expect(text).toBe("Approved ha***@gm***.com and sent the invite email.");
     expect(text).not.toContain("harun@gmail.com");
     expect(approvalText({ signup, mail: "already_approved" }, "ha***@gm***.com")).toMatch(/^ha\*\*\*@gm\*\*\*\.com was already approved/);
     expect(approvalText({ signup, mail: "failed" }, "ha***@gm***.com")).toMatch(/^Approved ha\*\*\*@gm\*\*\*\.com, so they/);
     // Without a name it is the address, as before.
-    expect(approvalText({ signup, mail: "sent" })).toMatch(/^Approved harun@gmail\.com\./);
+    expect(approvalText({ signup, mail: "sent" })).toMatch(/^Approved harun@gmail\.com and sent/);
   });
 
   it("says what happened to the approval email", () => {
-    const signup = { id: "w1", email: "a@example.com", source: null, created_at: "", verified_at: null, approved_at: "" };
-    expect(approvalText({ signup, mail: "sent" })).toMatch(/email .* was sent\. This email was not verified\.$/);
+    const signup = { id: "w1", email: "a@example.com", source: null, created_at: "", verified_at: null, approved_at: "", invite_sent_at: null };
+    expect(approvalText({ signup, mail: "sent" })).toMatch(/sent the invite email\. This email was not verified\.$/);
     const verified = { ...signup, verified_at: "2026-11-01T00:00:00Z" };
     expect(approvalText({ signup: verified, mail: "sent" })).not.toMatch(/not verified/);
-    expect(approvalText({ signup, mail: "already_approved" })).toMatch(/already approved/);
-    expect(approvalText({ signup, mail: "failed" })).toMatch(/can sign up, but the email could not be sent.*another way/);
+    expect(approvalText({ signup, mail: "already_approved" })).toMatch(/already approved\. No new invite email was sent\./);
+    // The approval stands, and the words say how to put it right.
+    expect(approvalText({ signup, mail: "failed" })).toMatch(/can sign up, but the invite email could not be sent\..*Resend invite/);
+  });
+
+  it("says what a resend did, naming the person as told", () => {
+    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null };
+    expect(resendText({ signup, mail: "sent" }, "ha***@gm***.com")).toBe("Sent the invite email to ha***@gm***.com.");
+    expect(resendText({ signup, mail: "failed" }, "ha***@gm***.com")).toMatch(/^The invite email to ha\*\*\*@gm\*\*\*\.com could not be sent\..*email is set up/);
+    expect(resendText({ signup, mail: "sent" })).toBe("Sent the invite email to harun@gmail.com.");
+  });
+
+  it("tells a signup waiting from one invited and one whose invite mail is missing", () => {
+    expect(inviteState({ approved_at: null, invite_sent_at: null })).toBeNull();
+    expect(inviteState({ approved_at: "2026-11-02T00:00:00Z", invite_sent_at: "2026-11-02T00:01:00Z" })).toBe("sent");
+    expect(inviteState({ approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null })).toBe("unsent");
+    // An answer from before brain had the field: an approved signup is taken as invited.
+    expect(inviteState({ approved_at: "2026-11-02T00:00:00Z" } as never)).toBe("sent");
+  });
+
+  it("resends by posting to the signup's own address, and maps a refusal", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ signup: { id: "w 1" }, mail: "sent" }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await resendInvite("w 1")).toEqual({ signup: { id: "w 1" }, mail: "sent" });
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/v1\/admin\/waitlist\/w%201\/resend-invite$/);
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "rate_limited" }, { status: 429 })));
+    expect(await resendInvite("w1")).toBe("rate_limited");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "not_found" }, { status: 404 })));
+    expect(await resendInvite("w1")).toBe("not_found");
   });
 });
 
@@ -127,10 +158,16 @@ describe("admin waitlist invites", () => {
     vi.stubGlobal("fetch", fetch);
     expect(await previewInvites(2)).toEqual({ eligible: 3, left_today: 100, selected: [] });
     expect(fetch).toHaveBeenLastCalledWith(`${apiUrl}/v1/admin/waitlist-invites?count=2`, expect.objectContaining({ credentials: "include" }));
-    expect(await inviteSignups(["a", "b"])).toEqual({ sent: 2, failed: 0, capped: 0, skipped: 0, unsure: 0 });
+    expect(await inviteSignups(["a", "b"])).toEqual({ sent: 2, failed: 0, capped: 0, skipped: 0, unsure: 0, failed_signups: [], unsure_signups: [] });
     const [url, init] = fetch.mock.lastCall!;
     expect(url).toBe(`${apiUrl}/v1/admin/waitlist-invites`);
     expect(init).toEqual(expect.objectContaining({ method: "POST", body: JSON.stringify({ ids: ["a", "b"] }) }));
+  });
+
+  it("hands over who failed and who is unsure, and tolerates an answer without them", async () => {
+    const failed = [{ id: "w1", email: "a@example.com" }];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ sent: 0, failed: 1, capped: 0, skipped: 0, unsure: 0, failed_signups: failed, unsure_signups: [] })));
+    expect(await inviteSignups(["w1"])).toMatchObject({ failed: 1, failed_signups: failed, unsure_signups: [] });
   });
 
   it("maps a stale sign-in to the failure the page explains", async () => {
@@ -148,8 +185,8 @@ describe("admin waitlist invites", () => {
     expect(invitedText({ sent: 1, failed: 0, capped: 0, skipped: 0, unsure: 0 })).toBe("Invited 1 person.");
     expect(invitedText({ sent: 5, failed: 0, capped: 0, skipped: 0, unsure: 0 })).toBe("Invited 5 people.");
     expect(invitedText({ sent: 0, failed: 0, capped: 0, skipped: 2, unsure: 0 })).toBe("Invited 0 people. 2 had been invited already, so no second email went out.");
-    expect(invitedText({ sent: 0, failed: 1, capped: 2, skipped: 0, unsure: 0 })).toMatch(/2 must wait.*1 could not be emailed/);
-    expect(invitedText({ sent: 0, failed: 0, capped: 0, skipped: 0, unsure: 2 })).toMatch(/2 may not have got the email.*another way/);
+    expect(invitedText({ sent: 0, failed: 1, capped: 2, skipped: 0, unsure: 0 })).toMatch(/2 must wait.*1 could not be emailed.*email is set up/);
+    expect(invitedText({ sent: 0, failed: 0, capped: 0, skipped: 0, unsure: 2 })).toMatch(/2 may not have got the invite email.*Resend invite/);
   });
 });
 

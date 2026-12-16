@@ -106,7 +106,7 @@ export function AdminOverview() {
         <Rows
           rows={[
             ["Verified", waitlist.verified, "verified"],
-            ["Approved", waitlist.approved, "approved"],
+            ["Invited", waitlist.approved, "approved"],
             ["Signed up", waitlist.signed_up, "signed-up"],
           ]}
         />

@@ -11,7 +11,8 @@ const me = (isAdmin: boolean) => ({
   current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" },
   is_admin: isAdmin,
 });
-const signup = (id: string, email: string, created_at: string, verified_at: string | null = null, approved_at: string | null = null) => ({
+// An approved signup got its invite email when it was approved, unless the test says it did not.
+const signup = (id: string, email: string, created_at: string, verified_at: string | null = null, approved_at: string | null = null, invite_sent_at: string | null = approved_at) => ({
   id,
   email,
   source: "landing",
@@ -19,6 +20,7 @@ const signup = (id: string, email: string, created_at: string, verified_at: stri
   created_at,
   verified_at,
   approved_at,
+  invite_sent_at,
 });
 const overview = {
   users: 1234,
@@ -246,6 +248,8 @@ async function brain(page: Page, isAdmin = true) {
     invited: [] as string[][],
     inviteAnswer: null as object | null,
     mail: "sent" as "sent" | "failed" | "already_approved",
+    // What a resend answers: the mail went out, it did not, or the day's limit is used up.
+    resend: "sent" as "sent" | "failed" | "limit",
     settings: { mode: "closed", domains: [] as string[], source: "env" } as { mode: string; domains: string[]; source: string; env_set?: boolean },
     // The setup steps skipped on the server (what brain keeps), and the lines the overview says are wrong with its settings.
     skipped: [] as string[],
@@ -336,17 +340,25 @@ async function brain(page: Page, isAdmin = true) {
     const verifiedTotal = 700 + state.signups.filter((s) => s.verified_at).length - first.verified;
     return route.fulfill({ json: { total, verified: verifiedTotal, matched: rows.length, signups: rows.slice(offset, offset + limit) } });
   });
-  await page.route(/\/v1\/admin\/waitlist\/[^/]+(\/approve)?$/, (route) => {
+  await page.route(/\/v1\/admin\/waitlist\/[^/]+(\/approve|\/resend-invite)?$/, (route) => {
     const req = route.request();
-    const [, id, approve] = new URL(req.url()).pathname.match(/waitlist\/([^/]+)(\/approve)?$/)!;
-    state.writes.push(`${req.method()} ${id}${approve ?? ""}`);
+    const [, id, verb] = new URL(req.url()).pathname.match(/waitlist\/([^/]+)(\/approve|\/resend-invite)?$/)!;
+    state.writes.push(`${req.method()} ${id}${verb ?? ""}`);
     const found = state.signups.find((s) => s.id === id);
     if (!found) return route.fulfill({ status: 404, json: { error: "not_found" } });
     if (req.method() === "DELETE") {
       state.signups = state.signups.filter((s) => s.id !== id);
       return route.fulfill({ status: 204 });
     }
+    if (verb === "/resend-invite") {
+      if (!found.approved_at) return route.fulfill({ status: 422, json: { error: "not_approved" } });
+      if (state.resend === "limit") return route.fulfill({ status: 429, json: { error: "rate_limited" } });
+      if (state.resend === "sent") found.invite_sent_at = "2026-11-20T09:00:00Z";
+      return route.fulfill({ json: { signup: found, mail: state.resend } });
+    }
+    const first = !found.approved_at;
     found.approved_at ??= "2026-11-12T09:00:00Z";
+    if (first && state.mail === "sent") found.invite_sent_at = "2026-11-12T09:00:00Z";
     return route.fulfill({ json: { signup: found, mail: state.mail } });
   });
   await page.route(/\/v1\/admin\/waitlist-invites(\?.*)?$/, (route) => {
@@ -354,8 +366,12 @@ async function brain(page: Page, isAdmin = true) {
     if (req.method() === "POST") {
       const { ids } = req.postDataJSON() as { ids: string[] };
       state.invited.push(ids);
-      for (const s of state.signups) if (ids.includes(s.id)) s.approved_at ??= "2026-11-27T09:00:00Z";
-      return route.fulfill({ json: state.inviteAnswer ?? { sent: ids.length, failed: 0, capped: 0, skipped: 0, unsure: 0 } });
+      for (const s of state.signups) {
+        if (!ids.includes(s.id)) continue;
+        s.approved_at ??= "2026-11-27T09:00:00Z";
+        s.invite_sent_at ??= "2026-11-27T09:00:00Z";
+      }
+      return route.fulfill({ json: state.inviteAnswer ?? { sent: ids.length, failed: 0, capped: 0, skipped: 0, unsure: 0, failed_signups: [], unsure_signups: [] } });
     }
     const count = Number(get(route).get("count"));
     const waiting = state.signups.filter((s) => s.verified_at && !s.approved_at).sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -683,7 +699,7 @@ test("the overview shows the totals and links to the pages", async ({ page }) =>
   await expect(card("Teams")).toContainText("300");
   await expect(card("Waitlist")).toContainText("1,200");
   await expect(card("Waitlist")).toContainText("Verified700");
-  await expect(card("Waitlist")).toContainText("Approved30");
+  await expect(card("Waitlist")).toContainText("Invited30");
   await expect(card("Connected accounts")).toContainText("7");
   // The app's own order and names, then a network this build doesn't know by its id.
   await expect(card("Connected accounts").locator("dl > div")).toHaveText(["Bluesky4", "X2", "friendster1"]);
@@ -919,7 +935,7 @@ test("the waitlist shows totals and signups, filtered in ?verified= and searched
   await page.goto("/admin/waitlist");
   await expect(page.getByRole("heading", { name: "Signups" })).toBeVisible();
   const total = page.locator("dl > div");
-  await expect(total).toHaveText(["Total1,200", "Verified700", "Unverified500", "Approved30", "Signed up12"]);
+  await expect(total).toHaveText(["Total1,200", "Verified700", "Unverified500", "Invited30", "Signed up12"]);
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).nth(1)).toContainText(masked.w2);
   await expect(rows(page).nth(1)).toContainText("landing");
@@ -928,11 +944,13 @@ test("the waitlist shows totals and signups, filtered in ?verified= and searched
   await expect(rows(page).nth(1)).toContainText("Ann Lee");
   await expect(rows(page).nth(2)).toContainText("Verified Oct 21, 2026");
   await expect(rows(page).nth(2)).toContainText("Approved Oct 22, 2026");
+  await expect(rows(page).nth(2)).toContainText("Invite sent Oct 22, 2026");
+  await expect(rows(page).nth(0)).not.toContainText("Invite");
   // The table is one page of brain's list; the line under it says what is shown of what matches.
   await expect(main(page).getByText("Showing 1 to 3 of 3")).toBeVisible();
-  // An approved entry has nothing left to approve.
-  expect(await menuOf(page, masked.w1)).toEqual(["Remove"]);
-  expect(await menuOf(page, masked.w3)).toEqual(["Approve (not verified)", "Remove"]);
+  // An approved entry has nothing left to approve, but its invite can be sent again.
+  expect(await menuOf(page, masked.w1)).toEqual(["Resend invite", "Remove"]);
+  expect(await menuOf(page, masked.w3)).toEqual(["Approve and send invite (not verified)", "Remove"]);
 
   const filter = page.getByRole("navigation", { name: "Filter" });
   await filter.getByRole("link", { name: "Verified", exact: true }).click();
@@ -968,7 +986,7 @@ test("an unverified entry's Approve says so, and stale entries can be hidden", a
   await brain(page);
   await page.goto("/admin/waitlist");
   await page.getByRole("button", { name: `Actions for ${masked.w3}` }).click();
-  await expect(page.getByRole("menuitem", { name: "Approve (not verified)" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Approve and send invite (not verified)" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Hide stale entries" }).click();
   await expect(page).toHaveURL("/admin/waitlist?hide_stale=true");
@@ -983,22 +1001,74 @@ test("approve says what happened to the email, for each of brain's three answers
   await page.goto("/admin/waitlist");
   const status = main(page).locator(".waitlist-done");
 
-  await act(page, masked.w3, "Approve (not verified)");
-  await expect(status).toHaveText("Approved ne***@ex***.com. An email telling them they can sign up was sent. This email was not verified.");
+  await act(page, masked.w3, "Approve and send invite (not verified)");
+  await expect(status).toHaveText("Approved ne***@ex***.com and sent the invite email. This email was not verified.");
   await expect(status).toBeFocused();
   // The row changes in place: the badge shows, Approve is gone, the total goes up.
   await expect(rows(page).nth(0)).toContainText("Approved Nov 12, 2026");
-  expect(await menuOf(page, masked.w3)).toEqual(["Remove"]);
-  await expect(page.locator("dl > div").nth(3)).toHaveText("Approved31");
+  await expect(rows(page).nth(0)).toContainText("Invite sent Nov 12, 2026");
+  expect(await menuOf(page, masked.w3)).toEqual(["Resend invite", "Remove"]);
+  await expect(page.locator("dl > div").nth(3)).toHaveText("Invited31");
 
   state.mail = "failed";
-  await act(page, masked.w2, "Approve (not verified)");
+  await act(page, masked.w2, "Approve and send invite (not verified)");
   await expect(status).toHaveText(
-    "Approved n***@ex***.com, so they can sign up, but the email could not be sent. They were not told: let them know another way. This email was not verified.",
+    "Approved n***@ex***.com, so they can sign up, but the invite email could not be sent. Check that email is set up, then choose Resend invite. This email was not verified.",
   );
   await expect(rows(page).nth(1)).toContainText("Approved Nov 12, 2026");
-  await expect(page.locator("dl > div").nth(3)).toHaveText("Approved32");
+  // The row says the invite did not go out, and where to look.
+  await expect(rows(page).nth(1)).toContainText("Invite email not sent");
+  await expect(rows(page).nth(1).getByRole("link", { name: "Email settings" })).toHaveAttribute("href", "/admin/settings/email");
+  await expect(page.locator("dl > div").nth(3)).toHaveText("Invited32");
   expect(state.writes).toEqual(["POST w3/approve", "POST w2/approve"]);
+});
+
+test("an approved entry whose invite email failed says so and sends it again, asking first only when one went out", async ({ page }) => {
+  const state = await brain(page);
+  state.mail = "failed";
+  await page.goto("/admin/waitlist");
+  const status = main(page).locator(".waitlist-done");
+  await act(page, masked.w3, "Approve and send invite (not verified)");
+  await expect(rows(page).nth(0)).toContainText("Invite email not sent");
+  expect(await menuOf(page, masked.w3)).toEqual(["Resend invite", "Remove"]);
+
+  // Still failing: the row keeps saying so, and nothing is asked first.
+  state.resend = "failed";
+  await act(page, masked.w3, "Resend invite");
+  await expect(status).toHaveText("The invite email to ne***@ex***.com could not be sent. Check that email is set up, then choose Resend invite again.");
+  await expect(rows(page).nth(0)).toContainText("Invite email not sent");
+  // Mail works now: it goes out, and the row shows when.
+  state.resend = "sent";
+  await act(page, masked.w3, "Resend invite");
+  await expect(status).toHaveText("Sent the invite email to ne***@ex***.com.");
+  await expect(rows(page).nth(0)).toContainText("Invite sent Nov 20, 2026");
+  await expect(rows(page).nth(0)).not.toContainText("Invite email not sent");
+  expect(state.writes).toEqual(["POST w3/approve", "POST w3/resend-invite", "POST w3/resend-invite"]);
+
+  // One went out: Resend asks first, and Cancel sends nothing.
+  await act(page, masked.w3, "Resend invite");
+  await expect(rows(page).nth(0)).toContainText("Send the invite email to ne***@ex***.com again? They got one on Nov 20, 2026.");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: `Actions for ${masked.w3}` })).toBeFocused();
+  expect(state.writes).toHaveLength(3);
+  await act(page, masked.w3, "Resend invite");
+  await page.getByRole("button", { name: "Yes, resend" }).click();
+  await expect(status).toHaveText("Sent the invite email to ne***@ex***.com.");
+  expect(state.writes).toHaveLength(4);
+});
+
+test("an approved entry with no invite on record says not sent, and the daily limit is told", async ({ page }) => {
+  const state = await brain(page);
+  // w1 was approved and its mail is not on record.
+  state.signups[2].invite_sent_at = null;
+  state.resend = "limit";
+  await page.goto("/admin/waitlist");
+  await expect(rows(page).nth(2)).toContainText("Approved Oct 22, 2026");
+  await expect(rows(page).nth(2)).toContainText("Invite email not sent");
+  await expect(rows(page).nth(2).getByText("Email may not be set up")).toBeVisible();
+  await act(page, masked.w1, "Resend invite");
+  await expect(main(page).getByRole("alert")).toHaveText("The daily limit of invite emails was reached. Try again tomorrow.");
+  await expect(rows(page).nth(2)).toContainText("Invite email not sent");
 });
 
 test("approve tells an entry someone else approved meanwhile, and a missing one", async ({ page }) => {
@@ -1007,18 +1077,18 @@ test("approve tells an entry someone else approved meanwhile, and a missing one"
   await expect(rows(page)).toHaveCount(3);
   // Another admin approved it after this page loaded.
   state.mail = "already_approved";
-  await act(page, masked.w3, "Approve (not verified)");
-  await expect(main(page).locator(".waitlist-done")).toHaveText("ne***@ex***.com was already approved. No new email was sent. This email was not verified.");
+  await act(page, masked.w3, "Approve and send invite (not verified)");
+  await expect(main(page).locator(".waitlist-done")).toHaveText("ne***@ex***.com was already approved. No new invite email was sent. This email was not verified.");
   await expect(rows(page).nth(0)).toContainText("Approved Nov 12, 2026");
-  await expect(page.locator("dl > div").nth(3)).toHaveText("Approved30");
+  await expect(page.locator("dl > div").nth(3)).toHaveText("Invited30");
 
   // Another admin removed it: the page says so, and the row and the total follow.
   state.signups = state.signups.filter((s) => s.id !== "w2");
-  await act(page, masked.w2, "Approve (not verified)");
+  await act(page, masked.w2, "Approve and send invite (not verified)");
   const alert = main(page).getByRole("alert");
   await expect(alert).toHaveText("Someone else already removed that entry. It is gone from the list.");
   await expect(rows(page)).toHaveText([/ne\*\*\*@ex\*\*\*\.com/, /o\*\*\*@ex\*\*\*\.com/]);
-  await expect(page.locator("dl > div")).toHaveText(["Total1,199", "Verified700", "Unverified499", "Approved30", "Signed up12"]);
+  await expect(page.locator("dl > div")).toHaveText(["Total1,199", "Verified700", "Unverified499", "Invited30", "Signed up12"]);
 
   // The same for Remove, here of an approved, verified entry.
   state.signups = state.signups.filter((s) => s.id !== "w1");
@@ -1026,7 +1096,7 @@ test("approve tells an entry someone else approved meanwhile, and a missing one"
   await page.getByRole("button", { name: "Yes, remove" }).click();
   await expect(alert).toHaveText("Someone else already removed that entry. It is gone from the list.");
   await expect(rows(page)).toHaveText([/ne\*\*\*@ex\*\*\*\.com/]);
-  await expect(page.locator("dl > div")).toHaveText(["Total1,198", "Verified699", "Unverified499", "Approved29", "Signed up12"]);
+  await expect(page.locator("dl > div")).toHaveText(["Total1,198", "Verified699", "Unverified499", "Invited29", "Signed up12"]);
 });
 
 test("approve and remove tell an admin whose rights are gone, in the console's words", async ({ page }) => {
@@ -1034,7 +1104,7 @@ test("approve and remove tell an admin whose rights are gone, in the console's w
   await page.goto("/admin/waitlist");
   await expect(rows(page)).toHaveCount(3);
   await page.route(/\/v1\/admin\/waitlist\/[^/]+(\/approve)?$/, (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
-  await act(page, masked.w3, "Approve (not verified)");
+  await act(page, masked.w3, "Approve and send invite (not verified)");
   await expect(main(page).getByRole("alert")).toHaveText("You don't have access to the admin panel.");
   await act(page, masked.w2, "Remove");
   await page.getByRole("button", { name: "Yes, remove" }).click();
@@ -1068,7 +1138,7 @@ test("remove asks first, warns about an approval, and drops the row", async ({ p
   await expect(main(page).locator(".waitlist-done")).toBeFocused();
   await expect(rows(page)).toHaveCount(2);
   await expect(main(page).getByText("o***@ex***.com", { exact: true })).toHaveCount(0);
-  await expect(page.locator("dl > div")).toHaveText(["Total1,199", "Verified699", "Unverified500", "Approved29", "Signed up12"]);
+  await expect(page.locator("dl > div")).toHaveText(["Total1,199", "Verified699", "Unverified500", "Invited29", "Signed up12"]);
   expect(state.writes).toEqual(["DELETE w1"]);
 });
 
@@ -1271,7 +1341,7 @@ test("the row actions menu opens with the keyboard, moves with the arrows and cl
   await actions.focus();
   await page.keyboard.press("Enter");
   await expect(actions).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("menuitem", { name: "Approve (not verified)" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Approve and send invite (not verified)" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -1288,10 +1358,12 @@ test("the row actions menu opens with the keyboard, moves with the arrows and cl
   await expect(page.getByRole("button", { name: "Yes, remove" })).toBeFocused();
 });
 
-test("the waitlist says what Approve does", async ({ page }) => {
+test("the waitlist says what Approve and send invite does", async ({ page }) => {
   await brain(page);
   await page.goto("/admin/waitlist");
-  await expect(main(page)).toContainText("Approve lets one person sign up, whatever the sign-up setting says, and emails them how to start. The box above does the same for the oldest verified signups in one batch.");
+  await expect(main(page)).toContainText(
+    "Approve and send invite lets one person sign up, whatever the sign-up setting says, and emails them how to start. Resend invite sends that email again. The box above does the same for the oldest verified signups in one batch. Everyone approved counts as Invited.",
+  );
 });
 
 test("sign-up settings: shows the current rules and saves a domain list", async ({ page }) => {
@@ -1433,6 +1505,45 @@ test("a failed load says so on each page", async ({ page }) => {
   }
 });
 
+test("the invite notice, the resend question and the batch panel fit a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const state = await brain(page);
+  // w1 was approved with no invite on record; w6 got its invite; w4 waits.
+  state.signups[2].invite_sent_at = null;
+  state.signups.push(
+    signup("w4", "first@example.com", "2026-10-01T10:00:00Z", "2026-10-01T12:00:00Z"),
+    signup("w6", "sixth@example.com", "2026-10-02T10:00:00Z", "2026-10-02T12:00:00Z", "2026-10-03T08:00:00Z"),
+  );
+  state.inviteAnswer = { sent: 0, failed: 1, capped: 0, skipped: 0, unsure: 0, failed_signups: [state.signups[3]], unsure_signups: [] };
+  await page.goto("/admin/waitlist");
+  await expect(rows(page).nth(2)).toContainText("Invite email not sent");
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  expect(await fits()).toBe(true);
+
+  // A sent invite asks before it goes again: the question and its buttons are on the screen, and the page does not widen.
+  await act(page, "si***@ex***.com", "Resend invite");
+  const yes = page.getByRole("button", { name: "Yes, resend" });
+  await expect(yes).toBeVisible();
+  await expect(yes).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Cancel" })).toBeInViewport();
+  expect(await fits()).toBe(true);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  const batch = main(page).getByRole("region", { name: "Invite from the waitlist" });
+  await batch.getByRole("button", { name: "Preview" }).click();
+  await batch.getByRole("button", { name: "Invite 1 person" }).click();
+  const panel = main(page).getByRole("region", { name: "Invite emails that did not go out" });
+  await expect(panel).toBeVisible();
+  const box = (await panel.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  for (const b of await panel.getByRole("button").all()) {
+    const r = (await b.boundingBox())!;
+    expect(r.x + r.width).toBeLessThanOrEqual(390);
+  }
+  expect(await fits()).toBe(true);
+});
+
 test("the tables scroll sideways at phone width instead of widening the page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await brain(page);
@@ -1494,7 +1605,7 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
   await card.getByRole("button", { name: "Preview" }).click();
   await card.getByRole("button", { name: "Invite 1 person" }).click();
   await expect(main(page).locator(".waitlist-done")).toHaveText(
-    "Invited 1 person. 4 had been invited already, so no second email went out. 3 must wait: the daily limit of invite emails was reached. Invite them tomorrow. 5 may not have got the email (the mail service did not answer in time). They are invited and will not be emailed again: let them know another way. 2 could not be emailed, so they are not invited yet. Try them again later.",
+    "Invited 1 person. 4 had been invited already, so no second email went out. 3 must wait: the daily limit of invite emails was reached. Invite them tomorrow. 5 may not have got the invite email (the mail service did not answer in time). They are approved and will not be emailed again unless you choose Resend invite. 2 could not be emailed, so they are not invited yet. Check that email is set up, then try them again.",
   );
 
   await page.unroute(/\/v1\/admin\/waitlist-invites(\?.*)?$/);
@@ -1512,6 +1623,39 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
   await confirmYou.getByRole("button", { name: "Cancel" }).click();
   await expect(confirmYou).toHaveCount(0);
   await expect(main(page).getByRole("alert")).toContainText("You did not confirm it is you");
+});
+
+test("a batch names whose invite email did not go out, invites them again and resends the unsure ones", async ({ page }) => {
+  const state = await brain(page);
+  state.signups.push(signup("w4", "first@example.com", "2026-10-01T10:00:00Z", "2026-10-01T12:00:00Z"), signup("w5", "second@example.com", "2026-10-02T10:00:00Z", "2026-10-03T08:00:00Z"));
+  await page.goto("/admin/waitlist");
+  const batch = main(page).getByRole("region", { name: "Invite from the waitlist" });
+  const panel = main(page).getByRole("region", { name: "Invite emails that did not go out" });
+  await expect(panel).toHaveCount(0);
+  const [w4, w5] = [state.signups[3], state.signups[4]];
+  state.inviteAnswer = { sent: 0, failed: 1, capped: 0, skipped: 0, unsure: 1, failed_signups: [w4], unsure_signups: [{ ...w5, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null }] };
+  await batch.getByLabel("How many").fill("2");
+  await batch.getByRole("button", { name: "Preview" }).click();
+  await batch.getByRole("button", { name: "Invite 2 people" }).click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Email settings" })).toHaveAttribute("href", "/admin/settings/email");
+  await expect(panel).toContainText("fi***@ex***.com");
+  await expect(panel).toContainText("se***@ex***.com");
+  await expect(panel).not.toContainText("first@example.com");
+
+  // The unsure one is resent from here: once it went out it leaves the panel.
+  state.resend = "sent";
+  await panel.getByRole("button", { name: "Resend invite to se***@ex***.com" }).click();
+  await expect(main(page).locator(".waitlist-done")).toHaveText("Sent the invite email to se***@ex***.com.");
+  await expect(panel).not.toContainText("se***@ex***.com");
+  expect(state.writes).toContain("POST w5/resend-invite");
+
+  // The failed one is invited again, by id, and the panel is gone once everything went out.
+  state.inviteAnswer = null;
+  await panel.getByRole("button", { name: "Invite 1 person again" }).click();
+  await expect(main(page).locator(".waitlist-done")).toHaveText("Invited 1 person.");
+  expect(state.invited.at(-1)).toEqual(["w4"]);
+  await expect(panel).toHaveCount(0);
 });
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });

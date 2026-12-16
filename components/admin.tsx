@@ -11,6 +11,7 @@ import {
   getOverview,
   inviteSignups,
   invitedText,
+  inviteState,
   listWaitlist,
   MAX_INVITES,
   nextPage,
@@ -19,9 +20,12 @@ import {
   previewInvites,
   previewNote,
   type InvitePreview,
+  type Invited,
   parseVerified,
   previousPage,
   removeSignup,
+  resendInvite,
+  resendText,
   showing,
   waitlistQuery,
   type Signup,
@@ -40,6 +44,8 @@ export const td = "px-4 py-2.5";
 const overrides = {
   forbidden: "You don't have access to the admin panel.",
   not_found: "Someone else already removed that entry. It is gone from the list.",
+  // Only a resend can be refused for this: a batch counts what the day's limit left out as `capped`.
+  rate_limited: "The daily limit of invite emails was reached. Try again tomorrow.",
 };
 const filters: { value: Verified; label: string }[] = [
   { value: null, label: "All" },
@@ -130,6 +136,10 @@ export function Admin() {
   const [howMany, setHowMany] = useState("10");
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  // The row asked "send it again?" because its invite email went out already.
+  const [resending, setResending] = useState<string | null>(null);
+  // The last batch's answer, while some of its mails did not go out.
+  const [batch, setBatch] = useState<Invited | null>(null);
   // Whose address is shown in full: by id, per page (see `useReveal`).
   const { isShown, toggle } = useReveal(key);
   const action = useAction();
@@ -165,6 +175,7 @@ export function Admin() {
   // The entry is gone, removed here or by another admin: the row and the totals follow.
   const drop = (s: Signup) => {
     setRemoving(null);
+    setResending(null);
     change((w) => ({ total: w.total - 1, verified: w.verified - (s.verified_at ? 1 : 0), matched: w.matched - 1, signups: w.signups.filter((x) => x.id !== s.id) }));
     if (s.approved_at) bump(-1);
     // The next page's first row now belongs on this one, and the page links count from the new total.
@@ -183,6 +194,16 @@ export function Admin() {
     });
   }
 
+  function onResend(s: Signup) {
+    setResending(null);
+    action.run(`resend:${s.id}`, () => resendInvite(s.id).then((r) => orGone(s, r)), (r) => {
+      change((w) => ({ ...w, signups: w.signups.map((x) => (x.id === s.id ? r.signup : x)) }));
+      // Whoever the batch answer named is settled once their mail went out.
+      if (r.mail === "sent") setBatch((b) => b && { ...b, unsure_signups: b.unsure_signups.filter((x) => x.id !== s.id) });
+      return resendText(r, who(s));
+    });
+  }
+
   function onPreview() {
     const count = Math.min(MAX_INVITES, Math.max(1, Math.floor(Number(howMany)) || 1));
     setHowMany(String(count));
@@ -193,17 +214,20 @@ export function Admin() {
     });
   }
 
-  function onInvite(p: InvitePreview) {
+  function onInvite(ids: string[]) {
     action.run(
       "invite",
       async () => {
-        const r = await inviteSignups(p.selected.map((s) => s.id));
+        const r = await inviteSignups(ids);
         // Whatever the answer, some of them may be invited by now (a timeout does not stop brain): read the totals again and drop the preview.
         setPreview(null);
         setReload((n) => n + 1);
         return r;
       },
-      invitedText,
+      (r) => {
+        setBatch(r.failed_signups.length + r.unsure_signups.length > 0 ? r : null);
+        return invitedText(r);
+      },
     );
   }
 
@@ -219,6 +243,10 @@ export function Admin() {
   // Cancel unmounts the focused button; put focus back on the row's Actions button.
   const cancelRemove = (id: string) => {
     flushSync(() => setRemoving(null));
+    document.getElementById(`actions-${id}`)?.focus();
+  };
+  const cancelResend = (id: string) => {
+    flushSync(() => setResending(null));
     document.getElementById(`actions-${id}`)?.focus();
   };
 
@@ -238,7 +266,7 @@ export function Admin() {
               ["Total", data?.total],
               ["Verified", data?.verified],
               ["Unverified", data && data.total - data.verified],
-              ["Approved", approved],
+              ["Invited", approved],
               ["Signed up", signedUp],
             ].map(([label, n]) => (
               <div key={label} className="card grid gap-1 p-4">
@@ -294,7 +322,7 @@ export function Admin() {
                   ))}
                 </ol>
                 <div className="flex gap-3">
-                  <button type="button" className="btn btn-primary btn-sm" disabled={action.busy !== null} onClick={() => onInvite(preview)}>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={action.busy !== null} onClick={() => onInvite(preview.selected.map((s) => s.id))}>
                     {action.busy === "invite" ? "Inviting..." : `Invite ${preview.selected.length} ${preview.selected.length === 1 ? "person" : "people"}`}
                   </button>
                   <button type="button" className={linkButton} disabled={action.busy !== null} onClick={() => setPreview(null)}>
@@ -309,6 +337,56 @@ export function Admin() {
               </p>
             )}
           </section>
+          {batch && batch.failed_signups.length + batch.unsure_signups.length > 0 && (
+            <section aria-labelledby="not-emailed-heading" className="card grid gap-3 p-4">
+              <h3 id="not-emailed-heading" className="font-bold">
+                Invite emails that did not go out
+              </h3>
+              <p className="text-sm text-ink-soft">
+                Email may not be set up: check{" "}
+                <Link href="/admin/settings/email" className={linkButton}>
+                  Email settings
+                </Link>{" "}
+                first.
+              </p>
+              {batch.failed_signups.length > 0 && (
+                <div className="grid gap-2">
+                  <p>
+                    {batch.failed_signups.length} could not be emailed, so they are not invited yet:
+                  </p>
+                  <ul className="list-disc pl-6 text-sm">
+                    {batch.failed_signups.map((s) => (
+                      <li key={s.id}>
+                        <MaskedEmail email={s.email} shown={isShown(s.id)} onToggle={() => toggle(s.id)} />
+                      </li>
+                    ))}
+                  </ul>
+                  <div>
+                    <button type="button" className="btn btn-primary btn-sm" disabled={action.busy !== null} onClick={() => onInvite(batch.failed_signups.map((s) => s.id))}>
+                      {action.busy === "invite" ? "Inviting..." : `Invite ${batch.failed_signups.length} ${batch.failed_signups.length === 1 ? "person" : "people"} again`}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {batch.unsure_signups.length > 0 && (
+                <div className="grid gap-2">
+                  <p>
+                    {batch.unsure_signups.length} may not have got the email (the mail service did not answer in time). They are approved and can sign up:
+                  </p>
+                  <ul className="grid gap-1 text-sm">
+                    {batch.unsure_signups.map((s) => (
+                      <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <MaskedEmail email={s.email} shown={isShown(s.id)} onToggle={() => toggle(s.id)} />
+                        <button type="button" className={linkButton} aria-label={`Resend invite to ${who(s)}`} disabled={action.busy !== null} onClick={() => onResend(s)}>
+                          {action.busy === `resend:${s.id}` ? "Sending invite..." : "Resend invite"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <nav aria-label="Filter" className="flex gap-1 rounded-full bg-ink/5 p-1">
               {filters.map((f) => (
@@ -331,7 +409,7 @@ export function Admin() {
             {hideStale ? "Leaving out unverified signups older than 30 days." : "Stale means not verified after 30 days."}
           </p>
           <p className="text-sm text-ink-soft">
-            Approve lets one person sign up, whatever the sign-up setting says, and emails them how to start. The box above does the same for the oldest verified signups in one batch.
+            Approve and send invite lets one person sign up, whatever the sign-up setting says, and emails them how to start. Resend invite sends that email again. The box above does the same for the oldest verified signups in one batch. Everyone approved counts as Invited.
           </p>
           {!data ? (
             <p role="status" className="text-ink-soft">
@@ -372,7 +450,26 @@ export function Admin() {
                               Approved {day(s.approved_at)}
                             </span>
                           )}
+                          {inviteState(s) === "sent" && s.invite_sent_at && (
+                            <span className="badge tone" data-status="sent">
+                              Invite sent {day(s.invite_sent_at)}
+                            </span>
+                          )}
+                          {inviteState(s) === "unsent" && (
+                            <span className="badge tone" data-status="failed">
+                              Invite email not sent
+                            </span>
+                          )}
                         </span>
+                        {inviteState(s) === "unsent" && (
+                          <p className="mt-1 max-w-xs whitespace-normal text-xs text-ink-soft">
+                            Email may not be set up: check{" "}
+                            <Link href="/admin/settings/email" className={linkButton}>
+                              Email settings
+                            </Link>
+                            , then choose Resend invite.
+                          </p>
+                        )}
                       </td>
                       <td className={td}>
                         {removing === s.id ? (
@@ -395,15 +492,42 @@ export function Admin() {
                               Cancel
                             </button>
                           </div>
+                        ) : resending === s.id ? (
+                          <div className="flex min-w-64 flex-wrap items-center gap-x-4 gap-y-1">
+                            <p id={`resend-q-${s.id}`} className="basis-full">
+                              Send the invite email to {who(s)} again? They got one on {s.invite_sent_at ? day(s.invite_sent_at) : "an earlier day"}.
+                            </p>
+                            <button type="button" autoFocus className={linkButton} aria-describedby={`resend-q-${s.id}`} disabled={action.busy !== null} onClick={() => onResend(s)}>
+                              Yes, resend
+                            </button>
+                            <button type="button" className={linkButton} disabled={action.busy !== null} onClick={() => cancelResend(s.id)}>
+                              Cancel
+                            </button>
+                          </div>
                         ) : (
                           <ActionsMenu
                             id={`actions-${s.id}`}
                             label={`Actions for ${who(s)}`}
-                            text={action.busy === `approve:${s.id}` ? "Approving..." : action.busy === `remove:${s.id}` ? "Removing..." : "Actions"}
+                            text={
+                              action.busy === `approve:${s.id}` || action.busy === `resend:${s.id}`
+                                ? "Sending invite..."
+                                : action.busy === `remove:${s.id}`
+                                  ? "Removing..."
+                                  : "Actions"
+                            }
                             actions={[
-                              ...(s.approved_at
-                                ? []
-                                : [{ label: s.verified_at ? "Approve" : "Approve (not verified)", disabled: action.busy !== null, onSelect: () => onApprove(s) }]),
+                              s.approved_at
+                                ? {
+                                    label: "Resend invite",
+                                    disabled: action.busy !== null,
+                                    // Sent once already: ask first, so one click cannot mail the same person twice. Not sent: just send it.
+                                    onSelect: () => (inviteState(s) === "sent" ? setResending(s.id) : onResend(s)),
+                                  }
+                                : {
+                                    label: s.verified_at ? "Approve and send invite" : "Approve and send invite (not verified)",
+                                    disabled: action.busy !== null,
+                                    onSelect: () => onApprove(s),
+                                  },
                               { label: "Remove", disabled: action.busy !== null, onSelect: () => setRemoving(s.id) },
                             ]}
                           />

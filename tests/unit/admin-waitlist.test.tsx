@@ -29,6 +29,7 @@ const api = vi.hoisted(() => ({
   listWaitlist: vi.fn(),
   getOverview: vi.fn(),
   approveSignup: vi.fn(),
+  resendInvite: vi.fn(),
   removeSignup: vi.fn(),
   previewInvites: vi.fn(),
   inviteSignups: vi.fn(),
@@ -45,8 +46,14 @@ const signup = (n: number, over: Partial<Signup> = {}): Signup => ({
   created_at: "2026-11-01T09:00:00Z",
   verified_at: "2026-11-02T09:00:00Z",
   approved_at: null,
+  invite_sent_at: null,
   ...over,
 });
+const APPROVED = "2026-12-01T00:00:00Z";
+// Approved, and the invite mail went out the same day.
+const invited = (n: number, over: Partial<Signup> = {}) => signup(n, { approved_at: APPROVED, invite_sent_at: APPROVED, ...over });
+// Approved, but the invite mail did not go out.
+const unsent = (n: number, over: Partial<Signup> = {}) => signup(n, { approved_at: APPROVED, invite_sent_at: null, ...over });
 const EMAILS = [1, 2, 3].map((n) => signup(n).email);
 const page = (signups: Signup[], matched = signups.length): Waitlist => ({ total: 120, verified: 80, matched, signups });
 const on = (path = "") => {
@@ -181,9 +188,9 @@ describe("the waitlist hides emails until the eye is clicked", () => {
     await shown();
     fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Approve" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Approve and send invite" }));
     });
-    expect(await screen.findByText("Approved ha***@gm***.com. An email telling them they can sign up was sent.")).toBeTruthy();
+    expect(await screen.findByText("Approved ha***@gm***.com and sent the invite email.")).toBeTruthy();
     expect(leaks()).toEqual([]);
   });
 
@@ -343,23 +350,23 @@ describe("the waitlist pages", () => {
 });
 
 describe("the row actions menu", () => {
-  it("holds Approve and Remove, with no other button left in the row", async () => {
+  it("holds Approve and send invite and Remove, with no other button left in the row", async () => {
     await shown();
     const r = row("ha***@gm***.com");
     expect(within(r).queryByRole("button", { name: /^Approve/ })).toBeNull();
     expect(within(r).queryByRole("button", { name: /^Remove/ })).toBeNull();
     fireEvent.click(within(r).getByRole("button", { name: "Actions for ha***@gm***.com" }));
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Approve", "Remove"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Approve and send invite", "Remove"]);
   });
 
-  it("offers only Remove for an approved signup, and says when Approve is for an unverified one", async () => {
-    api.listWaitlist.mockResolvedValue(page([signup(1, { approved_at: "2026-12-01T00:00:00Z" }), signup(2, { verified_at: null })]));
+  it("offers Resend invite and Remove for an approved signup, and says when Approve is for an unverified one", async () => {
+    api.listWaitlist.mockResolvedValue(page([invited(1), signup(2, { verified_at: null })]));
     await shown();
     fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Remove"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Resend invite", "Remove"]);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Actions for je***@fa***.org" }));
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Approve (not verified)", "Remove"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Approve and send invite (not verified)", "Remove"]);
   });
 
   it("approves from the menu, and shows it is working while it waits", async () => {
@@ -368,15 +375,15 @@ describe("the row actions menu", () => {
     await shown();
     fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Approve" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Approve and send invite" }));
     });
     expect(api.approveSignup).toHaveBeenCalledWith("w1");
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }).textContent).toBe("Approving...");
-    await act(async () => finish({ signup: signup(1, { approved_at: "2026-12-01T00:00:00Z" }), mail: "sent" }));
+    expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }).textContent).toBe("Sending invite...");
+    await act(async () => finish({ signup: invited(1), mail: "sent" }));
     expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }).textContent).toBe("Actions");
     fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Remove"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Resend invite", "Remove"]);
   });
 
   it("asks before it removes: the menu item only opens the question, and Cancel puts the focus back on Actions", async () => {
@@ -414,9 +421,178 @@ describe("the row actions menu", () => {
     await waitFor(() => expect(screen.queryByText("ha***@gm***.com")).toBeNull());
   });
 
-  it("explains Approve in plain words next to the table", async () => {
+  it("explains Approve and send invite in plain words next to the table", async () => {
     await shown();
-    expect(screen.getByText(/Approve lets one person sign up, whatever the sign-up setting says, and emails them how to start\./)).toBeTruthy();
+    expect(screen.getByText(/Approve and send invite lets one person sign up, whatever the sign-up setting says, and emails them how to start\./)).toBeTruthy();
+    expect(screen.getByText(/Resend invite sends that email again\./)).toBeTruthy();
     expect(screen.getByText(/The box above does the same for the oldest verified signups in one batch\./)).toBeTruthy();
+  });
+
+  it("counts the approved as Invited, since approving sends the invite", async () => {
+    await shown();
+    expect(screen.getByText("Invited").nextElementSibling?.textContent).toBe("4");
+    expect(screen.queryByText("Approved")).toBeNull();
+  });
+});
+
+describe("the invite mail of an approved signup", () => {
+  it("says when the invite went out, and that a waiting signup has no invite yet", async () => {
+    api.listWaitlist.mockResolvedValue(page([invited(1), signup(2)]));
+    await shown();
+    const sent = within(row("ha***@gm***.com"));
+    expect(sent.getByText(/^Approved /)).toBeTruthy();
+    const badge = sent.getByText(/^Invite sent /);
+    expect(badge.getAttribute("data-status")).toBe("sent");
+    expect(sent.queryByText(/Invite email not sent/)).toBeNull();
+    const waiting = within(row("je***@fa***.org"));
+    expect(waiting.queryByText(/Invite sent/)).toBeNull();
+    expect(waiting.queryByText(/Invite email not sent/)).toBeNull();
+  });
+
+  it("says plainly that the invite email was not sent, with where to look", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsent(1)]));
+    await shown();
+    const r = within(row("ha***@gm***.com"));
+    expect(r.getByText("Invite email not sent").getAttribute("data-status")).toBe("failed");
+    expect(r.queryByText(/^Invite sent/)).toBeNull();
+    expect(r.getByText(/Email may not be set up/)).toBeTruthy();
+    expect(r.getByRole("link", { name: "Email settings" }).getAttribute("href")).toBe("/admin/settings/email");
+    expect(r.getByText(/then choose Resend invite/)).toBeTruthy();
+  });
+
+  it("resends at once when the invite never went out, with no question", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsent(1)]));
+    let finish: (r: unknown) => void = () => {};
+    api.resendInvite.mockReturnValue(new Promise((r) => (finish = r)));
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    });
+    expect(api.resendInvite).toHaveBeenCalledWith("w1");
+    expect(screen.queryByText(/Send the invite email to/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }).textContent).toBe("Sending invite...");
+    await act(async () => finish({ signup: invited(1, { invite_sent_at: "2026-12-02T00:00:00Z" }), mail: "sent" }));
+    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    // The row now says it went out, and the notice is gone.
+    const r = within(row("ha***@gm***.com"));
+    expect(r.getByText(/^Invite sent /)).toBeTruthy();
+    expect(r.queryByText("Invite email not sent")).toBeNull();
+    expect(leaks()).toEqual([]);
+  });
+
+  it("keeps saying not sent when the resend fails too, and says so", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsent(1)]));
+    api.resendInvite.mockResolvedValue({ signup: unsent(1), mail: "failed" });
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    });
+    expect(await screen.findByText(/The invite email to ha\*\*\*@gm\*\*\*\.com could not be sent/)).toBeTruthy();
+    expect(within(row("ha***@gm***.com")).getByText("Invite email not sent")).toBeTruthy();
+  });
+
+  it("asks before it sends a second invite to someone who got one, and Cancel sends nothing", async () => {
+    api.listWaitlist.mockResolvedValue(page([invited(1)]));
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    expect(api.resendInvite).not.toHaveBeenCalled();
+    expect(screen.getByText(/Send the invite email to ha\*\*\*@gm\*\*\*\.com again\? They got one on /)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Yes, resend" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.resendInvite).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Yes, resend" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    expect(leaks()).toEqual([]);
+  });
+
+  it("resends after the question is answered yes, and updates the time", async () => {
+    api.listWaitlist.mockResolvedValue(page([invited(1)]));
+    api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_sent_at: "2026-12-05T00:00:00Z" }), mail: "sent" });
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Yes, resend" }));
+    });
+    expect(api.resendInvite).toHaveBeenCalledWith("w1");
+    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Yes, resend" })).toBeNull();
+    expect(within(row("ha***@gm***.com")).getByText(new RegExp(`^Invite sent ${new Date("2026-12-05T00:00:00Z").toLocaleDateString(undefined, { dateStyle: "medium" })}`))).toBeTruthy();
+  });
+
+  it("says when the daily limit of invite emails is used up", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsent(1)]));
+    api.resendInvite.mockResolvedValue("rate_limited");
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    });
+    expect(await screen.findByText("The daily limit of invite emails was reached. Try again tomorrow.")).toBeTruthy();
+  });
+
+  it("drops the row when the signup is gone", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsent(1), signup(2)]));
+    api.resendInvite.mockResolvedValue("not_found");
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    // What brain answers when the page is read again after the row went.
+    api.listWaitlist.mockResolvedValue(page([signup(2)]));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    });
+    await waitFor(() => expect(screen.queryByText("ha***@gm***.com")).toBeNull());
+  });
+});
+
+describe("a batch of invites that did not all go out", () => {
+  const counts = { sent: 0, failed: 0, capped: 0, skipped: 0, unsure: 0 };
+  async function invite(answer: object) {
+    api.previewInvites.mockResolvedValue({ eligible: 3, left_today: 90, selected: [signup(1), signup(2)] });
+    api.inviteSignups.mockResolvedValue({ ...counts, failed_signups: [], unsure_signups: [], ...answer });
+    await shown();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Invite 2 people" }));
+    });
+  }
+
+  it("lists who was not emailed, masked, and invites them again by id", async () => {
+    await invite({ failed: 2, failed_signups: [signup(1), signup(2)] });
+    const panel = await screen.findByRole("region", { name: "Invite emails that did not go out" });
+    expect(within(panel).getByText("ha***@gm***.com")).toBeTruthy();
+    expect(within(panel).getByText("je***@fa***.org")).toBeTruthy();
+    expect(within(panel).getByRole("link", { name: "Email settings" }).getAttribute("href")).toBe("/admin/settings/email");
+    expect(leaks()).toEqual([]);
+    api.inviteSignups.mockResolvedValue({ ...counts, sent: 2, failed_signups: [], unsure_signups: [] });
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole("button", { name: "Invite 2 people again" }));
+    });
+    expect(api.inviteSignups).toHaveBeenLastCalledWith(["w1", "w2"]);
+    expect(await screen.findByText("Invited 2 people.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Invite emails that did not go out" })).toBeNull();
+  });
+
+  it("offers a resend for each one the mail service did not confirm", async () => {
+    await invite({ unsure: 1, unsure_signups: [unsent(1)] });
+    const panel = await screen.findByRole("region", { name: "Invite emails that did not go out" });
+    api.resendInvite.mockResolvedValue({ signup: invited(1), mail: "sent" });
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to ha***@gm***.com" }));
+    });
+    expect(api.resendInvite).toHaveBeenCalledWith("w1");
+    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Invite emails that did not go out" })).toBeNull();
+  });
+
+  it("shows no such panel when every mail went out", async () => {
+    await invite({ sent: 2 });
+    expect(await screen.findByText("Invited 2 people.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Invite emails that did not go out" })).toBeNull();
   });
 });

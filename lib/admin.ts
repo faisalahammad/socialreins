@@ -10,9 +10,18 @@ export type Signup = {
   name?: string | null;
   created_at: string;
   verified_at: string | null;
-  // Set when an admin approved the email: it may sign up whatever the sign-up rules say.
+  // Set when an admin approved the email (Approve and send invite): it may sign up whatever the sign-up rules say.
   approved_at: string | null;
+  // When the invite email last went out. Empty on an approved signup means it did not (mail not set up, a failure, no answer in time): Resend invite sends it.
+  invite_sent_at: string | null;
 };
+// What the invite email of a signup is: null while it is not approved, "sent" once the mail went out, "unsent" when it is approved and no mail is known to have gone out.
+export type InviteState = "sent" | "unsent";
+export function inviteState(s: Pick<Signup, "approved_at" | "invite_sent_at">): InviteState | null {
+  if (!s.approved_at) return null;
+  // An answer from before brain had the field (undefined) is taken as sent: nobody can say otherwise.
+  return s.invite_sent_at === null ? "unsent" : "sent";
+}
 export type Waitlist = { total: number; verified: number; matched: number; signups: Signup[] };
 // null lists everyone; true or false only confirmed or unconfirmed signups.
 export type Verified = boolean | null;
@@ -43,8 +52,11 @@ export function listWaitlist(verified: Verified, q = "", hideStale = false, page
 }
 
 // `mail` says what happened to the "you can sign up now" email; the approval holds either way.
+// `mail`: "sent" the invite email went out now; "failed" it did not (the approval stands, Resend invite sends it again); "already_approved" (approve only) nothing was sent now.
 export type Approval = { signup: Signup; mail: "sent" | "failed" | "already_approved" };
 export const approveSignup = (id: string) => api<Approval>(`/v1/admin/waitlist/${encodeURIComponent(id)}/approve`, "POST");
+// Sends the invite email to an approved signup again, whether or not one went out before. 404 not_found: the entry is gone; 429: the day's invite emails are used up; 422: not approved.
+export const resendInvite = (id: string) => api<Approval>(`/v1/admin/waitlist/${encodeURIComponent(id)}/resend-invite`, "POST");
 // Removing an approved entry takes its approval away.
 export const removeSignup = (id: string) => api(`/v1/admin/waitlist/${encodeURIComponent(id)}`, "DELETE");
 
@@ -63,24 +75,34 @@ export function previewNote({ eligible, left_today }: InvitePreview): string | n
   return null;
 }
 // Needs a sign-in from the last 10 minutes. Nobody is mailed twice: `skipped` were invited already (or not verified), `capped` waited for the daily cap, `failed` had no mail sent; none of the last two is approved. `unsure`: the mail provider timed out, so the mail may have gone out; they stay approved and are not mailed again.
-export type Invited = { sent: number; failed: number; capped: number; skipped: number; unsure: number };
-export const inviteSignups = (ids: string[]) => api<Invited>("/v1/admin/waitlist-invites", "POST", { ids }, INVITE_TIMEOUT_MS);
+// `failed_signups` and `unsure_signups` name them: the first are not approved (invite them again), the second are approved with no invite email on record (Resend invite).
+export type Invited = { sent: number; failed: number; capped: number; skipped: number; unsure: number; failed_signups: Signup[]; unsure_signups: Signup[] };
+export async function inviteSignups(ids: string[]) {
+  const r = await api<Invited>("/v1/admin/waitlist-invites", "POST", { ids }, INVITE_TIMEOUT_MS);
+  // A brain from before the two lists answers without them.
+  return typeof r === "string" ? r : { ...r, failed_signups: r.failed_signups ?? [], unsure_signups: r.unsure_signups ?? [] };
+}
 
-export function invitedText({ sent, failed, capped, skipped, unsure }: Invited) {
+export function invitedText({ sent, failed, capped, skipped, unsure }: Omit<Invited, "failed_signups" | "unsure_signups">) {
   const parts = [`Invited ${sent} ${sent === 1 ? "person" : "people"}.`];
   if (skipped) parts.push(`${skipped} had been invited already, so no second email went out.`);
   if (capped) parts.push(`${capped} must wait: the daily limit of invite emails was reached. Invite them tomorrow.`);
-  if (unsure) parts.push(`${unsure} may not have got the email (the mail service did not answer in time). They are invited and will not be emailed again: let them know another way.`);
-  if (failed) parts.push(`${failed} could not be emailed, so they are not invited yet. Try them again later.`);
+  if (unsure) parts.push(`${unsure} may not have got the invite email (the mail service did not answer in time). They are approved and will not be emailed again unless you choose Resend invite.`);
+  if (failed) parts.push(`${failed} could not be emailed, so they are not invited yet. Check that email is set up, then try them again.`);
   return parts.join(" ");
 }
 
 // `who` is how the person is named in the words: the address by default, or the masked one while it is hidden on screen.
 export function approvalText({ signup, mail }: Approval, who = signup.email) {
   const unverified = signup.verified_at ? "" : " This email was not verified.";
-  if (mail === "sent") return `Approved ${who}. An email telling them they can sign up was sent.${unverified}`;
-  if (mail === "already_approved") return `${who} was already approved. No new email was sent.${unverified}`;
-  return `Approved ${who}, so they can sign up, but the email could not be sent. They were not told: let them know another way.${unverified}`;
+  if (mail === "sent") return `Approved ${who} and sent the invite email.${unverified}`;
+  if (mail === "already_approved") return `${who} was already approved. No new invite email was sent.${unverified}`;
+  return `Approved ${who}, so they can sign up, but the invite email could not be sent. Check that email is set up, then choose Resend invite.${unverified}`;
+}
+
+export function resendText({ signup, mail }: Approval, who = signup.email) {
+  if (mail === "sent") return `Sent the invite email to ${who}.`;
+  return `The invite email to ${who} could not be sent. Check that email is set up, then choose Resend invite again.`;
 }
 
 export type PageReport = {
