@@ -416,7 +416,7 @@ export function FlowEditor({
                                   </div>
                                 </details>
                                 {payloadOk(b.payload) && b.label.trim() && (
-                                  <Link href={followUp(b.payload)} target="_blank" className="justify-self-start text-sm font-bold underline decoration-signal decoration-2 underline-offset-4">
+                                  <Link href={followUp(b.payload)} target="_blank" rel="noopener noreferrer" className="justify-self-start text-sm font-bold underline decoration-signal decoration-2 underline-offset-4">
                                     When clicked: create a follow-up automation
                                     <span className="sr-only">
                                       {" "}
