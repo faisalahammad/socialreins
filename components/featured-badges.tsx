@@ -1,5 +1,7 @@
+import { type Badge, FeaturedBadgeLink } from "@/components/featured-badge-link";
+
 // Directory badges the listings ask for, hotlinked so each site can verify them. Keep the img src and href as the directory gave them.
-type Badge = { href: string; src: string; alt: string; w: number; h: number; token?: string; title?: string; rel?: string };
+// A badge whose image the directory refuses to serve to other sites hides itself (featured-badge-link.tsx).
 const badges: Badge[] = [
   { href: "https://twelve.tools", src: "https://twelve.tools/badge0-white.svg", alt: "Featured on Twelve Tools", w: 148, h: 40 },
   {
@@ -67,20 +69,7 @@ function Group({ copy }: { copy?: boolean }) {
   return (
     <div className="featured-group" aria-hidden={copy || undefined}>
       {badges.map((b) => (
-        <a
-          key={b.href}
-          href={b.href}
-          target="_blank"
-          rel={b.rel ?? "noopener"}
-          title={b.title}
-          data-s4b-token={b.token}
-          data-s4b-theme={b.token ? "dark" : undefined}
-          tabIndex={copy ? -1 : undefined}
-          className="featured-badge"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={b.src} alt={b.alt} width={b.w || undefined} height={b.h} loading="lazy" decoding="async" />
-        </a>
+        <FeaturedBadgeLink key={b.href} badge={b} copy={copy} />
       ))}
     </div>
   );
