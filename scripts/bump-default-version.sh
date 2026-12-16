@@ -24,6 +24,7 @@ rest=${version#v}
 here=$(cd "$(dirname "$0")/.." && pwd)
 compose="$here/docker-compose.yml"
 example="$here/.env.example"
+# shellcheck disable=SC2015 # the || branch only exits, so A && B || C is safe here
 [ -f "$compose" ] && [ -f "$example" ] || { echo "bump: docker-compose.yml or .env.example not found" >&2; exit 1; }
 
 # sed -i differs between GNU and BSD, so write beside the file and move it into place.

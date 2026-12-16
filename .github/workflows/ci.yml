@@ -28,6 +28,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # The scripts a new user runs first; ShellCheck is preinstalled on ubuntu-latest. A warning kept on purpose
+      # carries a `# shellcheck disable=SCnnnn` and its reason in the script.
+      - run: shellcheck scripts/*.sh
       - run: npm test
 
   e2e:

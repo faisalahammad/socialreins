@@ -28,6 +28,7 @@ fail() { echo "release: $*" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || fail "working tree is not clean"
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "not on an up-to-date main"
+# shellcheck disable=SC2015 # fail exits, so A && B || C is safe here
 [ -f "$brain_notes" ] && [ -f "$web_notes" ] || fail "notes files not found"
 ! grep -q $'\xe2\x80\x94' "$brain_notes" "$web_notes" || fail "notes contain an em dash"
 gh release view "$tag" --repo "$brain_repo" >/dev/null 2>&1 && fail "$tag already exists on brain"

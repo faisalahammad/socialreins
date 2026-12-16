@@ -32,7 +32,7 @@ web_port=${WEB_PORT:-3000}
 case $web_port in
   '' | *[!0-9]*) fail "WEB_PORT must be a number" ;;
 esac
-export WEB_PORT=$web_port
+export WEB_PORT="$web_port"
 
 compose() {
   docker compose --env-file "$env_file" -f "$file" "$@"
