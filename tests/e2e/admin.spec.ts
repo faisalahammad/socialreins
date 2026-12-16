@@ -198,6 +198,23 @@ const serverAdmins = [
   { email: "owner@example.com", source: "owner", removable: false },
 ];
 
+// What brain answers to "Check my setup": a broken storage, an address to look at, a fine mail setup (so the test email shows) and no backup record.
+const diagnosticsReport = () => ({
+  checked_at: "2026-12-16T10:00:00+00:00",
+  checks: [
+    { id: "database", label: "Database", status: "ok", detail: "Postgres answered in 4 ms.", fix: null, fix_link: null },
+    { id: "scheduler", label: "Background jobs", status: "ok", detail: "All 2 background loops ran on time.", fix: null, fix_link: null },
+    { id: "mail", label: "Email", status: "ok", detail: "Sign-in links and notices go out through Resend. Send a test email to see one arrive.", fix: null, fix_link: null },
+    { id: "storage", label: "Media storage", status: "fail", detail: "Could not write a test file on the bucket.", fix: "Check the bucket name, the keys and their permissions, or that the folder is writable.", fix_link: "/admin/settings/storage" },
+    { id: "webhook", label: "Webhooks from the internet", status: "warn", detail: "This server could not open a connection to https://api.example.com.", fix: "Open the address from another computer with /health added.", fix_link: "/docs/self-hosted/start" },
+    { id: "backup", label: "Database backup", status: "skipped", detail: "No backup job has reported to this server's storage.", fix: "Run the backup job, or make sure your host backs the database up.", fix_link: "/docs/self-hosted/operate" },
+  ],
+  loops: [
+    { name: "publish", period_seconds: 60, last_tick_at: "2026-12-16T09:59:30+00:00", stale: false },
+    { name: "operator digest", period_seconds: 600, last_tick_at: null, stale: true },
+  ],
+});
+
 async function brain(page: Page, isAdmin = true) {
   const state = {
     signups: [
@@ -240,6 +257,9 @@ async function brain(page: Page, isAdmin = true) {
     siteSettings: siteGroup(),
     monitoringSettings: monitoringGroup(),
     mailSettings: emailGroup("resend", { key: { source: "env", has_value: true, masked: "••••••••1234" }, from: { source: "env", has_value: true, value: "Env <env@example.com>" } }),
+    // The "Check my setup" answer brain gives, and each address the page said it was opened at.
+    diagnostics: diagnosticsReport() as object,
+    diagnosticsOrigins: [] as (string | null)[],
     settingWrites: [] as string[],
     settingError: null as { status: number; error: string } | null,
   };
@@ -257,6 +277,10 @@ async function brain(page: Page, isAdmin = true) {
   await page.route(/\/v1\/admin\/overview$/, (route) => {
     get(route);
     return route.fulfill({ json: { ...overview, accounts: { ...overview.accounts, total: state.accounts }, config_warnings: state.configWarnings } });
+  });
+  await page.route(/\/v1\/admin\/diagnostics$/, (route) => {
+    state.diagnosticsOrigins.push((route.request().postDataJSON() as { origin: string | null }).origin);
+    return route.fulfill({ json: state.diagnostics });
   });
   await page.route(/\/v1\/admin\/setup$/, (route) => {
     const req = route.request();
@@ -578,11 +602,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the fourteen admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the fifteen admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Failed posts", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking and updates", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Failed posts", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking and updates", "Check my setup", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -1678,7 +1702,7 @@ test("the admin home lists what a new server still needs, each step with its pag
   const list = page.getByTestId("setup-checklist");
   await expect(list.getByRole("heading", { name: "Set up your server" })).toBeVisible();
   const steps = list.getByRole("listitem");
-  await expect(steps).toHaveCount(9);
+  await expect(steps).toHaveCount(10);
   await expect(steps.nth(0)).toContainText("Name who runs this server");
   await expect(steps.nth(0)).toContainText("Needs setup");
   await expect(steps.nth(0).getByRole("link", { name: /Set up/ })).toHaveAttribute("href", "/admin/admins");
@@ -2164,4 +2188,53 @@ test("the search box finds the error tracking page by its name and by Sentry", a
   }
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/admin\/settings\/monitoring$/);
+});
+
+test("check my setup: nothing runs until asked, each line says what to do, the test email goes to the admin, and a phone fits it", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/settings/diagnostics");
+  await expect(page.getByRole("heading", { name: "Check my setup", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("check-database")).toHaveCount(0);
+  expect(state.diagnosticsOrigins).toEqual([]);
+
+  await page.getByRole("button", { name: "Run checks" }).click();
+  await expect(page.getByTestId("diagnostics-summary")).toHaveText("1 broken, 1 to look at, 3 fine, 1 not checked.");
+  // The page says which address it was opened at, so brain can compare it with WEB_URL.
+  expect(state.diagnosticsOrigins).toEqual([new URL(page.url()).origin]);
+  const storage = page.getByTestId("check-storage");
+  await expect(storage).toContainText("Broken");
+  await expect(storage).toContainText("Could not write a test file on the bucket.");
+  await expect(storage.getByRole("link", { name: "Open the settings" })).toHaveAttribute("href", "/admin/settings/storage");
+  await expect(page.getByTestId("check-webhook").getByRole("link", { name: "Read the guide" })).toHaveAttribute("href", "/docs/self-hosted/start");
+  await expect(page.getByTestId("check-backup")).toContainText("Not checked");
+
+  // The stopped loop is named inside the background jobs line.
+  await page.getByText("Show the 2 loops").click();
+  await expect(page.getByTestId("loop-operator digest")).toContainText("has not run yet, stopped");
+
+  // The test email goes to the admin's own address by default.
+  const mail = page.getByTestId("check-mail");
+  await expect(mail.getByLabel("Send a test email to")).toHaveValue("me@example.com");
+  await mail.getByRole("button", { name: "Send test email" }).click();
+  await expect(mail.getByRole("status")).toContainText("Test email sent to me@example.com.");
+  expect(state.settingWrites.at(-1)).toBe("TEST me@example.com");
+
+  // Run again: the same page, the same list.
+  await page.getByRole("button", { name: "Run checks again" }).click();
+  await expect(page.getByTestId("diagnostics-summary")).toHaveText("1 broken, 1 to look at, 3 fine, 1 not checked.");
+  expect(state.diagnosticsOrigins).toHaveLength(2);
+
+  // On a phone nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("check my setup: it is in the admin menu and the search, and a refusal says so", async ({ page }) => {
+  await brain(page);
+  await page.goto("/admin");
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Check my setup" })).toHaveAttribute("href", "/admin/settings/diagnostics");
+  await page.route(/\/v1\/admin\/diagnostics$/, (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
+  await page.goto("/admin/settings/diagnostics");
+  await page.getByRole("button", { name: "Run checks" }).click();
+  await expect(page.getByText("You don't have access to the admin panel.")).toBeVisible();
 });

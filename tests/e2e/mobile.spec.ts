@@ -141,6 +141,15 @@ async function brain(page: Page) {
     const url = new URL(req.url());
     const p = url.pathname;
     const method = req.method();
+    // Check my setup runs on a button: a POST, answered before the other writes get an empty reply.
+    if (method === "POST" && /\/v1\/admin\/diagnostics$/.test(p)) return r.fulfill({ json: { checked_at: "2026-12-16T10:00:00+00:00", checks: [
+      { id: "database", label: "Database", status: "ok", detail: "Postgres answered in 4 ms.", fix: null, fix_link: null },
+      { id: "scheduler", label: "Background jobs", status: "ok", detail: "All 34 background loops (publishing, replies, mail, clean-up) ran on time.", fix: null, fix_link: null },
+      { id: "mail", label: "Email", status: "ok", detail: "Sign-in links and notices go out through Resend. Send a test email to see one arrive.", fix: null, fix_link: null },
+      { id: "storage", label: "Media storage", status: "fail", detail: "Could not write a test file on the bucket.", fix: "Check the bucket name, the keys and their permissions, or that the folder is writable.", fix_link: "/admin/settings/storage" },
+      { id: "urls", label: "Public addresses", status: "warn", detail: "You opened this page at https://admin.example-self-hosted-install.com, but WEB_URL is https://app.example-self-hosted-install.com: sign-in links and notices point at https://app.example-self-hosted-install.com.", fix: "Set WEB_URL and BRAIN_URL to the public https addresses people really use, then restart the server.", fix_link: "/docs/self-hosted/start" },
+      { id: "backup", label: "Database backup", status: "skipped", detail: "No backup job has reported to this server's storage, so it cannot tell whether the database is backed up.", fix: "Run the backup job, or make sure your host backs the database up, and test a restore.", fix_link: "/docs/self-hosted/operate" },
+    ], loops: [{ name: "publish", period_seconds: 60, last_tick_at: "2026-12-16T09:59:30+00:00", stale: false }, { name: "operator digest", period_seconds: 600, last_tick_at: null, stale: true }] } });
     if (method !== "GET") return r.fulfill({ status: 204 });
 
     if (/\/v1\/social-sets$/.test(p)) return r.fulfill({ json: sets });
@@ -332,6 +341,15 @@ const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }
   { name: "Admin billing", url: "/admin/settings/billing", ready: async (page) => expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible() },
   { name: "Admin site", url: "/admin/settings/site", ready: async (page) => expect(page.getByRole("heading", { name: "Spam protection and contact", level: 1 })).toBeVisible() },
   { name: "Admin social apps", url: "/admin/settings/apps", ready: async (page) => expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible() },
+  {
+    name: "Admin check my setup",
+    url: "/admin/settings/diagnostics",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Run checks" }).click();
+      await expect(page.getByTestId("check-storage")).toBeVisible();
+      await page.getByText("Show the 2 loops").click();
+    },
+  },
   { name: "Admin teams", url: "/admin/teams", ready: async (page) => expect(page.getByRole("heading", { name: "Teams", level: 1 })).toBeVisible() },
 ];
 

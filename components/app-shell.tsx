@@ -119,6 +119,7 @@ export const adminNav: NavGroup[] = [
       { href: "/admin/settings/billing", label: "Billing", icon: "card" },
       { href: "/admin/settings/site", label: "Spam protection", icon: "admin" },
       { href: "/admin/settings/monitoring", label: "Error tracking and updates", icon: "warning", keywords: "sentry dsn errors crashes monitoring updates release version" },
+      { href: "/admin/settings/diagnostics", label: "Check my setup", icon: "pulse", keywords: "diagnostics health check test setup problems troubleshoot webhook clock backup scheduler database" },
       { href: "/admin/admins", label: "Admins", icon: "key" },
     ],
   },

@@ -491,3 +491,44 @@ export function settingsBody(group: ServerSettingGroup, typed: Record<string, st
   }
   return values;
 }
+
+// "Check my setup" (decision 0050, audit gap O4): brain runs its checks on demand and answers one line each. A line never carries a secret
+// or an environment value; `fix_link` is a path of this app (an admin settings page or a docs page).
+export const DIAGNOSTICS_PATH = "/admin/settings/diagnostics";
+export type CheckStatus = "ok" | "warn" | "fail" | "skipped";
+export type Check = { id: string; label: string; status: CheckStatus; detail: string; fix: string | null; fix_link: string | null };
+// One loop of brain's scheduler and when it last finished a round (`null` before the first); `stale` after three silent periods.
+export type LoopTick = { name: string; period_seconds: number; last_tick_at: string | null; stale: boolean };
+export type Diagnostics = { checked_at: string; checks: Check[]; loops: LoopTick[] };
+// The checks wait on slow things (a bucket, the server's own public address), so this call is given longer than most.
+export const runDiagnostics = (origin: string | null) => api<Diagnostics>("/v1/admin/diagnostics", "POST", { origin }, 30_000);
+
+// Words, not only colours: a row says its state in text too.
+export const checkStatusText: Record<CheckStatus, string> = { ok: "OK", warn: "Look at this", fail: "Broken", skipped: "Not checked" };
+
+// One line over the list: "1 broken, 2 to look at, 7 fine, 1 not checked."
+export function checksSummary(checks: Check[]): string {
+  if (checks.length === 0) return "";
+  const n = (s: CheckStatus) => checks.filter((c) => c.status === s).length;
+  const parts = [
+    [n("fail"), "broken"],
+    [n("warn"), "to look at"],
+    [n("ok"), "fine"],
+    [n("skipped"), "not checked"],
+  ] as const;
+  return `${parts.filter(([count]) => count > 0).map(([count, what]) => `${count} ${what}`).join(", ")}.`;
+}
+
+// The page for a fix, only when brain names one of our own: an admin page or a docs page, never another site.
+export function fixHref(link: string | null | undefined): string | null {
+  return link && /^\/(admin|docs)\/[A-Za-z0-9/_-]*(#[A-Za-z0-9_-]+)?$/.test(link) ? link : null;
+}
+export const fixLinkText = (href: string) => (href.startsWith("/docs/") ? "Read the guide" : "Open the settings");
+
+// "every minute", "every 10 minutes", "every day": how often a loop runs.
+export function periodText(seconds: number): string {
+  if (seconds % 86_400 === 0) return seconds === 86_400 ? "every day" : `every ${seconds / 86_400} days`;
+  if (seconds % 3600 === 0) return seconds === 3600 ? "every hour" : `every ${seconds / 3600} hours`;
+  if (seconds % 60 === 0) return seconds === 60 ? "every minute" : `every ${seconds / 60} minutes`;
+  return `every ${seconds} seconds`;
+}

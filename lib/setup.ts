@@ -1,4 +1,4 @@
-import { ADMINS_PATH, AI_PATH, EMAIL_PATH, MONITORING_PATH, SIGNUP_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SignupSettings, type SocialApp } from "@/lib/admin";
+import { ADMINS_PATH, AI_PATH, DIAGNOSTICS_PATH, EMAIL_PATH, MONITORING_PATH, SIGNUP_PATH, SITE_PATH, SOCIAL_APPS_PATH, STORAGE_PATH, groupOf, type AdminList, type ServerSettings, type SignupSettings, type SocialApp } from "@/lib/admin";
 
 // The guide the backup step opens: this server serves its own docs.
 export const OPERATE_PATH = "/docs/self-hosted/operate";
@@ -137,6 +137,16 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
       href: MONITORING_PATH,
       required: false,
       ...skip("monitoring"),
+    },
+    {
+      id: "diagnostics",
+      title: "Check your setup",
+      text: "Run the server's own checks: the database, background jobs, email, media storage, your public addresses, whether webhooks can reach you, the clock and the newest backup. Each one says what to fix. Worth doing once after setup and again after any change.",
+      done: false,
+      href: DIAGNOSTICS_PATH,
+      required: false,
+      action: "Run the checks",
+      ...skip("diagnostics", "I have checked"),
     },
   ];
 }

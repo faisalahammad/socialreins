@@ -41,6 +41,7 @@ describe("set up your server", () => {
       ["site", "/admin/settings/site", false],
       ["backup", "/docs/self-hosted/operate", false],
       ["monitoring", "/admin/settings/monitoring", false],
+      ["diagnostics", "/admin/settings/diagnostics", false],
     ]);
   });
 
@@ -174,5 +175,14 @@ describe("back up your server", () => {
     expect(backup.text).toMatch(/restore/i);
     expect(step(setupSteps(named, [app(true)], mail("resend"), ["backup"]), "backup").skipped).toBe(true);
     expect(setupLeft(setupSteps(firstUser, [app(false)], mail("log"))).map((s) => s.id)).not.toContain("backup");
+  });
+
+  it("offers the diagnostics page as an optional step that is never done by itself and can be skipped", () => {
+    const steps = setupSteps(named, [app(true)], mail("resend"));
+    const check = steps.find((s) => s.id === "diagnostics")!;
+    expect(check).toMatchObject({ title: "Check your setup", href: "/admin/settings/diagnostics", required: false, done: false, skippable: true, skipped: false, action: "Run the checks", skipLabel: "I have checked" });
+    expect(setupSteps(named, [app(true)], mail("resend"), ["diagnostics"]).find((s) => s.id === "diagnostics")!.skipped).toBe(true);
+    // It never keeps the banner up.
+    expect(setupLeft(setupSteps(named, [app(true)], mail("resend"))).map((s) => s.id)).not.toContain("diagnostics");
   });
 });

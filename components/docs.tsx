@@ -1372,6 +1372,28 @@ function Operate() {
         <strong>On Railway,</strong> back up first (the backup job above has a Railway recipe), read the changelog, then change the image tag of the brain and web services to the new release, the same tag on both (for example <C>ghcr.io/socialreins/brain:{RELEASE}</C>), and Redeploy each. brain migrates when it starts. Railway keeps your settings, so nothing else changes.
       </p>
 
+      <h2 id="check-my-setup">Check my setup</h2>
+      <p>
+        When something does not work, start here. In the Admin console open <strong>Check my setup</strong> (on your install, <C>/admin/settings/diagnostics</C>) and press <strong>Run checks</strong>. The server tests itself from the inside, in parallel, and answers one line for each: fine, look at this, broken, or not checked, with what it found and what to do, and a link to the page that fixes it.
+      </p>
+      <ul>
+        <li>
+          <strong>Database</strong> and <strong>background jobs</strong>: Postgres answers, and every loop of the scheduler (publishing, replies, mail, clean-up) ran on time. A loop that went quiet is named, with when it last ran.
+        </li>
+        <li>
+          <strong>Email</strong>: whether mail goes out, with a <strong>Send test email</strong> button that mails you. <strong>Media storage</strong>: writes, reads and deletes one small test file in your disk or bucket.
+        </li>
+        <li>
+          <strong>Public addresses</strong>: <C>WEB_URL</C> and <C>BRAIN_URL</C> against the address your browser used, and against <C>CORS_ORIGINS</C>. <strong>Webhooks from the internet</strong>: the server makes one signed call to its own public <C>BRAIN_URL</C> (and to nothing else), so a wrong address, a proxy that sends the path to another service or a blocked POST shows up. A call from the server itself cannot rule out a firewall that only blocks other networks, so for that open your API address with <C>/health</C> added from another computer.
+        </li>
+        <li>
+          <strong>Clock</strong>: this server&apos;s time against the database and the public address (sign-in links and signed webhooks fail when clocks differ by minutes). <strong>Version</strong>, and whether the update check found a newer release. <strong>Saved settings in use</strong>: settings you saved that wait for a restart. <strong>Database backup</strong>: the age of the newest backup, when the backup job above reports one.
+        </li>
+      </ul>
+      <p>
+        It changes nothing except that one test file, and it never shows a password, key or environment value. Only site admins can run it. It needs a release newer than {RELEASE}; on an older one the page is missing.
+      </p>
+
       <h2 id="logs">Logs and health</h2>
       <ul>
         <li>
