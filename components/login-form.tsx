@@ -43,7 +43,7 @@ function GoogleMark() {
   );
 }
 
-const waitlistedNote = "You're on the waitlist. Sign-ups are closed for now; we'll email you when SocialReins is live.";
+const waitlistedNote = "You're on the waitlist. Sign-ups are closed for now, and whoever runs this server can invite you.";
 
 // Reads ?error= and brain's ?waitlisted=1 (a Google sign-up it put on the waitlist) on the client;
 // the page shows <LoginForm linkError={null} /> as its server-rendered fallback.
@@ -115,7 +115,7 @@ export function LoginForm({
           <Link href="/#waitlist" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
             join the waitlist
           </Link>{" "}
-          and we&apos;ll email you an invite.
+          and whoever runs this server can invite you.
         </p>
       )}
       {mail === false && (

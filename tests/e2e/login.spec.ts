@@ -110,7 +110,7 @@ test("sign up explains a Google account with no account yet, and starts Google w
 test("sign up shows a Google sign-up brain put on the waitlist as a status, then drops the param", async ({ page }) => {
   await page.goto("/signup?waitlisted=1&next=%2Fposts");
   const note = page.getByRole("status").filter({ hasText: "You're on the waitlist." });
-  await expect(note).toHaveText("You're on the waitlist. Sign-ups are closed for now; we'll email you when SocialReins is live.");
+  await expect(note).toHaveText("You're on the waitlist. Sign-ups are closed for now, and whoever runs this server can invite you.");
   await expect(page).toHaveURL("/signup?next=%2Fposts");
   await expect(note).toBeVisible();
   await expect(page.locator(".waitlist-error")).toHaveCount(0);
@@ -162,6 +162,9 @@ test("sign up says plainly when sign-up is closed and points to the waitlist, an
   const note = page.getByRole("status").filter({ hasText: "Sign-up is closed for now." });
   await expect(note).toBeVisible();
   await expect(note.getByRole("link", { name: "join the waitlist" })).toHaveAttribute("href", "/#waitlist");
+  // True on a self-hosted server too: it promises no email from the hosted service.
+  await expect(note).toContainText("whoever runs this server can invite you");
+  await expect(note).not.toContainText("we'll email you");
   // Invited and approved emails still sign up, so the ways in stay.
   await expect(page.getByRole("link", { name: "Sign up with Email" })).toBeVisible();
 
