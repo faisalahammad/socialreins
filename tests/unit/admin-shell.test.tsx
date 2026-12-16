@@ -44,6 +44,10 @@ describe("the admin console's sidebar", () => {
     expect(new Set(icons).size).toBe(icons.length);
   });
 
+  it("lists the failed posts of every team", () => {
+    expect(items.find((i) => i.href === "/admin/failed-posts")?.label).toBe("Failed posts");
+  });
+
   it("gives every item its own address and name", () => {
     expect(new Set(items.map((i) => i.href)).size).toBe(items.length);
     expect(new Set(items.map((i) => i.label)).size).toBe(items.length);

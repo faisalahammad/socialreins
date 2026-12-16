@@ -144,6 +144,9 @@ export function AdminOverview() {
             s,
           ])}
         />
+        <Link href="/admin/failed-posts" className="text-sm font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-ink">
+          See failed posts
+        </Link>
       </Card>
     </div>
   );

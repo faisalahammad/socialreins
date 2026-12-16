@@ -28,6 +28,9 @@ import {
   setStorageBudget,
   inviteSignups,
   invitedText,
+  failedQuery,
+  listFailedPosts,
+  parseFailedFilter,
   previewInvites,
   previewNote,
   listUsers,
@@ -427,5 +430,41 @@ describe("admin server settings", () => {
     expect(Object.keys(mailProviderText).sort()).toEqual(["log", "resend", "smtp"]);
     expect(mailProviderText.log).toMatch(/Not set up/);
     expect(EMAIL_PATH).toBe("/admin/settings/email");
+  });
+});
+
+describe("admin failed posts", () => {
+  const TEAM = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+
+  it("reads the team and network of the page address, dropping what brain would refuse", () => {
+    const read = (q: string) => parseFailedFilter(new URLSearchParams(q));
+    expect(read("")).toEqual({ team: "", network: "" });
+    expect(read(`team_id=${TEAM}&platform=bluesky`)).toEqual({ team: TEAM, network: "bluesky" });
+    // A hand-edited address never reaches brain as a 422.
+    expect(read("team_id=nope&platform=BLUE sky")).toEqual({ team: "", network: "" });
+    expect(read(`platform=${"x".repeat(31)}`)).toEqual({ team: "", network: "" });
+  });
+
+  it("writes the query without defaults or empty parts", () => {
+    const page = { limit: 50, offset: 0 };
+    expect(failedQuery({ team: "", network: "" }, page)).toBe("");
+    expect(failedQuery({ team: TEAM, network: "x" }, { limit: 20, offset: 40 })).toBe(`?team_id=${TEAM}&platform=x&limit=20&offset=40`);
+    expect(failedQuery({ team: "", network: "" }, { limit: 50, offset: 50 })).toBe("?offset=50");
+  });
+
+  it("asks brain for one page, always with its limit", async () => {
+    const answer = { total: 0, posts: [] };
+    const fetch = vi.fn().mockImplementation(async () => Response.json(answer));
+    vi.stubGlobal("fetch", fetch);
+    expect(await listFailedPosts({ team: TEAM, network: "mastodon" }, { limit: 50, offset: 100 })).toEqual(answer);
+    expect(fetch).toHaveBeenCalledWith(
+      `${apiUrl}/v1/admin/failed-posts?team_id=${TEAM}&platform=mastodon&limit=50&offset=100`,
+      expect.objectContaining({ credentials: "include" }),
+    );
+  });
+
+  it("keeps brain's refusal for a non-admin", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "forbidden" }, { status: 403 })));
+    expect(await listFailedPosts({ team: "", network: "" }, { limit: 50, offset: 0 })).toBe("forbidden");
   });
 });

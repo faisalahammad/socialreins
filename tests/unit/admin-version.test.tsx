@@ -77,3 +77,14 @@ describe("the admin overview version card", () => {
     expect(screen.queryByText(/^Running/)).toBeNull();
   });
 });
+
+describe("the admin overview failed posts link", () => {
+  it("points the Posts card to the list of failed posts, whatever the count", async () => {
+    for (const failed of [0, 4]) {
+      api.getOverview.mockResolvedValue({ ...overview(), posts: { scheduled: 0, published: 0, failed } });
+      render(<AdminOverview />);
+      expect((await screen.findByRole("link", { name: "See failed posts" })).getAttribute("href")).toBe("/admin/failed-posts");
+      cleanup();
+    }
+  });
+});

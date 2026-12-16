@@ -159,6 +159,9 @@ async function brain(page: Page) {
     if (/\/v1\/team\/webhook$/.test(p)) return r.fulfill({ json: { url: "https://hooks.example.test/socialreins", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-05T10:00:00Z" } });
     if (/\/v1\/team\/chat-channels$/.test(p)) return r.fulfill({ json: [{ id: "ch1", kind: "slack", name: "#social-alerts", host: "hooks.slack.com", last4: "WXYZ", events: ["post_failed", "inbox_digest"], snippets: false, needs_reconnect: false, created_at: "2026-12-01T10:00:00Z" }] });
     if (/\/v1\/api-tokens$/.test(p)) return r.fulfill({ json: [{ id: "at1", name: "Zapier", social_set_id: null, read_only: false, prefix_hint: "sr_live_7f2", created_by: "u-me", last_used_at: "2026-11-09T09:00:00Z", expires_at: null, created_at: "2026-11-01T10:00:00Z" }] });
+    if (/\/v1\/admin\/failed-posts(\?.*)?$/.test(p)) return r.fulfill({ json: { total: 1, posts: [
+      { id: "f1", team: { id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", name: "Acme" }, platform: "bluesky", scheduled_at: "2026-11-11T08:30:00Z", failed_at: "2026-11-11T08:31:00Z", error: "acme.bsky.social: the network refused the post.", accounts: [{ social_account_id: "a1", provider: "bluesky", handle: "acme.bsky.social", display_name: "Acme", error: "the network refused the post." }] },
+    ] } });
     if (/\/v1\/admin\/page-reports$/.test(p)) return r.fulfill({ json: { reports: [
       { id: "r2", kind: "wall", target: "acme", team_id: "t1", team: "Acme", reason: "spam", message: "A quote nobody said", contact: "me@example.com", created_at: "2026-11-09T08:00:00Z", reports: 1, taken_down: false },
       { id: "r1", kind: "page", target: "k7q2mfx4ab", team_id: "t9", team: "Shady Co", reason: "phishing", message: "Asks for a password", contact: null, created_at: "2026-11-08T08:00:00Z", reports: 2, taken_down: true },
@@ -321,6 +324,7 @@ const pages: { name: string; url: string; ready: (page: Page) => Promise<void> }
   { name: "Guide", url: "/guides/schedule-post-to-several-networks", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "Post to several social networks at once" })).toBeVisible() },
   { name: "Docs comments", url: "/docs/cloud/comments", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "Comments on SocialReins Cloud" })).toBeVisible() },
   { name: "Docs inbox", url: "/docs/self-hosted/inbox", ready: async (page) => expect(page.getByRole("heading", { level: 1, name: "Inbox: DMs and conversations, self-hosted" })).toBeVisible() },
+  { name: "Admin failed posts", url: "/admin/failed-posts", ready: async (page) => expect(page.getByRole("heading", { name: "Failed posts", level: 1 })).toBeVisible() },
   { name: "Admin reports", url: "/admin/reports", ready: async (page) => expect(page.getByRole("heading", { name: "Page reports", level: 1 })).toBeVisible() },
   { name: "Admin email", url: "/admin/settings/email", ready: async (page) => expect(page.getByRole("heading", { name: "Email", level: 1 })).toBeVisible() },
   { name: "Admin storage", url: "/admin/settings/storage", ready: async (page) => expect(page.getByRole("heading", { name: "Media storage", level: 1 })).toBeVisible() },

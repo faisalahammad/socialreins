@@ -42,6 +42,15 @@ const teams = [
   { id: "t3", name: "Initech", created_at: "2026-10-03T10:00:00Z", members: 2, accounts: 1, posts: 9, owner_email: "bob@example.com", plan: "scheduler", plan_status: "active", plan_provider: "stripe", storage_used: 100_000_000, storage_budget: 200_000_000, storage_budget_override: 200_000_000 },
 ];
 
+const TEAM_A = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+const TEAM_B = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
+// Newest failure first, as brain sends them.
+const failedPosts = [
+  { id: "f3", team: { id: TEAM_B, name: "Globex" }, platform: "mastodon", scheduled_at: null, failed_at: "2026-11-12T10:00:00Z", error: "The connection expired. Reconnect the account.", accounts: [] },
+  { id: "f2", team: { id: TEAM_A, name: "Acme" }, platform: "bluesky", scheduled_at: "2026-11-11T08:30:00Z", failed_at: "2026-11-11T08:31:00Z", error: "acme.bsky.social: the network refused the post.", accounts: [{ social_account_id: "a1", provider: "bluesky", handle: "acme.bsky.social", display_name: "Acme", error: "the network refused the post." }] },
+  { id: "f1", team: { id: TEAM_A, name: "Acme" }, platform: "x", scheduled_at: "2026-11-10T08:30:00Z", failed_at: "2026-11-10T08:31:00Z", error: null, accounts: [{ social_account_id: null, provider: null, handle: null, display_name: null, error: "The account was disconnected." }] },
+];
+
 // What brain shows of a secret: eight dots and its last four characters, only the dots under 12 characters.
 const tail = (v: string) => (v.length < 12 ? "••••••••" : `••••••••${v.slice(-4)}`);
 
@@ -308,6 +317,14 @@ async function brain(page: Page, isAdmin = true) {
     const found = teams.filter((t) => t.name.toLowerCase().includes(q));
     return route.fulfill({ json: { total: found.length, teams: found } });
   });
+  await page.route(/\/v1\/admin\/failed-posts(\?.*)?$/, (route) => {
+    const params = get(route);
+    const team = params.get("team_id");
+    const platform = params.get("platform");
+    const offset = Number(params.get("offset") ?? 0);
+    const found = failedPosts.filter((f) => (!team || f.team.id === team) && (!platform || f.platform === platform));
+    return route.fulfill({ json: { total: found.length, posts: found.slice(offset, offset + Number(params.get("limit") ?? 50)) } });
+  });
   await page.route(/\/v1\/admin\/teams\/[^/]+\/storage-budget$/, (route) => {
     const req = route.request();
     const id = req.url().split("/teams/")[1].split("/")[0];
@@ -561,11 +578,11 @@ test("the admin console sends a non-admin to the app", async ({ page }) => {
   }
 });
 
-test("the sidebar lists the thirteen admin pages and marks the current one", async ({ page }) => {
+test("the sidebar lists the fourteen admin pages and marks the current one", async ({ page }) => {
   await brain(page);
   await page.goto("/admin");
   const nav = page.getByRole("navigation", { name: "App" });
-  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking and updates", "Admins"]);
+  await expect(nav.getByRole("link")).toHaveText(["Overview", "Users", "Teams", "Failed posts", "Waitlist", "Page reports", "Sign-up settings", "Social apps", "Email", "Media storage", "AI", "Billing", "Spam protection", "Error tracking and updates", "Admins"]);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Users" }).click();
   await expect(page).toHaveURL("/admin/users");
@@ -602,6 +619,7 @@ test("the overview shows the totals and links to the pages", async ({ page }) =>
   await expect(card("Posts")).toContainText("56");
   await expect(card("Posts").locator("dl > div")).toHaveText(["Scheduled5", "Published40", "Failed2", "Draft9"]);
 
+  await expect(card("Posts").getByRole("link", { name: "See failed posts" })).toHaveAttribute("href", "/admin/failed-posts");
   await expect(card("Teams").getByRole("link", { name: "Teams" })).toHaveAttribute("href", "/admin/teams");
   await expect(card("Waitlist").getByRole("link", { name: "Waitlist" })).toHaveAttribute("href", "/admin/waitlist");
   await card("Users").getByRole("link", { name: "Users" }).click();
@@ -679,6 +697,74 @@ test("users: the table, search and paging in the URL", async ({ page }) => {
     "users?q=nobody&limit=2",
     "users?limit=2",
   ]);
+});
+
+test("failed posts: every team's failures with their reason, filtered by network and by team, paged in the address", async ({ page }) => {
+  const state = await brain(page);
+  await page.goto("/admin/failed-posts");
+  await expect(page.getByRole("heading", { name: "Failed posts", level: 1 })).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  const first = rows(page).nth(0);
+  await expect(first.getByRole("rowheader")).toContainText("Globex");
+  await expect(first).toContainText("Mastodon");
+  await expect(first).toContainText("Not scheduled");
+  await expect(first).toContainText("The connection expired. Reconnect the account.");
+  const second = rows(page).nth(1);
+  await expect(second).toContainText("Bluesky");
+  await expect(second).toContainText("acme.bsky.social");
+  await expect(second).toContainText("Nov 11, 2026");
+  await expect(second).toContainText("acme.bsky.social: the network refused the post.");
+  // No reason on the post: the failed account's own stands in, and the account is gone.
+  await expect(rows(page).nth(2)).toContainText("The account was disconnected.");
+  await expect(rows(page).nth(2)).toContainText("Disconnected account");
+  await expect(main(page).getByText("Showing 1 to 3 of 3")).toBeVisible();
+
+  // One network, in the address.
+  await page.getByLabel("Network").selectOption("bluesky");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL("/admin/failed-posts?platform=bluesky");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText("Acme");
+  expect(state.asked).toContain("failed-posts?platform=bluesky&limit=50");
+  await page.getByRole("link", { name: "All networks" }).click();
+  await expect(page).toHaveURL("/admin/failed-posts");
+
+  // One team, from its row.
+  await rows(page).nth(1).getByRole("link", { name: /^Only this team/ }).click();
+  await expect(page).toHaveURL(`/admin/failed-posts?team_id=${TEAM_A}`);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(main(page).getByText("Showing one team.")).toBeVisible();
+  await page.getByLabel("Network").selectOption("x");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(`/admin/failed-posts?team_id=${TEAM_A}&platform=x`);
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("link", { name: "All teams" }).click();
+  await expect(page).toHaveURL("/admin/failed-posts?platform=x");
+
+  // Nothing matches: said in words, with no table.
+  await page.goto("/admin/failed-posts?platform=tiktok");
+  await expect(main(page).getByText("No failed post matches these filters.")).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+
+  // Paging keeps the filters, and a reload keeps the page.
+  await page.goto("/admin/failed-posts?limit=2");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(main(page).getByText("Showing 1 to 2 of 3")).toBeVisible();
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL("/admin/failed-posts?limit=2&offset=2");
+  await expect(rows(page)).toHaveCount(1);
+  await page.reload();
+  await expect(main(page).getByText("Showing 3 to 3 of 3")).toBeVisible();
+});
+
+test("failed posts: a site with none says so, and the overview and the sidebar lead there", async ({ page }) => {
+  await brain(page);
+  await page.route(/\/v1\/admin\/failed-posts(\?.*)?$/, (route) => route.fulfill({ json: { total: 0, posts: [] } }));
+  await page.goto("/admin");
+  await main(page).getByRole("region", { name: "Posts" }).getByRole("link", { name: "See failed posts" }).click();
+  await expect(page).toHaveURL("/admin/failed-posts");
+  await expect(main(page).getByText("No post has failed to publish.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "App" }).getByRole("link", { name: "Failed posts" })).toHaveAttribute("aria-current", "page");
 });
 
 test("teams: the table and search", async ({ page }) => {
@@ -1250,7 +1336,7 @@ test("every admin page tells a non-admin they have no access", async ({ page }) 
   await brain(page, true);
   // brain decides; an admin flag that is stale still gets brain's refusal shown.
   await page.route(/\/v1\/admin\//, (route) => route.fulfill({ status: 403, json: { error: "forbidden" } }));
-  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/waitlist", "/admin/settings", "/admin/settings/apps", "/admin/settings/email", "/admin/admins"]) {
+  for (const path of ["/admin", "/admin/users", "/admin/teams", "/admin/failed-posts", "/admin/waitlist", "/admin/settings", "/admin/settings/apps", "/admin/settings/email", "/admin/admins"]) {
     await page.goto(path);
     await expect(main(page).getByRole("alert")).toHaveText("You don't have access to the admin panel.");
     await expect(page.getByRole("table")).toHaveCount(0);
@@ -1264,6 +1350,7 @@ test("a failed load says so on each page", async ({ page }) => {
     ["/admin", "The overview"],
     ["/admin/users", "The users"],
     ["/admin/teams", "The teams"],
+    ["/admin/failed-posts", "The failed posts"],
     ["/admin/waitlist", "The waitlist"],
     ["/admin/settings", "The sign-up settings"],
     ["/admin/settings/apps", "The social apps"],
@@ -1278,7 +1365,7 @@ test("a failed load says so on each page", async ({ page }) => {
 test("the tables scroll sideways at phone width instead of widening the page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await brain(page);
-  for (const path of ["/admin/users", "/admin/teams", "/admin/waitlist"]) {
+  for (const path of ["/admin/users", "/admin/teams", "/admin/failed-posts", "/admin/waitlist"]) {
     await page.goto(path);
     await expect(rows(page).first()).toBeVisible();
     const box = page.locator(".card.overflow-x-auto");

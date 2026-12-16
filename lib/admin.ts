@@ -224,6 +224,59 @@ export function showing(offset: number, rows: number, total: number) {
 export const listUsers = (p: Page) => api<AdminUsers>(`/v1/admin/users${pageQuery(p)}`);
 export const listTeams = (p: Page) => api<AdminTeams>(`/v1/admin/teams${pageQuery(p)}`);
 
+// A failed post of any team: the account lines are the targets that failed (an account since disconnected has no provider or handle).
+// `error` is the reason the team sees on the post; each account's own is a fallback. Brain never sends the post's text or any token.
+export type FailedAccount = {
+  social_account_id: string | null;
+  provider: string | null;
+  handle: string | null;
+  display_name: string | null;
+  error: string | null;
+};
+export type FailedPost = {
+  id: string;
+  team: { id: string; name: string };
+  // The network, e.g. "bluesky".
+  platform: string;
+  scheduled_at: string | null;
+  // When the post last changed, which is when it failed.
+  failed_at: string;
+  error: string | null;
+  accounts: FailedAccount[];
+};
+export type FailedPosts = { total: number; posts: FailedPost[] };
+// The two filters; an empty one means all.
+export type FailedFilter = { team: string; network: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NETWORK = /^[a-z]{1,30}$/;
+
+// `?team_id=&platform=` of the page, as brain takes them; a value brain would answer 422 to is dropped, so a hand-edited address still loads.
+export function parseFailedFilter(params: { get(name: string): string | null }): FailedFilter {
+  const team = params.get("team_id") ?? "";
+  const network = params.get("platform") ?? "";
+  return { team: UUID.test(team) ? team : "", network: NETWORK.test(network) ? network : "" };
+}
+
+function failedParams({ team, network }: FailedFilter, { limit, offset }: Pick<Page, "limit" | "offset">, withLimit: boolean) {
+  const p = new URLSearchParams();
+  if (team) p.set("team_id", team);
+  if (network) p.set("platform", network);
+  if (withLimit || limit !== DEFAULT_LIMIT) p.set("limit", String(limit));
+  if (offset > 0) p.set("offset", String(offset));
+  return p;
+}
+
+// The filters and the page as a query string, for the page's own links; defaults and empty parts are left out.
+export function failedQuery(filter: FailedFilter, page: Pick<Page, "limit" | "offset">) {
+  const p = failedParams(filter, page, false);
+  return p.size ? `?${p}` : "";
+}
+
+// Posts whose publishing failed, newest first; `total` counts every match, not only this page. The limit is always sent.
+export const listFailedPosts = (filter: FailedFilter, page: Pick<Page, "limit" | "offset">) =>
+  api<FailedPosts>(`/v1/admin/failed-posts?${failedParams(filter, page, true)}`);
+
 // A comped plan is free, with no Stripe and no end. Both need a sign-in from the last 10 minutes (reauth_required);
 // comping answers has_paid_plan over a live paid plan, ending answers not_found when there is no live comp.
 export const compPlan = (team: string, plan: "scheduler" | "automation" | "agency") => api<"ok">(`/v1/admin/teams/${team}/plan`, "PUT", { plan });

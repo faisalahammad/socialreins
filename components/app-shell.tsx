@@ -107,6 +107,7 @@ export const adminNav: NavGroup[] = [
       { href: "/admin", label: "Overview", icon: "home" },
       { href: "/admin/users", label: "Users", icon: "user" },
       { href: "/admin/teams", label: "Teams", icon: "team" },
+      { href: "/admin/failed-posts", label: "Failed posts", icon: "posts" },
       { href: "/admin/waitlist", label: "Waitlist", icon: "clock" },
       { href: "/admin/reports", label: "Page reports", icon: "flag" },
       // Social apps lives under /admin/settings too, so this one is active on its own address only.
