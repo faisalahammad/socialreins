@@ -53,7 +53,7 @@ describe("the link to a legal text", () => {
     const terms = screen.getByRole("link", { name: "Terms" });
     expect(terms.getAttribute("target")).toBe("_blank");
     expect(terms.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(OWN.privacy);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(OWN.privacy));
     // Both links share one read.
     expect(auth.getProviders).toHaveBeenCalledTimes(1);
   });
@@ -105,7 +105,7 @@ describe("the places that link to them", () => {
     auth.getProviders.mockResolvedValue(providers(OWN.terms, OWN.privacy));
     render(<AuthPage title="Create your account" terms>form</AuthPage>);
     await waitFor(() => expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe(OWN.terms));
-    expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe(OWN.privacy);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe(OWN.privacy));
   });
 
   it("the sign-up line keeps the hosted pages by default", async () => {
@@ -119,7 +119,7 @@ describe("the places that link to them", () => {
     auth.getProviders.mockResolvedValue(providers(OWN.terms, OWN.privacy));
     render(<SiteFooter />);
     await waitFor(() => expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe(OWN.terms));
-    expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(OWN.privacy);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(OWN.privacy));
   });
 
   it("the accept screen names the hosted service and describes its texts while the server has none of its own", async () => {
@@ -137,7 +137,8 @@ describe("the places that link to them", () => {
     expect(document.body.textContent).not.toContain("Binary Labs");
     expect(document.body.textContent).not.toContain("what the service does and does not promise");
     expect(document.body.textContent).toContain("the two documents that cover this server");
-    expect(screen.getByRole("link", { name: "Terms of Service" }).getAttribute("href")).toBe(OWN.terms);
-    expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe(OWN.privacy);
+    // The text and each link read the answer through their own hook, so the links can follow the text by a tick.
+    await waitFor(() => expect(screen.getByRole("link", { name: "Terms of Service" }).getAttribute("href")).toBe(OWN.terms));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe(OWN.privacy));
   });
 });
