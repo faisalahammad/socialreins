@@ -1280,7 +1280,11 @@ function Operate() {
       </p>
       <Code>{`docker compose stop brain web\ndocker compose exec -T postgres pg_restore -U socialreins -d socialreins --clean --if-exists --no-owner < socialreins-2026-12-15.dump\ndocker run --rm -v socialreins_media:/media -v "$PWD":/backup alpine \\\n  sh -c "tar xzf /backup/media-2026-12-15.tgz -C /media && chown -R 10001:999 /media"\ndocker compose start brain web`}</Code>
       <p>
-        The <C>chown</C> gives the files back to brain&apos;s user (10001) and group (999), which cannot read them otherwise. On a new machine: clone the repository, put your saved <C>.env</C> back (the same <C>ENCRYPTION_KEY</C> and <C>POSTGRES_PASSWORD</C>), run <C>docker compose up -d postgres</C>, restore the database and media as above, then run <C>docker compose up -d</C>. Pin the image tag of the release the backup was taken on first (see Update below), and update afterwards. Restore with the same Postgres major version as the dump, or newer.
+        The <C>chown</C> gives the files back to brain&apos;s user (10001) and group (999), which cannot read them otherwise. On a new machine: clone the repository, put your saved <C>.env</C> back (the same <C>ENCRYPTION_KEY</C> and <C>POSTGRES_PASSWORD</C>), run <C>docker compose up -d postgres</C>, restore the database and media as above, then run <C>docker compose up -d</C>. Pin the image tag of the release the backup was taken on first (see Update below), and update afterwards. Restore with the same Postgres major version as the dump, or newer: to move to a newer one, follow{" "}
+        <a href="#postgres-major" className={link}>
+          Postgres versions and major upgrades
+        </a>
+        .
       </p>
 
       <h3 id="drill">A restore drill</h3>
@@ -1372,6 +1376,50 @@ function Operate() {
         <strong>On Railway,</strong> back up first (the backup job above has a Railway recipe), read the changelog, then change the image tag of the brain and web services to the new release, the same tag on both (for example <C>ghcr.io/socialreins/brain:{RELEASE}</C>), and Redeploy each. brain migrates when it starts. Railway keeps your settings, so nothing else changes.
       </p>
 
+      <h3 id="postgres-major">Postgres versions and major upgrades</h3>
+      <p>
+        <strong>Docker Compose runs PostgreSQL 17.</strong> <C>docker-compose.yml</C> pins <C>postgres:17</C> by digest (17.12 today). <strong>The Railway template runs 18:</strong> its Postgres service is Railway&apos;s <C>postgres-ssl:18</C> image. Both are current, and which one you run changes nothing about how you use SocialReins. Neither moves by itself, but a release can change the pinned line in <C>docker-compose.yml</C>, so read the changelog before a <C>git pull</C> that touches it.
+      </p>
+      <p>
+        A <strong>minor</strong> update (17.11 to 17.12) is only a new image over the same data. A <strong>major</strong> one (17 to 18) is not: the data files of one major cannot be opened by the next. Never point a newer Postgres at an old data directory, and never change <C>postgres:17</C> to <C>postgres:18</C> in place. The server refuses (<C>database files are incompatible with server</C>, and the 18 Docker image refuses to start on a folder that holds 17 data), so nothing is damaged, but it does not start either. A major bump is a dump and a restore into a new, empty volume. The steps below were run for real, from 17.12 to 18.7, on a database with a signed-in user:
+      </p>
+      <ol className="list-decimal pl-6">
+        <li>
+          <strong>Take a full backup</strong> (above), then stop brain and web so nothing writes after the dump, and dump from the old Postgres:
+        </li>
+      </ol>
+      <Code>{`docker compose stop brain web\ndocker compose exec -T postgres pg_dump -U socialreins -Fc socialreins > socialreins-before-18.dump\ndocker compose stop postgres`}</Code>
+      <ol className="list-decimal pl-6" start={2}>
+        <li>
+          <strong>Switch to the new major with a file of your own,</strong> so <C>git pull</C> still has nothing to merge. Create <C>docker-compose.override.yml</C> next to <C>docker-compose.yml</C> (Compose reads it by itself; use a Docker Compose new enough for <C>!override</C>, 2.24 or later). The new volume leaves the old one untouched, and it is mounted one folder higher because the 18 image keeps its data in a version-named folder:
+        </li>
+      </ol>
+      <Code>{`services:\n  postgres:\n    image: postgres:18\n    volumes: !override\n      - postgres18:/var/lib/postgresql\nvolumes:\n  postgres18:`}</Code>
+      <p>
+        If you start Compose with <C>-f</C> (for example the single-address file), add <C>-f docker-compose.override.yml</C> last, because a <C>-f</C> list replaces the automatic reading of this file.
+      </p>
+      <ol className="list-decimal pl-6" start={3}>
+        <li>
+          <strong>Start the new, empty Postgres, wait for it, and restore.</strong> The restore takes the name <C>socialreins</C> that the new Postgres has already made, so it needs no <C>--clean</C>:
+        </li>
+      </ol>
+      <Code>{`docker compose up -d --wait postgres\ndocker compose exec -T postgres pg_restore -U socialreins -d socialreins --no-owner < socialreins-before-18.dump\ndocker compose up -d`}</Code>
+      <ol className="list-decimal pl-6" start={4}>
+        <li>
+          <strong>Check it.</strong> <C>docker compose ps</C> shows <C>postgres:18</C> healthy, brain starts (it checks <C>ENCRYPTION_KEY</C> against the restored database and migrates), and you are still signed in, because sessions live in the database. Open Check my setup in the Admin console.
+        </li>
+        <li>
+          <strong>Keep the old volume for a while.</strong> It is your way back: delete <C>docker-compose.override.yml</C> and run <C>docker compose up -d</C>, and Postgres 17 starts on the old data (without anything written since the switch). When you are sure, remove it: <C>docker volume ls</C> shows its name (a clone called <C>socialreins</C> has <C>socialreins_postgres</C>), and <C>docker volume rm socialreins_postgres</C> deletes it for good.
+        </li>
+      </ol>
+      <p>
+        A dump only travels forward: restore into the same major or a newer one, and do not rely on loading a newer dump into an older server. On Railway the rule is the same and the route is the same shape (a dump, a new Postgres service of the newer major, a restore into it, then brain pointed at the new service); the{" "}
+        <a href={brainOps} className={link} target="_blank" rel="noopener noreferrer">
+          ops/backup
+        </a>{" "}
+        job has the dump (with a Railway recipe) and its restore commands. The Railway steps were not run for this page.
+      </p>
+
       <h2 id="check-my-setup">Check my setup</h2>
       <p>
         When something does not work, start here. In the Admin console open <strong>Check my setup</strong> (on your install, <C>/admin/settings/diagnostics</C>) and press <strong>Run checks</strong>. The server tests itself from the inside, in parallel, and answers one line for each: fine, look at this, broken, or not checked, with what it found and what to do, and a link to the page that fixes it.
@@ -1447,7 +1495,58 @@ function Operate() {
 
       <h2 id="sizing">Sizing</h2>
       <p>
-        Measured numbers will be added: how much memory and CPU the three containers use idle and under load, and the size of a small server that is enough. Until then, start on a machine you can resize, watch <C>docker stats</C> for a week, and size from what you see.
+        What a small install uses, measured and not guessed. The numbers are from release <strong>v0.5.0</strong> (brain and web from <C>ghcr.io/socialreins/</C>, and the PostgreSQL 17.12 of the compose file), on a new <C>sh scripts/init.sh</C> and <C>docker compose up -d</C> on one machine: Docker in a VM with 5 GB of memory, arm64 images. They were read with <C>docker stats --no-stream</C> (every few seconds, so a spike between two readings is missed; it counts memory the processes hold, not the file cache) and <C>docker compose ps</C>. Memory is in MiB.
+      </p>
+      <div tabIndex={0} role="region" aria-label="Memory and CPU of the three containers" className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
+        <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+          <thead>
+            <tr>
+              <th scope="col" className="border-b border-ink/10 p-3">Container</th>
+              <th scope="col" className="border-b border-ink/10 p-3">First 3 minutes</th>
+              <th scope="col" className="border-b border-ink/10 p-3">Idle, minutes 5 to 9</th>
+              <th scope="col" className="border-b border-ink/10 p-3">After sign-up</th>
+              <th scope="col" className="border-b border-ink/10 p-3">Peak in the burst</th>
+              <th scope="col" className="border-b border-ink/10 p-3">Peak CPU in the burst</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ["postgres", "58 to 71", "76 to 81", "78", "81", "4% of one core"],
+              ["brain", "11", "38", "38", "39", "7% of one core"],
+              ["web", "75 to 96", "80 to 82", "80", "395", "136% of one core"],
+              ["All three", "about 150 to 165", "about 195", "about 195", "about 515 (the three peaks added)", ""],
+            ].map(([name, start, idle, signup, peak, cpu]) => (
+              <tr key={name}>
+                <th scope="row" className="border-b border-ink/10 p-3 align-top">{name}</th>
+                <td className="border-b border-ink/10 p-3 align-top">{start}</td>
+                <td className="border-b border-ink/10 p-3 align-top">{idle}</td>
+                <td className="border-b border-ink/10 p-3 align-top">{signup}</td>
+                <td className="border-b border-ink/10 p-3 align-top">{peak}</td>
+                <td className="border-b border-ink/10 p-3 align-top">{cpu}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>
+          <strong>Idle.</strong> Each container read between 0 and 4% of one core once it had started, and mostly 0. brain began at 11 MiB and had grown to 38 MiB by the fifth minute, where it stayed.
+        </li>
+        <li>
+          <strong>After sign-up.</strong> Signing up the first user (the sign-in link taken from brain&apos;s log) moved no reading by more than 1 MiB.
+        </li>
+        <li>
+          <strong>The burst.</strong> 200 calls to <C>/health</C> took about a second and all answered 200. Then 2,000 requests, ten at a time, mixing the signed-in pages, the docs and the API (all answered 200), took 7 seconds, about 285 a second. web did the work: it peaked at 395 MiB and about 1.4 cores, then fell back to 87 MiB. brain and Postgres hardly moved.
+        </li>
+        <li>
+          <strong>Disk.</strong> The images take 279 MB (brain), 342 MB (web) and 696 MB (Postgres), 1.3 GB together. The Postgres volume was 54 MB after the first start and 69 to 71 MB after the sign-up and the burst: the database itself is 13 MB with its 110 tables, and the rest is Postgres&apos;s own files, which include its write-ahead log. The media volume was empty.
+        </li>
+      </ul>
+      <p>
+        <strong>Read these as idle and light-load numbers,</strong> from one machine and about ten minutes of running. They do not cover connected accounts and real publishing, uploads and video, a database with real content, AI calls, many people at once for long, or amd64 hardware, and memory over days. Railway&apos;s own service metrics show the same figures for the Railway install, which was not measured here.
+      </p>
+      <p>
+        <strong>A place to start.</strong> For a small team, 1 vCPU and 1 GB of memory is a reasonable first size. The idle total is about 195 MiB, and the three peaks of a burst far busier than a few people clicking around add up to about 515 MiB, which leaves room for the system itself. The tests did not run on a machine that small, and web used about 1.4 cores in the burst, so on one vCPU a burst like that is slower, not out of memory. Give it disk for about 1.4 GB of images and a new database, plus your media, your backups, and the old release images that stay after each update (<C>docker image prune -a</C> removes every image no container uses). Beyond that, size from your own use: put the server on a plan you can resize, watch <C>docker stats</C> for a week and add memory when the readings tell you to.
       </p>
     </>
   );

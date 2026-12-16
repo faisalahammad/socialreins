@@ -203,14 +203,91 @@ describe("logs, health, security, telemetry and sizing", () => {
     expect(t).toContain("GA_MEASUREMENT_ID");
   });
 
-  it("gives no resource numbers it has not measured", () => {
-    const t = text();
-    expect(t).toMatch(/measured numbers will be added/i);
-    expect(t).not.toMatch(/\b\d+(\.\d+)?\s?(MB|MiB|GB|GiB)\b/);
+  it("gives measured sizing numbers with how, on which release, and says they are idle and light-load figures", () => {
+    const el = page();
+    const t = (el.textContent ?? "").replace(/\s+/g, " ");
+    expect(t).not.toMatch(/measured numbers will be added/i);
+    // Where the numbers come from: the release, the way they were read, the machine.
+    expect(t).toContain("The numbers are from release v0.5.0");
+    expect(t).toContain("docker stats --no-stream");
+    expect(t).toContain("docker compose ps");
+    expect(t).toMatch(/5 GB/);
+    expect(t).toMatch(/arm64/);
+    // The figures: one row per container, and the totals the recommendation rests on.
+    const rows = [...el.querySelectorAll("#sizing ~ div table tbody tr")];
+    expect(rows.map((tr) => tr.querySelector("th")?.textContent)).toEqual(["postgres", "brain", "web", "All three"]);
+    expect(t).toMatch(/about 195/);
+    expect(t).toMatch(/2,000 requests, ten at a time/);
+    expect(t).toMatch(/1\.3 GB together/);
+    // Honest limits and a recommendation that stays inside them.
+    expect(t).toMatch(/idle and light-load numbers/);
+    expect(t).toMatch(/do not cover connected accounts and real publishing/);
+    expect(t).toMatch(/1 vCPU and 1 GB of memory is a reasonable first size/);
+    expect(t).toMatch(/did not run on a machine that small/);
+    expect(t).toMatch(/watch docker stats for a week/);
   });
 
   it("has no em dash", () => {
     expect(text()).not.toContain("\u2014");
+  });
+});
+
+describe("Postgres versions and major upgrades", () => {
+  it("says which major each hosting path runs, and that the compose pin is what the page describes", () => {
+    // If Dependabot or a release moves the pinned major, this fails: update the page (and re-run the steps) with it.
+    expect(compose).toMatch(/image: postgres:17@sha256:[0-9a-f]{64}/);
+    const el = page();
+    const t = (el.textContent ?? "").replace(/\s+/g, " ");
+    expect(t).toContain("Docker Compose runs PostgreSQL 17.");
+    expect(t).toContain("The Railway template runs 18");
+    expect(t).toContain("postgres-ssl:18");
+    expect(el.querySelector("h3#postgres-major")).not.toBeNull();
+  });
+
+  it("is linked from the Restore section", () => {
+    expect(hrefs(page())).toContain("#postgres-major");
+  });
+
+  it("says a major bump is a dump and a restore, and never to point a newer Postgres at an old data directory", () => {
+    const t = text().replace(/\s+/g, " ");
+    expect(t).toMatch(/A major one \(17 to 18\) is not/);
+    expect(t).toMatch(/Never point a newer Postgres at an old data directory/);
+    expect(t).toMatch(/never change postgres:17 to postgres:18 in place/);
+    expect(t).toContain("database files are incompatible with server");
+    expect(t).toMatch(/dump and a restore into a new, empty volume/);
+  });
+
+  it("gives the tested commands in order: stop, dump from the old one, new volume, restore, check, keep the old volume", () => {
+    const T = text();
+    const at = (x: string) => T.indexOf(x);
+    const steps = [
+      "docker compose stop brain web",
+      "pg_dump -U socialreins -Fc socialreins > socialreins-before-18.dump",
+      "docker-compose.override.yml",
+      "image: postgres:18",
+      "postgres18:/var/lib/postgresql",
+      "docker compose up -d --wait postgres",
+      "pg_restore -U socialreins -d socialreins --no-owner < socialreins-before-18.dump",
+      "docker volume rm socialreins_postgres",
+    ];
+    expect(steps.every((x) => at(x) >= 0)).toBe(true);
+    const idx = steps.map(at);
+    expect([...idx].sort((a, b) => a - b)).toEqual(idx);
+    // The new volume sits at the 18 image's mount point, not the old data path, and replaces the list (!override), not adds to it.
+    expect(T).toContain("volumes: !override");
+    expect(T).not.toMatch(/postgres18:\/var\/lib\/postgresql\/data/);
+    // The commands use the compose file's own service, user and database.
+    expect(compose).toContain("POSTGRES_USER: socialreins");
+    expect(compose).toContain("POSTGRES_DB: socialreins");
+    expect(compose).toMatch(/volumes: \[postgres:\/var\/lib\/postgresql\/data\]/);
+    // The restore needs no --clean: the new database is empty.
+    expect(T).toMatch(/needs no --clean/);
+  });
+
+  it("warns that -f replaces the automatic override file, and says the Railway steps were not run", () => {
+    const t = text().replace(/\s+/g, " ");
+    expect(t).toMatch(/add -f docker-compose\.override\.yml last/);
+    expect(t).toMatch(/Railway steps were not run/);
   });
 });
 
