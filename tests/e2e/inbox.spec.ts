@@ -1832,6 +1832,33 @@ test("photos and stickers show as thumbnails linking to the original, and a labe
   await expect(link).toHaveAttribute("href", expired.url);
 });
 
+test("the list loads when the accounts arrive after the header's set", { tag: "@cross-browser" }, async ({ page }) => {
+  await brain(page, "owner");
+  // The Default set holds every account, so the list's own address (its key) is the same before and after the accounts land.
+  // They are held back until the header has picked the set and the page has read the sets: the list must still load then.
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/v1/connections", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  let setsAnswered = 0;
+  await page.route(/\/v1\/social-sets$/, async (route) => {
+    await route.fallback();
+    setsAnswered++;
+  });
+  await page.goto("/inbox");
+  await page.waitForFunction(() => localStorage.getItem("current-set:t1") === "d");
+  // One read for the header, one for the page and one for the header's counts, which asks once the set is picked: by then the
+  // page has the sets. Two frames let it draw with them.
+  await expect.poll(() => setsAnswered).toBeGreaterThanOrEqual(3);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  release();
+  const rows = page.getByRole("region", { name: "All inboxes" }).getByRole("list", { name: "Items" }).getByRole("listitem");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Hi, can we talk?");
+});
+
 test("a new inbox opened before the accounts load ticks them once they arrive", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, "owner");
   let release = () => {};

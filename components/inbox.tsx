@@ -800,6 +800,9 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     document.getElementById("inbox-search")?.focus();
   }
 
+  // `ready` is a dependency because `key` can stay the same when it turns true: the accounts arriving after the header's
+  // set (the Default set holds every account, so `setIds` is undefined before and after) changes nothing in the key, and
+  // without it the list would stay on "Loading items" with nothing left to ask for it.
   useEffect(() => {
     if (!ready || !currentId) return;
     let live = true;
@@ -817,7 +820,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` holds every filter fetchItems reads
-  }, [currentId, key, reloads]);
+  }, [currentId, key, reloads, ready]);
 
   // The narrowed count of the inbox being viewed, asked with the list and after a reload. The
   // poll below and the item changes above keep it fresh; this covers a filter change.
@@ -825,7 +828,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     if (!ready || !currentId || !wantsCount) return;
     fetchCount(currentId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` holds every filter fetchCount reads
-  }, [currentId, key, reloads, current?.is_all]);
+  }, [currentId, key, reloads, current?.is_all, ready]);
 
   // The Comments chips' numbers, asked with the list and after a reload; the poll and an item's
   // change refresh them, so a number never outlives the list it labels.
@@ -881,7 +884,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       document.removeEventListener("visibilitychange", onVisible);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` holds every filter fetchItems reads
-  }, [currentId, key]);
+  }, [currentId, key, ready]);
 
   useEffect(() => {
     heading.current = null;
