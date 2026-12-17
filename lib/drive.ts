@@ -1,7 +1,7 @@
 import { api, apiDetail, getTabTeam, type Failure, type Refused } from "@/lib/auth";
 import { apiUrl } from "@/lib/waitlist";
 
-// Google Drive for media (brain's /v1/team/media-drive, decision 0047): a team connects one Google account, and the people who
+// Google Drive for media (brain's /v1/team/media-drive): a team connects one Google account, and the people who
 // compose pick videos from it in Google's own Picker. The files stay in Drive; brain reads them when a post goes out.
 
 export type DriveStatus = {

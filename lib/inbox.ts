@@ -27,7 +27,7 @@ export const inboxName = (i: Inbox) => (i.is_all ? "All inboxes" : i.name);
 // What an inbox listens to, in one plain line, so a DM inbox and a comments inbox are told apart:
 // "Comments and mentions from 2 accounts on Instagram", "DMs from 3 accounts", "DMs, comments and
 // mentions from these accounts". No kind ticked means every kind, and so does all three: named in
-// full, so a badge beside it that counts comments too is not read as DMs only (decision 0021). The network is named
+// full, so a badge beside it that counts comments too is not read as DMs only. The network is named
 // only when every account is on one; accounts not in the list (gone or still loading) are left out
 // of the network count but still counted.
 export type Listening = { kinds: Kind[]; accountIds: string[]; accounts: { id: string; provider: string }[]; all?: boolean };

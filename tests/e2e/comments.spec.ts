@@ -1102,7 +1102,7 @@ test("Esc closes a view's menu first and leaves the filters alone", { tag: "@cro
 
 test("a long view name and a long account name never widen the panel past its pane", { tag: "@cross-browser" }, async ({ page }) => {
   const long = "A view with a name that goes on and on to sixty characters or so";
-  const wide = [...accounts.slice(0, 3), account("fb2", "facebook", "Harun R. Rayhan - Solutions Architect (DevOps and AI) - a very long Page name", ["sA"])];
+  const wide = [...accounts.slice(0, 3), account("fb2", "facebook", "Alex R. Rivera - Solutions Architect (DevOps and AI) - a very long Page name", ["sA"])];
   await brain(page, { views: [view("v1", long, { network: "bluesky" }, true)], accounts: wide });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/comments?view=none");

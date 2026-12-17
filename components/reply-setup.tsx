@@ -278,7 +278,7 @@ export function ReplySetupEditor({
   }
 
   const count = chars(instructions);
-  // The languages replies may be in (decision 0040). A team always has a primary one (English until it picks); a set may
+  // The languages replies may be in. A team always has a primary one (English until it picks); a set may
   // follow the team's instead.
   // A brain from before the languages sends none: the block is left out, and nothing about them is sent.
   const hasLanguages = (limits.languages ?? []).length > 0;

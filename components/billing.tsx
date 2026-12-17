@@ -18,7 +18,7 @@ const banners: Record<string, string> = {
   credits_success: "Thanks. Your credits will show here in a moment. Reload if they don't.",
   credits_canceled: "The credit purchase was canceled.",
 };
-// USD, decision 0006: one credit is one X post, and credits never expire.
+// USD: one credit is one X post, and credits never expire.
 const packs: { pack: Pack; posts: number; price: number }[] = [
   { pack: "x100", posts: 100, price: 5 },
   { pack: "x500", posts: 500, price: 20 },

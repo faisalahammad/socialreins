@@ -13,7 +13,7 @@ import { breadcrumbSchema } from "@/lib/seo";
 
 // The two developer pages: the REST API and the MCP server. Both are written for SocialReins Cloud at
 // brain.socialreins.com; a self-hosted install uses its own BRAIN_URL in the same places. The facts mirror brain's README
-// (the plan repo's decisions hold the reasons) and the endpoint reference is read from brain's own /openapi.json.
+// and the endpoint reference is read from brain's own /openapi.json.
 
 const API = "https://brain.socialreins.com";
 

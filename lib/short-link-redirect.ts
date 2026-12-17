@@ -1,6 +1,6 @@
 import { serverKey } from "@/lib/wall-address";
 
-// Short links (decision 0038): /l/<code> shares its address with link in bio (/l/<handle>), and proxy.ts tells them
+// Short links: /l/<code> shares its address with link in bio (/l/<handle>), and proxy.ts tells them
 // apart here. Server only. brain makes the codes and counts the clicks; this asks where a code goes and redirects.
 
 // brain's alphabet (core::short): letters and digits without the look-alikes 0, O, o, 1, I, i and l.

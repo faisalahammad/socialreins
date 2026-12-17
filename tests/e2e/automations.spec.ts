@@ -240,7 +240,7 @@ test("an automation on X shows what a run costs while it is edited", async ({ pa
 
 test("a LinkedIn account shows Needs LinkedIn approval and cannot be picked", async ({ page }) => {
   await brain(page, "owner");
-  await page.route("**/v1/connections", (route) => route.fulfill({ json: [alice, { ...alice, id: "l1", provider: "linkedin", handle: null, display_name: "Harun on LinkedIn" }] }));
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: [alice, { ...alice, id: "l1", provider: "linkedin", handle: null, display_name: "Alex on LinkedIn" }] }));
   let asked = 0;
   await page.route("**/v1/automations/linkedin", (route) => {
     asked += 1;
@@ -248,7 +248,7 @@ test("a LinkedIn account shows Needs LinkedIn approval and cannot be picked", as
   });
   await page.goto("/automations/new?template=comment-to-dm");
   await page.getByRole("radio", { name: "Pick accounts" }).check();
-  const li = page.getByRole("checkbox", { name: /Harun on LinkedIn/ });
+  const li = page.getByRole("checkbox", { name: /Alex on LinkedIn/ });
   await expect(li).toBeDisabled();
   await expect(page.getByText("Needs LinkedIn approval")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Alice/ })).toBeEnabled();

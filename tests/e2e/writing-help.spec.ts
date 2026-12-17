@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// AI writing help in the composer (gap audit row 13): it only suggests, and a pick goes into a box to edit.
+// AI writing help in the composer: it only suggests, and a pick goes into a box to edit.
 const me = { id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "member" } };
 const sets = [{ id: "d", name: "All sets", is_default: true, account_ids: ["c1", "c2"], account_count: 2, created_at: "2026-10-01T10:00:00Z", deleted_at: null }];
 const account = (id: string, provider: string, handle: string) => ({ id, provider, external_id: `x-${id}`, handle, display_name: null, avatar_url: null, token_expires_at: null, set_ids: ["d"], created_at: "2026-10-20T10:00:00Z" });

@@ -5,8 +5,8 @@
 // table to its rules: every network present, real dates, allowed states, honest counts).
 //
 // It is a plain data file with no imports, so a test or a script can read it. Each entry is written from
-// the project's own records (ArchBoss plan/status.md, plan/meta-app-review.md, plan/mvp-open.md and the
-// network decisions), never from a guess. `checked` is the date the status was last confirmed against them.
+// the project's own records, never from a guess. `checked` is the date the status was last confirmed
+// against them.
 
 // How far a network's review of our app has gone.
 export const approvalStates = ["full", "partial", "none", "not-needed"] as const;
@@ -255,9 +255,9 @@ export function summaryLine(counts: StateCounts = stateCounts()): string {
   return `${parts.join(", ")}.`;
 }
 
-// Whether /app-status is offered to search engines. It is off until 2026-12-23: Harun's rule of 2026-12-09 is no
-// new indexable page before then (plan/marketing.md section 3, "Slow SEO, no page factory"). Set it to true to put
-// the page in the sitemap and drop its noindex; tests/e2e/app-status.spec.ts follows this value.
+// Whether /app-status is offered to search engines. It is off until 2026-12-23: no new indexable page before
+// then. Set it to true to put the page in the sitemap and drop its noindex; tests/e2e/app-status.spec.ts
+// follows this value.
 export const appStatusIndexed = false;
 
 // The page's entry for lib/seo.ts: its title, description and keywords, kept to the same rules as every public page.

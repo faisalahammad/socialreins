@@ -13,7 +13,7 @@ export function ReconnectBanner({ accounts, canManage, onReconnect }: { accounts
     <div id={RECONNECT_BANNER} role="status" className="mb-3 grid gap-1 rounded-lg bg-signal/10 px-2.5 py-1.5 text-sm">
       {accounts.map((c) => (
         <p key={c.id} className="@container flex min-w-0 items-center gap-2">
-          {/* One line: "Threads Harun R.: Reconnect to reply". A narrow column keeps the hint for screen readers only,
+          {/* One line: "Threads Alex R.: Reconnect to reply". A narrow column keeps the hint for screen readers only,
               since half a hint reads worse than the button alone. */}
           <NetworkChip provider={c.provider} />{" "}
           <strong className="min-w-0 shrink truncate">

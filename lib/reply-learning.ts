@@ -2,7 +2,7 @@ import { api, failure, request, type Failure } from "@/lib/auth";
 import { relativeTime } from "@/lib/inbox";
 import type { Level, Rule } from "@/lib/reply-setup";
 
-// What AI replies learned (decision 0037, step 3): short plain lines a learning run wrote from the replies the team
+// What AI replies learned: short plain lines a learning run wrote from the replies the team
 // sent, for the team and for each set with a level of its own. Absent from a brain that has no learning run: the web
 // then shows nothing and calls none of these addresses (`learning` in the AI settings is the sign).
 export type Verdict = "right" | "wrong";

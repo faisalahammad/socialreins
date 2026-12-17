@@ -3,7 +3,7 @@ import { apiUrl } from "@/lib/waitlist";
 import type { Platform } from "@/lib/counts";
 import type { ThreadPart } from "@/lib/posts";
 
-// Client review links (brain's /v1/review-links, decision 0032): a team shares some drafts or scheduled posts with a client who has no
+// Client review links (brain's /v1/review-links): a team shares some drafts or scheduled posts with a client who has no
 // account. The client's answer is advice shown on the post; it never approves, edits or publishes anything.
 export const MAX_REVIEW_POSTS = 50;
 export const MAX_REVIEW_NAME = 60;

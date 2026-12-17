@@ -10,7 +10,7 @@ import { LogoMark } from "@/components/logo";
 // The public wall of a team: the quotes it granted and chose to show, at /wall/<team>. `wall` is a
 // reserved team address in brain (RESERVED_SLUGS), so no team can take it for its own page, and a
 // team page lives under /t/ anyway. Indexable, with its own metadata, and no Review or
-// AggregateRating structured data (decision 0023).
+// AggregateRating structured data.
 
 type Params = { params: Promise<{ team: string }> };
 

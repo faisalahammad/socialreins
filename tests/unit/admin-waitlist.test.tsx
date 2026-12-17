@@ -40,7 +40,7 @@ import { Admin } from "@/components/admin";
 
 const signup = (n: number, over: Partial<Signup> = {}): Signup => ({
   id: `w${n}`,
-  email: ["harun@gmail.com", "jessica.alvarez@fastmail.org", "bob+news@example.com", "mia@proton.me", "someone@acme.io"][n - 1] ?? `person${n}@example.com`,
+  email: ["ada@example.com", "jessica.alvarez@fastmail.org", "bob+news@example.com", "mia@proton.me", "someone@acme.io"][n - 1] ?? `person${n}@example.com`,
   source: "web",
   name: null,
   created_at: "2026-11-01T09:00:00Z",
@@ -84,7 +84,7 @@ const row = (email: string) => screen.getByRole("row", { name: new RegExp(email.
 describe("the waitlist hides emails until the eye is clicked", () => {
   it("shows every address masked, and the full address nowhere in the page", async () => {
     await shown();
-    expect(screen.getByText("ha***@gm***.com")).toBeTruthy();
+    expect(screen.getByText("a***@ex***.com")).toBeTruthy();
     expect(screen.getByText("je***@fa***.org")).toBeTruthy();
     // A plus tag is left out of the mask.
     expect(screen.getByText("b***@ex***.com")).toBeTruthy();
@@ -101,16 +101,16 @@ describe("the waitlist hides emails until the eye is clicked", () => {
         for (const e of EMAILS) expect(el.getAttribute(attr), `${el.tagName} ${attr}`).not.toContain(e);
       }
     }
-    expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Actions for a***@ex***.com" })).toBeTruthy();
     expect(document.querySelector("a[href^='mailto:']")).toBeNull();
   });
 
   it("shows one address when its eye is clicked, and hides it again on the next click", async () => {
     await shown();
-    const eye = within(row("ha***@gm***.com")).getByRole("button", { name: "Show email" });
+    const eye = within(row("a***@ex***.com")).getByRole("button", { name: "Show email" });
     fireEvent.click(eye);
-    expect(within(screen.getByRole("row", { name: /harun@gmail\.com/ })).getByText("harun@gmail.com")).toBeTruthy();
-    expect(body()).toContain("harun@gmail.com");
+    expect(within(screen.getByRole("row", { name: /ada@example\.com/ })).getByText("ada@example.com")).toBeTruthy();
+    expect(body()).toContain("ada@example.com");
     // Only that one: the others stay masked.
     expect(body()).not.toContain("jessica.alvarez@fastmail.org");
     const hide = screen.getByRole("button", { name: "Hide email" });
@@ -118,13 +118,13 @@ describe("the waitlist hides emails until the eye is clicked", () => {
     expect(screen.getAllByRole("button", { name: "Show email" })).toHaveLength(2);
     fireEvent.click(hide);
     expect(leaks()).toEqual([]);
-    expect(screen.getByText("ha***@gm***.com")).toBeTruthy();
+    expect(screen.getByText("a***@ex***.com")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Show email" })).toHaveLength(3);
   });
 
   it("keeps the eye next to the address, outside the actions menu, and reachable by keyboard", async () => {
     await shown();
-    const eye = within(row("ha***@gm***.com")).getByRole("button", { name: "Show email" });
+    const eye = within(row("a***@ex***.com")).getByRole("button", { name: "Show email" });
     expect(eye.tagName).toBe("BUTTON");
     expect(eye.getAttribute("type")).toBe("button");
     expect(eye.getAttribute("tabindex")).toBeNull();
@@ -137,7 +137,7 @@ describe("the waitlist hides emails until the eye is clicked", () => {
     const { rerender } = render(<Admin />);
     await screen.findByRole("table");
     fireEvent.click(screen.getAllByRole("button", { name: "Show email" })[0]);
-    expect(body()).toContain("harun@gmail.com");
+    expect(body()).toContain("ada@example.com");
     on("offset=50");
     api.listWaitlist.mockResolvedValue(page([signup(1), signup(2), signup(3)], 120));
     rerender(<Admin />);
@@ -159,41 +159,41 @@ describe("the waitlist hides emails until the eye is clicked", () => {
   it("masks the address in the actions menu, the confirmation, and the messages, unless it was revealed", async () => {
     api.removeSignup.mockResolvedValue("ok");
     await shown();
-    const actions = screen.getByRole("button", { name: "Actions for ha***@gm***.com" });
+    const actions = screen.getByRole("button", { name: "Actions for a***@ex***.com" });
     fireEvent.click(actions);
-    expect(screen.getByRole("menu", { name: "Actions for ha***@gm***.com" })).toBeTruthy();
+    expect(screen.getByRole("menu", { name: "Actions for a***@ex***.com" })).toBeTruthy();
     expect(leaks()).toEqual([]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
-    expect(screen.getByText(/Remove ha\*\*\*@gm\*\*\*\.com from the waitlist\?/)).toBeTruthy();
+    expect(screen.getByText(/Remove a\*\*\*@ex\*\*\*\.com from the waitlist\?/)).toBeTruthy();
     expect(leaks()).toEqual([]);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
     });
-    expect(await screen.findByText("Removed ha***@gm***.com from the waitlist.")).toBeTruthy();
+    expect(await screen.findByText("Removed a***@ex***.com from the waitlist.")).toBeTruthy();
     expect(leaks()).toEqual([]);
   });
 
   it("names a revealed address in the confirmation and the message", async () => {
     api.removeSignup.mockResolvedValue("ok");
     await shown();
-    fireEvent.click(within(row("ha***@gm***.com")).getByRole("button", { name: "Show email" }));
-    fireEvent.click(screen.getByRole("button", { name: "Actions for harun@gmail.com" }));
+    fireEvent.click(within(row("a***@ex***.com")).getByRole("button", { name: "Show email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ada@example.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
-    expect(screen.getByText(/Remove harun@gmail\.com from the waitlist\?/)).toBeTruthy();
+    expect(screen.getByText(/Remove ada@example\.com from the waitlist\?/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
     });
-    expect(await screen.findByText("Removed harun@gmail.com from the waitlist.")).toBeTruthy();
+    expect(await screen.findByText("Removed ada@example.com from the waitlist.")).toBeTruthy();
   });
 
   it("masks the approval message too", async () => {
     api.approveSignup.mockResolvedValue({ signup: signup(1, { approved_at: "2026-12-01T00:00:00Z" }), mail: "sent" });
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Approve and send invite" }));
     });
-    expect(await screen.findByText("Approved ha***@gm***.com and sent the invite email.")).toBeTruthy();
+    expect(await screen.findByText("Approved a***@ex***.com and sent the invite email.")).toBeTruthy();
     expect(leaks()).toEqual([]);
   });
 
@@ -204,10 +204,10 @@ describe("the waitlist hides emails until the eye is clicked", () => {
       fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     });
     const list = await screen.findByRole("list");
-    expect(within(list).getByText("ha***@gm***.com")).toBeTruthy();
+    expect(within(list).getByText("a***@ex***.com")).toBeTruthy();
     expect(leaks()).toEqual([]);
     fireEvent.click(within(list).getAllByRole("button", { name: "Show email" })[0]);
-    expect(within(list).getByText("harun@gmail.com")).toBeTruthy();
+    expect(within(list).getByText("ada@example.com")).toBeTruthy();
     expect(within(list).queryByText("jessica.alvarez@fastmail.org")).toBeNull();
   });
 });
@@ -218,7 +218,7 @@ describe("the Name column hides a name that is an address", () => {
   it("masks a typed name that is an email, and leaves a name that is not one as it is", async () => {
     withName("typed.name@example.org");
     await shown();
-    const r = row("ha***@gm***.com");
+    const r = row("a***@ex***.com");
     expect(within(r).getByText("ty***@ex***.org")).toBeTruthy();
     expect(document.body.textContent).not.toContain("typed.name@example.org");
     expect(body()).not.toContain("typed.name");
@@ -229,24 +229,24 @@ describe("the Name column hides a name that is an address", () => {
   });
 
   it("masks an address inside a longer name and keeps the words", async () => {
-    withName("Harun (harun@home.net)");
+    withName("Ada (ada@home.net)");
     await shown();
-    expect(screen.getByText("Harun (ha***@ho***.net)")).toBeTruthy();
-    expect(document.body.textContent).not.toContain("harun@home.net");
+    expect(screen.getByText("Ada (a***@ho***.net)")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("ada@home.net");
   });
 
   it("shows the name with the row's address on its eye, and hides both again", async () => {
     withName("typed.name@example.org");
     await shown();
-    const r = row("ha***@gm***.com");
+    const r = row("a***@ex***.com");
     fireEvent.click(within(r).getAllByRole("button", { name: "Show email" })[1]);
     expect(document.body.textContent).toContain("typed.name@example.org");
-    expect(document.body.textContent).toContain("harun@gmail.com");
+    expect(document.body.textContent).toContain("ada@example.com");
     // Only that row.
     expect(document.body.textContent).not.toContain("jessica.alvarez@fastmail.org");
-    fireEvent.click(within(screen.getByRole("row", { name: /harun@gmail\.com/ })).getAllByRole("button", { name: "Hide email" })[0]);
+    fireEvent.click(within(screen.getByRole("row", { name: /ada@example\.com/ })).getAllByRole("button", { name: "Hide email" })[0]);
     expect(document.body.textContent).not.toContain("typed.name@example.org");
-    expect(document.body.textContent).not.toContain("harun@gmail.com");
+    expect(document.body.textContent).not.toContain("ada@example.com");
   });
 
   it("shows no eye and no change for a missing name or one with a plain @", async () => {
@@ -341,7 +341,7 @@ describe("the waitlist pages", () => {
     api.removeSignup.mockResolvedValue("ok");
     await shown();
     expect(api.listWaitlist).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     api.listWaitlist.mockResolvedValue(page([signup(2), signup(3), signup(4)], 7));
     await act(async () => {
@@ -355,17 +355,17 @@ describe("the waitlist pages", () => {
 describe("the row actions menu", () => {
   it("holds Approve and send invite and Remove, with no other button left in the row", async () => {
     await shown();
-    const r = row("ha***@gm***.com");
+    const r = row("a***@ex***.com");
     expect(within(r).queryByRole("button", { name: /^Approve/ })).toBeNull();
     expect(within(r).queryByRole("button", { name: /^Remove/ })).toBeNull();
-    fireEvent.click(within(r).getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(within(r).getByRole("button", { name: "Actions for a***@ex***.com" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Approve and send invite", "Remove"]);
   });
 
   it("offers Resend invite and Remove for an approved signup, and says when Approve is for an unverified one", async () => {
     api.listWaitlist.mockResolvedValue(page([invited(1), signup(2, { verified_at: null })]));
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Resend invite", "Remove"]);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Actions for je***@fa***.org" }));
@@ -376,22 +376,22 @@ describe("the row actions menu", () => {
     let finish: (r: unknown) => void = () => {};
     api.approveSignup.mockReturnValue(new Promise((r) => (finish = r)));
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Approve and send invite" }));
     });
     expect(api.approveSignup).toHaveBeenCalledWith("w1");
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }).textContent).toBe("Sending invite...");
+    expect(screen.getByRole("button", { name: "Actions for a***@ex***.com" }).textContent).toBe("Sending invite...");
     await act(async () => finish({ signup: invited(1), mail: "sent" }));
-    expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }).textContent).toBe("Actions");
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    expect(screen.getByRole("button", { name: "Actions for a***@ex***.com" }).textContent).toBe("Actions");
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Resend invite", "Remove"]);
   });
 
   it("asks before it removes: the menu item only opens the question, and Cancel puts the focus back on Actions", async () => {
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     expect(api.removeSignup).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Yes, remove" })).toBeTruthy();
@@ -399,13 +399,13 @@ describe("the row actions menu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(api.removeSignup).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Yes, remove" })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
   });
 
   it("says what removing an approved entry does", async () => {
     api.listWaitlist.mockResolvedValue(page([signup(1, { approved_at: "2026-12-01T00:00:00Z" })]));
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     expect(screen.getByText(/It is approved: removing it takes the approval away/)).toBeTruthy();
   });
@@ -413,7 +413,7 @@ describe("the row actions menu", () => {
   it("removes only after the question is answered yes", async () => {
     api.removeSignup.mockResolvedValue("ok");
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     // What brain answers when the page is read again after the removal.
     api.listWaitlist.mockResolvedValue(page([signup(2), signup(3)]));
@@ -421,7 +421,7 @@ describe("the row actions menu", () => {
       fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
     });
     expect(api.removeSignup).toHaveBeenCalledWith("w1");
-    await waitFor(() => expect(screen.queryByText("ha***@gm***.com")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("a***@ex***.com")).toBeNull());
   });
 
   it("explains Approve and send invite in plain words next to the table", async () => {
@@ -442,7 +442,7 @@ describe("the invite mail of an approved signup", () => {
   it("says when the invite went out, and that a waiting signup has no invite yet", async () => {
     api.listWaitlist.mockResolvedValue(page([invited(1), signup(2)]));
     await shown();
-    const sent = within(row("ha***@gm***.com"));
+    const sent = within(row("a***@ex***.com"));
     expect(sent.getByText(/^Approved /)).toBeTruthy();
     const badge = sent.getByText(/^Invite sent /);
     expect(badge.getAttribute("data-status")).toBe("sent");
@@ -455,7 +455,7 @@ describe("the invite mail of an approved signup", () => {
   it("says plainly that the invite email was not sent, with where to look", async () => {
     api.listWaitlist.mockResolvedValue(page([unsent(1)]));
     await shown();
-    const r = within(row("ha***@gm***.com"));
+    const r = within(row("a***@ex***.com"));
     expect(r.getByText("Invite email not sent").getAttribute("data-status")).toBe("failed");
     expect(r.queryByText(/^Invite sent/)).toBeNull();
     expect(r.getByText(/Email may not be set up/)).toBeTruthy();
@@ -468,17 +468,17 @@ describe("the invite mail of an approved signup", () => {
     let finish: (r: unknown) => void = () => {};
     api.resendInvite.mockReturnValue(new Promise((r) => (finish = r)));
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     });
     expect(api.resendInvite).toHaveBeenCalledWith("w1");
     expect(screen.queryByText(/Send the invite email to/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }).textContent).toBe("Sending invite...");
+    expect(screen.getByRole("button", { name: "Actions for a***@ex***.com" }).textContent).toBe("Sending invite...");
     await act(async () => finish({ signup: invited(1, { invite_sent_at: "2026-12-02T00:00:00Z" }), mail: "sent" }));
-    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    expect(await screen.findByText("Sent the invite email to a***@ex***.com.")).toBeTruthy();
     // The row now says it went out, and the notice is gone.
-    const r = within(row("ha***@gm***.com"));
+    const r = within(row("a***@ex***.com"));
     expect(r.getByText(/^Invite sent /)).toBeTruthy();
     expect(r.queryByText("Invite email not sent")).toBeNull();
     expect(leaks()).toEqual([]);
@@ -488,26 +488,26 @@ describe("the invite mail of an approved signup", () => {
     api.listWaitlist.mockResolvedValue(page([unsent(1)]));
     api.resendInvite.mockResolvedValue({ signup: unsent(1), mail: "failed" });
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     });
-    expect(await screen.findByText(/The invite email to ha\*\*\*@gm\*\*\*\.com could not be sent/)).toBeTruthy();
-    expect(within(row("ha***@gm***.com")).getByText("Invite email not sent")).toBeTruthy();
+    expect(await screen.findByText(/The invite email to a\*\*\*@ex\*\*\*\.com could not be sent/)).toBeTruthy();
+    expect(within(row("a***@ex***.com")).getByText("Invite email not sent")).toBeTruthy();
   });
 
   it("asks before it sends a second invite to someone who got one, and Cancel sends nothing", async () => {
     api.listWaitlist.mockResolvedValue(page([invited(1)]));
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     expect(api.resendInvite).not.toHaveBeenCalled();
-    expect(screen.getByText(/Send the invite email to ha\*\*\*@gm\*\*\*\.com again\? They got one on /)).toBeTruthy();
+    expect(screen.getByText(/Send the invite email to a\*\*\*@ex\*\*\*\.com again\? They got one on /)).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Yes, resend" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(api.resendInvite).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Yes, resend" })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     expect(leaks()).toEqual([]);
   });
 
@@ -515,50 +515,50 @@ describe("the invite mail of an approved signup", () => {
     api.listWaitlist.mockResolvedValue(page([invited(1)]));
     api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_sent_at: "2026-12-05T00:00:00Z" }), mail: "sent" });
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Yes, resend" }));
     });
     expect(api.resendInvite).toHaveBeenCalledWith("w1");
-    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    expect(await screen.findByText("Sent the invite email to a***@ex***.com.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Yes, resend" })).toBeNull();
-    expect(within(row("ha***@gm***.com")).getByText(new RegExp(`^Invite sent ${new Date("2026-12-05T00:00:00Z").toLocaleDateString(undefined, { dateStyle: "medium" })}`))).toBeTruthy();
+    expect(within(row("a***@ex***.com")).getByText(new RegExp(`^Invite sent ${new Date("2026-12-05T00:00:00Z").toLocaleDateString(undefined, { dateStyle: "medium" })}`))).toBeTruthy();
   });
 
   it("says an approval whose mail got no answer may have been sent, and asks before a resend", async () => {
     api.listWaitlist.mockResolvedValue(page([signup(1)]));
     api.approveSignup.mockResolvedValue({ signup: unsure(1), mail: "unsure" });
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Approve and send invite" }));
     });
-    expect(await screen.findByText(/^Approved ha\*\*\*@gm\*\*\*\.com, so they can sign up\. The invite email may already have been sent/)).toBeTruthy();
+    expect(await screen.findByText(/^Approved a\*\*\*@ex\*\*\*\.com, so they can sign up\. The invite email may already have been sent/)).toBeTruthy();
     // The row does not claim the mail failed: it says nobody can tell, and what to check first.
-    const r = within(row("ha***@gm***.com"));
+    const r = within(row("a***@ex***.com"));
     expect(r.getByText("Invite email unconfirmed").getAttribute("data-status")).toBe("unsure");
     expect(r.queryByText("Invite email not sent")).toBeNull();
     expect(r.getByText(/may have been sent.*Check their inbox or the mail provider's log before you choose Resend invite/)).toBeTruthy();
     expect(r.queryByText(/Email may not be set up/)).toBeNull();
 
     // A resend asks first, so one click cannot send the same invite twice.
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     expect(api.resendInvite).not.toHaveBeenCalled();
-    expect(screen.getByText(/The invite email to ha\*\*\*@gm\*\*\*\.com may already have been sent\. Check their inbox or the mail provider's log first\. Send it again\?/)).toBeTruthy();
+    expect(screen.getByText(/The invite email to a\*\*\*@ex\*\*\*\.com may already have been sent\. Check their inbox or the mail provider's log first\. Send it again\?/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(api.resendInvite).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_sent_at: "2026-12-02T00:00:00Z" }), mail: "sent" });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Yes, resend" }));
     });
     expect(api.resendInvite).toHaveBeenCalledWith("w1");
-    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
-    const after = within(row("ha***@gm***.com"));
+    expect(await screen.findByText("Sent the invite email to a***@ex***.com.")).toBeTruthy();
+    const after = within(row("a***@ex***.com"));
     expect(after.getByText(/^Invite sent /)).toBeTruthy();
     expect(after.queryByText("Invite email unconfirmed")).toBeNull();
     expect(leaks()).toEqual([]);
@@ -571,14 +571,14 @@ describe("the invite mail of an approved signup", () => {
     delete older.invite_unsure_at;
     api.resendInvite.mockResolvedValue({ signup: older, mail: "unsure" });
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     });
-    expect(await screen.findByText(/^The invite email to ha\*\*\*@gm\*\*\*\.com may already have been sent: the mail service did not answer in time\. Check their inbox or the mail provider's log before you choose Resend invite again/)).toBeTruthy();
+    expect(await screen.findByText(/^The invite email to a\*\*\*@ex\*\*\*\.com may already have been sent: the mail service did not answer in time\. Check their inbox or the mail provider's log before you choose Resend invite again/)).toBeTruthy();
     expect(screen.queryByText(/could not be sent/)).toBeNull();
-    expect(within(row("ha***@gm***.com")).getByText("Invite email unconfirmed")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    expect(within(row("a***@ex***.com")).getByText("Invite email unconfirmed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     expect(api.resendInvite).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Yes, resend" })).toBeTruthy();
@@ -587,23 +587,23 @@ describe("the invite mail of an approved signup", () => {
   it("keeps a signup whose invite mail may have gone out unconfirmed after a reload, and asks before a resend until one goes out", async () => {
     api.listWaitlist.mockResolvedValue(page([unsure(1)]));
     await shown();
-    const r = within(row("ha***@gm***.com"));
+    const r = within(row("a***@ex***.com"));
     expect(r.getByText("Invite email unconfirmed").getAttribute("data-status")).toBe("unsure");
     expect(r.queryByText("Invite email not sent")).toBeNull();
     expect(r.getByText(/may have been sent.*Check their inbox or the mail provider's log before you choose Resend invite/)).toBeTruthy();
     // The unsure time came with the list (as after a reload), not from an action in this visit.
     expect(r.queryByText(/Email may not be set up/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     expect(api.resendInvite).not.toHaveBeenCalled();
-    expect(screen.getByText(/The invite email to ha\*\*\*@gm\*\*\*\.com may already have been sent\. Check their inbox or the mail provider's log first\. Send it again\?/)).toBeTruthy();
+    expect(screen.getByText(/The invite email to a\*\*\*@ex\*\*\*\.com may already have been sent\. Check their inbox or the mail provider's log first\. Send it again\?/)).toBeTruthy();
     api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_sent_at: "2026-12-05T00:00:00Z", invite_unsure_at: null }), mail: "sent" });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Yes, resend" }));
     });
     expect(api.resendInvite).toHaveBeenCalledWith("w1");
-    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
-    const after = within(row("ha***@gm***.com"));
+    expect(await screen.findByText("Sent the invite email to a***@ex***.com.")).toBeTruthy();
+    const after = within(row("a***@ex***.com"));
     expect(after.getByText(/^Invite sent /)).toBeTruthy();
     expect(after.queryByText("Invite email unconfirmed")).toBeNull();
     expect(after.queryByText("Invite email not sent")).toBeNull();
@@ -613,7 +613,7 @@ describe("the invite mail of an approved signup", () => {
     api.listWaitlist.mockResolvedValue(page([unsent(1)]));
     api.resendInvite.mockResolvedValue("rate_limited");
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     });
@@ -624,13 +624,13 @@ describe("the invite mail of an approved signup", () => {
     api.listWaitlist.mockResolvedValue(page([unsent(1), signup(2)]));
     api.resendInvite.mockResolvedValue("not_found");
     await shown();
-    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actions for a***@ex***.com" }));
     // What brain answers when the page is read again after the row went.
     api.listWaitlist.mockResolvedValue(page([signup(2)]));
     await act(async () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     });
-    await waitFor(() => expect(screen.queryByText("ha***@gm***.com")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("a***@ex***.com")).toBeNull());
   });
 });
 
@@ -653,7 +653,7 @@ describe("a batch of invites that did not all go out", () => {
     api.listWaitlist.mockResolvedValue(page([unsent(1), unsent(2), signup(3)]));
     await invite({ failed: 2, failed_signups: [unsent(1), unsent(2)] });
     const panel = await screen.findByRole("region", { name: "Invite emails that did not go out" });
-    expect(within(panel).getByText("ha***@gm***.com")).toBeTruthy();
+    expect(within(panel).getByText("a***@ex***.com")).toBeTruthy();
     expect(within(panel).getByText("je***@fa***.org")).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Email settings" }).getAttribute("href")).toBe("/admin/settings/email");
     // A refused mail keeps the approval, as a single approve does: the words say so, and nobody is "invited again".
@@ -661,18 +661,18 @@ describe("a batch of invites that did not all go out", () => {
     expect(within(panel).queryByRole("button", { name: /again/ })).toBeNull();
     expect(panel.textContent).not.toMatch(/not invited yet/);
     // The rows say the same as a single approve that failed.
-    expect(within(row("ha***@gm***.com")).getByText("Invite email not sent")).toBeTruthy();
+    expect(within(row("a***@ex***.com")).getByText("Invite email not sent")).toBeTruthy();
     expect(leaks()).toEqual([]);
 
     api.resendInvite.mockResolvedValue({ signup: invited(1), mail: "sent" });
     await act(async () => {
-      fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to ha***@gm***.com" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to a***@ex***.com" }));
     });
     expect(api.resendInvite).toHaveBeenCalledWith("w1");
     expect(api.inviteSignups).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    expect(await screen.findByText("Sent the invite email to a***@ex***.com.")).toBeTruthy();
     // The one that went out leaves the panel, the other stays.
-    expect(within(panel).queryByText("ha***@gm***.com")).toBeNull();
+    expect(within(panel).queryByText("a***@ex***.com")).toBeNull();
     expect(within(panel).getByText("je***@fa***.org")).toBeTruthy();
   });
 
@@ -682,15 +682,15 @@ describe("a batch of invites that did not all go out", () => {
     const panel = await screen.findByRole("region", { name: "Invite emails that did not go out" });
     expect(within(panel).getByText(/1 invite email may have been sent \(the mail service did not answer in time\)/)).toBeTruthy();
     expect(within(panel).getByText(/Check their inbox or the mail provider's log before you choose Resend invite, so nobody gets two/)).toBeTruthy();
-    expect(within(row("ha***@gm***.com")).getByText("Invite email unconfirmed")).toBeTruthy();
+    expect(within(row("a***@ex***.com")).getByText("Invite email unconfirmed")).toBeTruthy();
     api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_unsure_at: null }), mail: "sent" });
     await act(async () => {
-      fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to ha***@gm***.com" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to a***@ex***.com" }));
     });
     expect(api.resendInvite).toHaveBeenCalledWith("w1");
-    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    expect(await screen.findByText("Sent the invite email to a***@ex***.com.")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Invite emails that did not go out" })).toBeNull();
-    const after = within(row("ha***@gm***.com"));
+    const after = within(row("a***@ex***.com"));
     expect(after.getByText(/^Invite sent /)).toBeTruthy();
     expect(after.queryByText("Invite email unconfirmed")).toBeNull();
   });

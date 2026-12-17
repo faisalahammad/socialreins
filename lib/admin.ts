@@ -569,7 +569,7 @@ export function settingsBody(group: ServerSettingGroup, typed: Record<string, st
   return values;
 }
 
-// "Check my setup" (decision 0050, audit gap O4): brain runs its checks on demand and answers one line each. A line never carries a secret
+// "Check my setup": brain runs its checks on demand and answers one line each. A line never carries a secret
 // or an environment value; `fix_link` is a path of this app (an admin settings page or a docs page).
 export const DIAGNOSTICS_PATH = "/admin/settings/diagnostics";
 export type CheckStatus = "ok" | "warn" | "fail" | "skipped";

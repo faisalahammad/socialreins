@@ -132,7 +132,7 @@ describe("set up your server", () => {
 const signup = (source: "env" | "saved", env_set?: boolean): SignupSettings => ({ mode: "closed", domains: [], source, ...(env_set === undefined ? {} : { env_set }) });
 const step = (steps: ReturnType<typeof setupSteps>, id: string) => steps.find((s) => s.id === id)!;
 
-describe("a network counts as set up when an account is connected, or the admin needs no app (S5)", () => {
+describe("a network counts as set up when an account is connected, or the admin needs no app", () => {
   it("is done once any account is connected, with or without an app saved here", () => {
     expect(step(setupSteps(named, [app(false)], mail("resend"), [], { accounts: 1 }), "apps")).toMatchObject({ done: true, required: true });
     expect(step(setupSteps(named, [app(false)], mail("resend"), [], { accounts: 0 }), "apps").done).toBe(false);

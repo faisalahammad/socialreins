@@ -140,7 +140,7 @@ export function EmailLinkForm({ mode }: { mode: "login" | "signup" }) {
               required
               maxLength={MAX_NAME}
               autoComplete="name"
-              placeholder="Harun R. Rayhan"
+              placeholder="Alex R. Rivera"
               value={name}
               onChange={(e) => setName(e.target.value)}
               aria-invalid={status === "invalid_name" || undefined}
@@ -156,7 +156,7 @@ export function EmailLinkForm({ mode }: { mode: "login" | "signup" }) {
           type="email"
           required
           autoComplete="email"
-          placeholder={signup ? "me@harun.dev" : "you@example.com"}
+          placeholder={signup ? "you@example.org" : "you@example.com"}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           aria-invalid={status === "invalid" || undefined}

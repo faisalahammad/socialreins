@@ -136,7 +136,7 @@ export async function proxy(req: NextRequest) {
   // address for good; a link already shared never leads to someone else's page.
   if (path.startsWith("/l/")) {
     const handle = path.slice("/l/".length).replace(/\/+$/, "");
-    // A short link (/l/<code>, decision 0038) is asked first: only text shaped like a code, which no handle is, since a
+    // A short link (/l/<code>) is asked first: only text shaped like a code, which no handle is, since a
     // handle is lower case and a code has a capital. brain counts the click from the visitor's user agent, which goes
     // on only for a person's GET, never a HEAD or a load ahead. A code brain does not know falls through to the handle.
     if (isShortCode(handle)) {

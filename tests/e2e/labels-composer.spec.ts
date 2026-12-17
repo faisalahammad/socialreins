@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Post labels in the composer, the analytics filter and across teams (decision 0030). Labels belong to a whole group.
+// Post labels in the composer, the analytics filter and across teams. Labels belong to a whole group.
 test.use({ timezoneId: "Europe/Berlin" });
 
 type Label = { id: string; name: string; color: string };

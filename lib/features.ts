@@ -1,5 +1,5 @@
-// The public /features/<slug> pages. Facts mirror brain's inbox and automations (decisions/0004 in the plan repo),
-// components/inbox-editor.tsx and automation-form.tsx, and `us.inbox` / `us.automation` in lib/compare.ts.
+// The public /features/<slug> pages. Facts mirror brain's inbox and automations, components/inbox-editor.tsx
+// and automation-form.tsx, and `us.inbox` / `us.automation` in lib/compare.ts.
 export type Support = "Yes" | "In testing" | "Not yet";
 export type Feature = {
   slug: string;

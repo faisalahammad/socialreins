@@ -64,7 +64,7 @@ const toStripe = (r: { url?: unknown } | Failure): { url: string } | Failure => 
 // Owner only, and a sign-in from the last 10 minutes (reauth_required). Both answer {url}, a Stripe page to send the browser to.
 export const startCheckout = async (plan: PlanChoice, interval: Interval = "year") =>
   toStripe(await api<{ url: string }>("/v1/team/billing/checkout", "POST", { plan, interval }));
-// One-time X credit packs (decision 0006): the webhook grants the credits once Stripe reports the payment.
+// One-time X credit packs: the webhook grants the credits once Stripe reports the payment.
 export type Pack = "x100" | "x500";
 export const buyCredits = async (pack: Pack) => toStripe(await api<{ url: string }>("/v1/team/billing/credits", "POST", { pack }));
 export const openPortal = async () => toStripe(await api<{ url: string }>("/v1/team/billing/portal", "POST", {}));

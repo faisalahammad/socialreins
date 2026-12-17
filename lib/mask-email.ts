@@ -1,8 +1,8 @@
-// Masks an email for a screen that may be recorded: `harun@gmail.com` becomes `ha***@gm***.com`.
+// Masks an email for a screen that may be recorded: `ada@example.com` becomes `a***@ex***.com`.
 //
 // The shape is fixed: the stars are always three, whatever the real length, so the mask does not say how long the name is.
 // What shows is the start of the name and of the host, the less of it the shorter it is, and the TLD (the last label). A plus tag
-// (`harun+news@...`) never shows and never counts. Anything that is not an address with something on both sides of an `@` is
+// (`ada+news@...`) never shows and never counts. Anything that is not an address with something on both sides of an `@` is
 // `***`. It cuts whole characters, not halves of an emoji or of a letter with its accent.
 
 const STARS = "***";

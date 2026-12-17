@@ -1,7 +1,7 @@
 import { api, type Team } from "@/lib/auth";
 import { SITE_URL } from "@/lib/seo";
 
-// Short links with click counts (decision 0038 in ArchBoss; brain's `short_links` of PATCH /v1/team and of a post).
+// Short links with click counts (brain's `short_links` of PATCH /v1/team and of a post).
 // Off by default. When a post with them on publishes, brain swaps each web link for <site>/l/<code> and counts the
 // clicks per link and day, with nothing about the visitor. The redirect itself is lib/short-link-redirect.ts.
 

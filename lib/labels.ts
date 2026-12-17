@@ -1,7 +1,7 @@
 import { api } from "@/lib/auth";
 import type { Post } from "@/lib/posts";
 
-// A team's post label (brain's /v1/labels, decision 0030): a name and one of a fixed set of colours, put on posts to find them
+// A team's post label (brain's /v1/labels): a name and one of a fixed set of colours, put on posts to find them
 // again. Owners and admins make them; any member puts them on posts.
 export const LABEL_COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple"] as const;
 export type LabelColor = (typeof LABEL_COLORS)[number];

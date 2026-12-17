@@ -104,14 +104,14 @@ describe("admin waitlist search and approval", () => {
   });
 
   it("names the person as it is told to, so a masked address stays masked", () => {
-    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "", invite_sent_at: null, invite_unsure_at: null };
-    const text = approvalText({ signup, mail: "sent" }, "ha***@gm***.com");
-    expect(text).toBe("Approved ha***@gm***.com and sent the invite email.");
-    expect(text).not.toContain("harun@gmail.com");
-    expect(approvalText({ signup, mail: "already_approved" }, "ha***@gm***.com")).toMatch(/^ha\*\*\*@gm\*\*\*\.com was already approved/);
-    expect(approvalText({ signup, mail: "failed" }, "ha***@gm***.com")).toMatch(/^Approved ha\*\*\*@gm\*\*\*\.com, so they/);
+    const signup = { id: "w1", email: "ada@example.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "", invite_sent_at: null, invite_unsure_at: null };
+    const text = approvalText({ signup, mail: "sent" }, "a***@ex***.com");
+    expect(text).toBe("Approved a***@ex***.com and sent the invite email.");
+    expect(text).not.toContain("ada@example.com");
+    expect(approvalText({ signup, mail: "already_approved" }, "a***@ex***.com")).toMatch(/^a\*\*\*@ex\*\*\*\.com was already approved/);
+    expect(approvalText({ signup, mail: "failed" }, "a***@ex***.com")).toMatch(/^Approved a\*\*\*@ex\*\*\*\.com, so they/);
     // Without a name it is the address, as before.
-    expect(approvalText({ signup, mail: "sent" })).toMatch(/^Approved harun@gmail\.com and sent/);
+    expect(approvalText({ signup, mail: "sent" })).toMatch(/^Approved ada@example\.com and sent/);
   });
 
   it("says what happened to the approval email", () => {
@@ -125,25 +125,25 @@ describe("admin waitlist search and approval", () => {
   });
 
   it("says the invite may have been sent when the mail service did not answer, so nobody sends it twice", () => {
-    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null, invite_unsure_at: null };
-    const text = approvalText({ signup, mail: "unsure" }, "ha***@gm***.com");
+    const signup = { id: "w1", email: "ada@example.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null, invite_unsure_at: null };
+    const text = approvalText({ signup, mail: "unsure" }, "a***@ex***.com");
     expect(text).toBe(
-      "Approved ha***@gm***.com, so they can sign up. The invite email may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite, so they do not get it twice.",
+      "Approved a***@ex***.com, so they can sign up. The invite email may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite, so they do not get it twice.",
     );
     expect(text).not.toContain("could not be sent");
-    expect(text).not.toContain("harun@gmail.com");
+    expect(text).not.toContain("ada@example.com");
     expect(approvalText({ signup: { ...signup, verified_at: null }, mail: "unsure" })).toMatch(/get it twice\. This email was not verified\.$/);
   });
 
   it("says what a resend did, naming the person as told", () => {
-    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null, invite_unsure_at: null };
-    expect(resendText({ signup, mail: "sent" }, "ha***@gm***.com")).toBe("Sent the invite email to ha***@gm***.com.");
-    expect(resendText({ signup, mail: "failed" }, "ha***@gm***.com")).toMatch(/^The invite email to ha\*\*\*@gm\*\*\*\.com could not be sent\..*email is set up/);
-    expect(resendText({ signup, mail: "sent" })).toBe("Sent the invite email to harun@gmail.com.");
+    const signup = { id: "w1", email: "ada@example.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null, invite_unsure_at: null };
+    expect(resendText({ signup, mail: "sent" }, "a***@ex***.com")).toBe("Sent the invite email to a***@ex***.com.");
+    expect(resendText({ signup, mail: "failed" }, "a***@ex***.com")).toMatch(/^The invite email to a\*\*\*@ex\*\*\*\.com could not be sent\..*email is set up/);
+    expect(resendText({ signup, mail: "sent" })).toBe("Sent the invite email to ada@example.com.");
     // A timeout is not a refusal: the mail may be out already, so the words ask for a check before another resend.
-    const unsure = resendText({ signup, mail: "unsure" }, "ha***@gm***.com");
+    const unsure = resendText({ signup, mail: "unsure" }, "a***@ex***.com");
     expect(unsure).toBe(
-      "The invite email to ha***@gm***.com may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite again, so they do not get it twice.",
+      "The invite email to a***@ex***.com may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite again, so they do not get it twice.",
     );
     expect(unsure).not.toContain("could not be sent");
   });

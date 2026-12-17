@@ -69,7 +69,7 @@ test("a team's wall shows the quotes it published, with each author and network"
   await expect(quotes.nth(1)).toContainText("@quick.fan on X");
   // Nothing of the team's own data is drawn: no link back to the original, no note.
   await expect(page.getByRole("link", { name: /View on|the original/ })).toHaveCount(0);
-  // No Review or AggregateRating structured data (decision 0023), in anything on the page.
+  // No Review or AggregateRating structured data, in anything on the page.
   const structured = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(structured.some((s) => /"Review"|AggregateRating/.test(s))).toBe(false);
   await expect(page.getByRole("link", { name: /Made with SocialReins/ })).toHaveAttribute("href", "/");

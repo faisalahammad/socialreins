@@ -1,11 +1,11 @@
 // The public pricing copy and the answers on /pricing, in one place: the page renders them and the
 // SoftwareApplication and FAQPage structured data on /pricing read the same values.
-// Decision 0006: USD, yearly (two months free) shown first. Cloud is invitation-only until open sign-up,
+// USD, yearly (two months free) shown first. Cloud is invitation-only until open sign-up,
 // so the button is still the waitlist.
 
 import type { PlanChoice } from "@/lib/billing";
 
-// The three Cloud plans (decisions 0006 and 0043), with the names brain gives them and the numbers every price on the site is built from:
+// The three Cloud plans, with the names brain gives them and the numbers every price on the site is built from:
 // /pricing, the Billing page's cards and the top bar's Upgrade dialog all read this one list.
 export type CloudPlan = { id: PlanChoice; name: string; monthly: number; yearly: number; features: string[] };
 export const cloudPlans: CloudPlan[] = [

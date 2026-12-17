@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Best time to post in the composer's schedule picker (decision 0031): from the set's own past posts, in the picker's zone.
+// Best time to post in the composer's schedule picker: from the set's own past posts, in the picker's zone.
 test.use({ timezoneId: "Europe/Berlin" });
 
 const me = { id: "u-me", email: "me@example.com", name: "Me", username: null, current_team: { id: "t1", name: "Acme", code: "acme22", role: "member" } };

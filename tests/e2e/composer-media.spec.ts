@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Picking accounts per post and uploading media from the device (decision 0008).
+// Picking accounts per post and uploading media from the device.
 const me = {
   id: "u-me",
   email: "me@example.com",

@@ -1,6 +1,6 @@
 import { api } from "@/lib/auth";
 
-// A team's own instructions and rules for AI replies (decision 0037, step 2), for the team and for one set.
+// A team's own instructions and rules for AI replies, for the team and for one set.
 // What a program checks on every suggestion, for a rule brain could read one from.
 export type Check =
   | { kind: "banned_text"; text: string }
@@ -30,7 +30,7 @@ export type ReplySetup = {
   rules: Rule[];
   // A set only: the team rules it switched off for itself.
   rules_off: string[];
-  // The language replies fall back to (decision 0040). The team: English until picked. A set: null follows the team's.
+  // The language replies fall back to. The team: English until picked. A set: null follows the team's.
   language: string | null;
   // The others replies may be in, beside `language`.
   extra_languages: string[];
