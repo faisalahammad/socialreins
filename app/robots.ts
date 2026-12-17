@@ -7,6 +7,8 @@ import { SITE_URL } from "@/lib/seo";
 // A robots.txt prefix is a plain string prefix and the longest matching rule wins, so "/t" would also block /tools,
 // /terms, /threads and /tiktok, and "/p" would block /pricing, /post-types, /privacy and /pinterest. The two that
 // share a first letter with public pages end in a slash; tests/unit/robots.test.ts holds every public page to that.
+// "/app" is the same trap: it also closed /app-status, a public page, and Search Console reported it as "Blocked by
+// robots.txt". The signed-in app is "/app/" plus the bare "/app" (`$` ends the match, which Google and Bing read).
 //
 // The AI crawlers are named one by one and allowed on the public pages, because a crawler that only matches the
 // `*` group is still one a site owner can be said not to have invited. Two kinds are named: the search crawlers
@@ -26,7 +28,7 @@ const aiCrawlers = [
   "Google-Extended",
 ];
 
-export const privatePaths = ["/app", "/t/", "/p/", "/r/", "/admin", "/login", "/invitations"];
+export const privatePaths = ["/app/", "/app$", "/t/", "/p/", "/r/", "/admin", "/login", "/invitations"];
 
 export default function robots(): MetadataRoute.Robots {
   return {
