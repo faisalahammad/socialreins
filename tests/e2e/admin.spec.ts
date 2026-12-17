@@ -12,7 +12,7 @@ const me = (isAdmin: boolean) => ({
   is_admin: isAdmin,
 });
 // An approved signup got its invite email when it was approved, unless the test says it did not.
-const signup = (id: string, email: string, created_at: string, verified_at: string | null = null, approved_at: string | null = null, invite_sent_at: string | null = approved_at) => ({
+const signup = (id: string, email: string, created_at: string, verified_at: string | null = null, approved_at: string | null = null, invite_sent_at: string | null = approved_at, invite_unsure_at: string | null = null) => ({
   id,
   email,
   source: "landing",
@@ -21,6 +21,7 @@ const signup = (id: string, email: string, created_at: string, verified_at: stri
   verified_at,
   approved_at,
   invite_sent_at,
+  invite_unsure_at,
 });
 const overview = {
   users: 1234,
@@ -353,12 +354,22 @@ async function brain(page: Page, isAdmin = true) {
     if (verb === "/resend-invite") {
       if (!found.approved_at) return route.fulfill({ status: 422, json: { error: "not_approved" } });
       if (state.resend === "limit") return route.fulfill({ status: 429, json: { error: "rate_limited" } });
-      if (state.resend === "sent") found.invite_sent_at = "2026-11-20T09:00:00Z";
+      if (state.resend === "sent") {
+        found.invite_sent_at = "2026-11-20T09:00:00Z";
+        found.invite_unsure_at = null;
+      } else if (state.resend === "unsure") {
+        found.invite_unsure_at = "2026-11-20T09:05:00Z";
+      }
       return route.fulfill({ json: { signup: found, mail: state.resend } });
     }
     const first = !found.approved_at;
     found.approved_at ??= "2026-11-12T09:00:00Z";
-    if (first && state.mail === "sent") found.invite_sent_at = "2026-11-12T09:00:00Z";
+    if (first && state.mail === "sent") {
+      found.invite_sent_at = "2026-11-12T09:00:00Z";
+      found.invite_unsure_at = null;
+    } else if (first && state.mail === "unsure") {
+      found.invite_unsure_at = "2026-11-12T09:05:00Z";
+    }
     return route.fulfill({ json: { signup: found, mail: state.mail } });
   });
   await page.route(/\/v1\/admin\/waitlist-invites(\?.*)?$/, (route) => {
@@ -368,11 +379,16 @@ async function brain(page: Page, isAdmin = true) {
       state.invited.push(ids);
       // A batch approves each one whatever happens to its mail, and records a time only for the mails that went out.
       const answer = state.inviteAnswer as { failed_signups?: { id: string }[]; unsure_signups?: { id: string }[] } | null;
+      const unsure = new Set((answer?.unsure_signups ?? []).map((s) => s.id));
       const unmailed = [...(answer?.failed_signups ?? []), ...(answer?.unsure_signups ?? [])].map((s) => s.id);
       for (const s of state.signups) {
         if (!ids.includes(s.id)) continue;
         s.approved_at ??= "2026-11-27T09:00:00Z";
-        if (!s.invite_sent_at && !unmailed.includes(s.id)) s.invite_sent_at = "2026-11-27T09:00:00Z";
+        if (unsure.has(s.id)) s.invite_unsure_at = "2026-11-27T09:05:00Z";
+        if (!s.invite_sent_at && !unmailed.includes(s.id)) {
+          s.invite_sent_at = "2026-11-27T09:00:00Z";
+          s.invite_unsure_at = null;
+        }
       }
       return route.fulfill({ json: state.inviteAnswer ?? { sent: ids.length, failed: 0, capped: 0, skipped: 0, unsure: 0, failed_signups: [], unsure_signups: [] } });
     }
@@ -1642,8 +1658,8 @@ test("a batch names whose invite email did not go out, keeps their approval and 
     capped: 0,
     skipped: 0,
     unsure: 1,
-    failed_signups: [{ ...w4, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null }],
-    unsure_signups: [{ ...w5, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null }],
+    failed_signups: [{ ...w4, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null, invite_unsure_at: null }],
+    unsure_signups: [{ ...w5, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null, invite_unsure_at: "2026-11-27T09:05:00Z" }],
   };
   await batch.getByLabel("How many").fill("2");
   await batch.getByRole("button", { name: "Preview" }).click();
@@ -1688,6 +1704,11 @@ test("an approval or a resend the mail service did not answer says the invite ma
   await expect(rows(page).nth(0)).toContainText("Invite email unconfirmed");
   await expect(rows(page).nth(0)).not.toContainText("Invite email not sent");
 
+  // Reloading still says so: brain kept the unsure time on the signup.
+  await page.reload();
+  await expect(rows(page).nth(0)).toContainText("Invite email unconfirmed");
+  await expect(rows(page).nth(0)).not.toContainText("Invite email not sent");
+
   // A resend asks first, because the mail may be out already.
   await act(page, masked.w3, "Resend invite");
   await expect(rows(page).nth(0)).toContainText("The invite email to ne***@ex***.com may already have been sent.");
@@ -1709,6 +1730,41 @@ test("an approval or a resend the mail service did not answer says the invite ma
   await expect(rows(page).nth(0)).toContainText("Invite sent Nov 20, 2026");
   await expect(rows(page).nth(0)).not.toContainText("Invite email unconfirmed");
   expect(state.writes).toEqual(["POST w3/approve", "POST w3/resend-invite", "POST w3/resend-invite"]);
+});
+
+test("an unconfirmed invite stays unconfirmed after a reload, and clears once a resend goes out", async ({ page }) => {
+  const state = await brain(page);
+  // w1 was approved and its invite mail may have gone out, with no earlier sent time on record.
+  state.signups[2].invite_sent_at = null;
+  state.signups[2].invite_unsure_at = "2026-10-22T09:05:00Z";
+  await page.goto("/admin/waitlist");
+  const row = rows(page).nth(2);
+  await expect(row).toContainText("Invite email unconfirmed");
+  await expect(row).not.toContainText("Invite email not sent");
+  await expect(row).toContainText("may have been sent");
+  await expect(row).toContainText("Check their inbox or the mail provider's log before you choose Resend invite");
+  await expect(row.getByText("Email may not be set up")).toHaveCount(0);
+
+  // Reloading reads the same unsure time from brain, so it still says so and asks first.
+  await page.reload();
+  const reloaded = rows(page).nth(2);
+  await expect(reloaded).toContainText("Invite email unconfirmed");
+  await expect(reloaded).not.toContainText("Invite email not sent");
+  await act(page, masked.w1, "Resend invite");
+  await expect(reloaded).toContainText("The invite email to o***@ex***.com may already have been sent. Check their inbox or the mail provider's log first. Send it again?");
+  expect(state.writes).toEqual([]);
+
+  state.resend = "sent";
+  await page.getByRole("button", { name: "Yes, resend" }).click();
+  await expect(main(page).locator(".waitlist-done")).toHaveText("Sent the invite email to o***@ex***.com.");
+  await expect(rows(page).nth(2)).toContainText("Invite sent Nov 20, 2026");
+  await expect(rows(page).nth(2)).not.toContainText("Invite email unconfirmed");
+  expect(state.writes).toEqual(["POST w1/resend-invite"]);
+
+  // Reloading again shows the cleared warning too.
+  await page.reload();
+  await expect(rows(page).nth(2)).toContainText("Invite sent Nov 20, 2026");
+  await expect(rows(page).nth(2)).not.toContainText("Invite email unconfirmed");
 });
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });

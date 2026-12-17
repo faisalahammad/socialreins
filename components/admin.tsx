@@ -140,7 +140,7 @@ export function Admin() {
   const [resending, setResending] = useState<string | null>(null);
   // The last batch's answer, while some of its mails did not go out.
   const [batch, setBatch] = useState<Invited | null>(null);
-  // Approved signups whose invite mail got no answer in time during this visit: it may have gone out, so the row says so and asks before a resend. brain does not keep this, so a reload shows them as not sent.
+  // Approved signups whose invite mail got no answer in time, for an answer from a brain that omits `invite_unsure_at`: newer brain keeps it on the signup, so a reload still says so and asks before a resend.
   const [unconfirmed, setUnconfirmed] = useState<ReadonlySet<string>>(new Set());
   const markUnconfirmed = (ids: string[], on: boolean) =>
     setUnconfirmed((cur) => {
@@ -156,6 +156,11 @@ export function Admin() {
   const action = useAction();
   // How a person is named in a sentence or a label: masked, unless their address is shown.
   const who = (s: Signup) => (isShown(s.id) ? s.email : maskEmail(s.email));
+  // Whether the invite mail may have gone out without confirmation. brain keeps the time on the signup (a reload still says so); the local set only fills in an answer or a brain that omits the field.
+  const isUnsure = (s: Signup) => {
+    const at: string | null | undefined = s.invite_unsure_at;
+    return at === undefined ? unconfirmed.has(s.id) : at !== null;
+  };
 
   useEffect(() => {
     let live = true;
@@ -472,13 +477,13 @@ export function Admin() {
                             </span>
                           )}
                           {inviteState(s) === "unsent" && (
-                            <span className="badge tone" data-status={unconfirmed.has(s.id) ? "unsure" : "failed"}>
-                              {unconfirmed.has(s.id) ? "Invite email unconfirmed" : "Invite email not sent"}
+                            <span className="badge tone" data-status={isUnsure(s) ? "unsure" : "failed"}>
+                              {isUnsure(s) ? "Invite email unconfirmed" : "Invite email not sent"}
                             </span>
                           )}
                         </span>
                         {inviteState(s) === "unsent" &&
-                          (unconfirmed.has(s.id) ? (
+                          (isUnsure(s) ? (
                             <p className="mt-1 max-w-xs whitespace-normal text-xs text-ink-soft">
                               The mail service did not answer in time, so the email may have been sent. Check their inbox or the mail provider&apos;s log before you choose Resend invite.
                             </p>
@@ -544,7 +549,7 @@ export function Admin() {
                                     label: "Resend invite",
                                     disabled: action.busy !== null,
                                     // Sent once already, or sent with no answer: ask first, so one click cannot mail the same person twice. Known not sent: just send it.
-                                    onSelect: () => (inviteState(s) === "sent" || unconfirmed.has(s.id) ? setResending(s.id) : onResend(s)),
+                                    onSelect: () => (inviteState(s) === "sent" || isUnsure(s) ? setResending(s.id) : onResend(s)),
                                   }
                                 : {
                                     label: s.verified_at ? "Approve and send invite" : "Approve and send invite (not verified)",

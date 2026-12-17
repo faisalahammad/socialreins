@@ -104,7 +104,7 @@ describe("admin waitlist search and approval", () => {
   });
 
   it("names the person as it is told to, so a masked address stays masked", () => {
-    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "", invite_sent_at: null };
+    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "", invite_sent_at: null, invite_unsure_at: null };
     const text = approvalText({ signup, mail: "sent" }, "ha***@gm***.com");
     expect(text).toBe("Approved ha***@gm***.com and sent the invite email.");
     expect(text).not.toContain("harun@gmail.com");
@@ -115,7 +115,7 @@ describe("admin waitlist search and approval", () => {
   });
 
   it("says what happened to the approval email", () => {
-    const signup = { id: "w1", email: "a@example.com", source: null, created_at: "", verified_at: null, approved_at: "", invite_sent_at: null };
+    const signup = { id: "w1", email: "a@example.com", source: null, created_at: "", verified_at: null, approved_at: "", invite_sent_at: null, invite_unsure_at: null };
     expect(approvalText({ signup, mail: "sent" })).toMatch(/sent the invite email\. This email was not verified\.$/);
     const verified = { ...signup, verified_at: "2026-11-01T00:00:00Z" };
     expect(approvalText({ signup: verified, mail: "sent" })).not.toMatch(/not verified/);
@@ -125,7 +125,7 @@ describe("admin waitlist search and approval", () => {
   });
 
   it("says the invite may have been sent when the mail service did not answer, so nobody sends it twice", () => {
-    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null };
+    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null, invite_unsure_at: null };
     const text = approvalText({ signup, mail: "unsure" }, "ha***@gm***.com");
     expect(text).toBe(
       "Approved ha***@gm***.com, so they can sign up. The invite email may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite, so they do not get it twice.",
@@ -136,7 +136,7 @@ describe("admin waitlist search and approval", () => {
   });
 
   it("says what a resend did, naming the person as told", () => {
-    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null };
+    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null, invite_unsure_at: null };
     expect(resendText({ signup, mail: "sent" }, "ha***@gm***.com")).toBe("Sent the invite email to ha***@gm***.com.");
     expect(resendText({ signup, mail: "failed" }, "ha***@gm***.com")).toMatch(/^The invite email to ha\*\*\*@gm\*\*\*\.com could not be sent\..*email is set up/);
     expect(resendText({ signup, mail: "sent" })).toBe("Sent the invite email to harun@gmail.com.");

@@ -47,6 +47,7 @@ const signup = (n: number, over: Partial<Signup> = {}): Signup => ({
   verified_at: "2026-11-02T09:00:00Z",
   approved_at: null,
   invite_sent_at: null,
+  invite_unsure_at: null,
   ...over,
 });
 const APPROVED = "2026-12-01T00:00:00Z";
@@ -54,6 +55,8 @@ const APPROVED = "2026-12-01T00:00:00Z";
 const invited = (n: number, over: Partial<Signup> = {}) => signup(n, { approved_at: APPROVED, invite_sent_at: APPROVED, ...over });
 // Approved, but the invite mail did not go out.
 const unsent = (n: number, over: Partial<Signup> = {}) => signup(n, { approved_at: APPROVED, invite_sent_at: null, ...over });
+// Approved, and the invite mail may have gone out without confirmation.
+const unsure = (n: number, over: Partial<Signup> = {}) => unsent(n, { invite_unsure_at: "2026-12-02T00:00:00Z", ...over });
 const EMAILS = [1, 2, 3].map((n) => signup(n).email);
 const page = (signups: Signup[], matched = signups.length): Waitlist => ({ total: 120, verified: 80, matched, signups });
 const on = (path = "") => {
@@ -525,7 +528,7 @@ describe("the invite mail of an approved signup", () => {
 
   it("says an approval whose mail got no answer may have been sent, and asks before a resend", async () => {
     api.listWaitlist.mockResolvedValue(page([signup(1)]));
-    api.approveSignup.mockResolvedValue({ signup: unsent(1), mail: "unsure" });
+    api.approveSignup.mockResolvedValue({ signup: unsure(1), mail: "unsure" });
     await shown();
     fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
     await act(async () => {
@@ -563,7 +566,10 @@ describe("the invite mail of an approved signup", () => {
 
   it("says a resend that got no answer may have been sent, and keeps asking before the next one", async () => {
     api.listWaitlist.mockResolvedValue(page([unsent(1)]));
-    api.resendInvite.mockResolvedValue({ signup: unsent(1), mail: "unsure" });
+    // An older brain omits the persisted field from its answer: the local mark still warns during this visit.
+    const older = { ...unsent(1) } as Partial<Signup>;
+    delete older.invite_unsure_at;
+    api.resendInvite.mockResolvedValue({ signup: older, mail: "unsure" });
     await shown();
     fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
     await act(async () => {
@@ -576,6 +582,31 @@ describe("the invite mail of an approved signup", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
     expect(api.resendInvite).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Yes, resend" })).toBeTruthy();
+  });
+
+  it("keeps a signup whose invite mail may have gone out unconfirmed after a reload, and asks before a resend until one goes out", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsure(1)]));
+    await shown();
+    const r = within(row("ha***@gm***.com"));
+    expect(r.getByText("Invite email unconfirmed").getAttribute("data-status")).toBe("unsure");
+    expect(r.queryByText("Invite email not sent")).toBeNull();
+    expect(r.getByText(/may have been sent.*Check their inbox or the mail provider's log before you choose Resend invite/)).toBeTruthy();
+    // The unsure time came with the list (as after a reload), not from an action in this visit.
+    expect(r.queryByText(/Email may not be set up/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    expect(api.resendInvite).not.toHaveBeenCalled();
+    expect(screen.getByText(/The invite email to ha\*\*\*@gm\*\*\*\.com may already have been sent\. Check their inbox or the mail provider's log first\. Send it again\?/)).toBeTruthy();
+    api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_sent_at: "2026-12-05T00:00:00Z", invite_unsure_at: null }), mail: "sent" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Yes, resend" }));
+    });
+    expect(api.resendInvite).toHaveBeenCalledWith("w1");
+    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    const after = within(row("ha***@gm***.com"));
+    expect(after.getByText(/^Invite sent /)).toBeTruthy();
+    expect(after.queryByText("Invite email unconfirmed")).toBeNull();
+    expect(after.queryByText("Invite email not sent")).toBeNull();
   });
 
   it("says when the daily limit of invite emails is used up", async () => {
@@ -646,19 +677,22 @@ describe("a batch of invites that did not all go out", () => {
   });
 
   it("offers a resend for each one the mail service did not confirm, with the check to make first", async () => {
-    api.listWaitlist.mockResolvedValue(page([unsent(1), signup(2), signup(3)]));
-    await invite({ unsure: 1, unsure_signups: [unsent(1)] });
+    api.listWaitlist.mockResolvedValue(page([unsure(1), signup(2), signup(3)]));
+    await invite({ unsure: 1, unsure_signups: [unsure(1)] });
     const panel = await screen.findByRole("region", { name: "Invite emails that did not go out" });
     expect(within(panel).getByText(/1 invite email may have been sent \(the mail service did not answer in time\)/)).toBeTruthy();
     expect(within(panel).getByText(/Check their inbox or the mail provider's log before you choose Resend invite, so nobody gets two/)).toBeTruthy();
     expect(within(row("ha***@gm***.com")).getByText("Invite email unconfirmed")).toBeTruthy();
-    api.resendInvite.mockResolvedValue({ signup: invited(1), mail: "sent" });
+    api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_unsure_at: null }), mail: "sent" });
     await act(async () => {
       fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to ha***@gm***.com" }));
     });
     expect(api.resendInvite).toHaveBeenCalledWith("w1");
     expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Invite emails that did not go out" })).toBeNull();
+    const after = within(row("ha***@gm***.com"));
+    expect(after.getByText(/^Invite sent /)).toBeTruthy();
+    expect(after.queryByText("Invite email unconfirmed")).toBeNull();
   });
 
   it("shows no such panel when every mail went out", async () => {

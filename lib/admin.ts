@@ -14,6 +14,8 @@ export type Signup = {
   approved_at: string | null;
   // When the invite email last went out. Empty on an approved signup means it is not known to have gone out (mail not set up, a refusal, or no answer in time, when it may have): Resend invite sends it.
   invite_sent_at: string | null;
+  // When the invite email may have gone out although nobody could confirm it (the mail service did not answer in time). Cleared once a later email goes out.
+  invite_unsure_at: string | null;
 };
 // What the invite email of a signup is: null while it is not approved, "sent" once the mail went out, "unsent" when it is approved and no mail is known to have gone out.
 export type InviteState = "sent" | "unsent";
