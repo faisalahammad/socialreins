@@ -523,6 +523,61 @@ describe("the invite mail of an approved signup", () => {
     expect(within(row("ha***@gm***.com")).getByText(new RegExp(`^Invite sent ${new Date("2026-12-05T00:00:00Z").toLocaleDateString(undefined, { dateStyle: "medium" })}`))).toBeTruthy();
   });
 
+  it("says an approval whose mail got no answer may have been sent, and asks before a resend", async () => {
+    api.listWaitlist.mockResolvedValue(page([signup(1)]));
+    api.approveSignup.mockResolvedValue({ signup: unsent(1), mail: "unsure" });
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Approve and send invite" }));
+    });
+    expect(await screen.findByText(/^Approved ha\*\*\*@gm\*\*\*\.com, so they can sign up\. The invite email may already have been sent/)).toBeTruthy();
+    // The row does not claim the mail failed: it says nobody can tell, and what to check first.
+    const r = within(row("ha***@gm***.com"));
+    expect(r.getByText("Invite email unconfirmed").getAttribute("data-status")).toBe("unsure");
+    expect(r.queryByText("Invite email not sent")).toBeNull();
+    expect(r.getByText(/may have been sent.*Check their inbox or the mail provider's log before you choose Resend invite/)).toBeTruthy();
+    expect(r.queryByText(/Email may not be set up/)).toBeNull();
+
+    // A resend asks first, so one click cannot send the same invite twice.
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    expect(api.resendInvite).not.toHaveBeenCalled();
+    expect(screen.getByText(/The invite email to ha\*\*\*@gm\*\*\*\.com may already have been sent\. Check their inbox or the mail provider's log first\. Send it again\?/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.resendInvite).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    api.resendInvite.mockResolvedValue({ signup: invited(1, { invite_sent_at: "2026-12-02T00:00:00Z" }), mail: "sent" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Yes, resend" }));
+    });
+    expect(api.resendInvite).toHaveBeenCalledWith("w1");
+    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    const after = within(row("ha***@gm***.com"));
+    expect(after.getByText(/^Invite sent /)).toBeTruthy();
+    expect(after.queryByText("Invite email unconfirmed")).toBeNull();
+    expect(leaks()).toEqual([]);
+  });
+
+  it("says a resend that got no answer may have been sent, and keeps asking before the next one", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsent(1)]));
+    api.resendInvite.mockResolvedValue({ signup: unsent(1), mail: "unsure" });
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    });
+    expect(await screen.findByText(/^The invite email to ha\*\*\*@gm\*\*\*\.com may already have been sent: the mail service did not answer in time\. Check their inbox or the mail provider's log before you choose Resend invite again/)).toBeTruthy();
+    expect(screen.queryByText(/could not be sent/)).toBeNull();
+    expect(within(row("ha***@gm***.com")).getByText("Invite email unconfirmed")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for ha***@gm***.com" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resend invite" }));
+    expect(api.resendInvite).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Yes, resend" })).toBeTruthy();
+  });
+
   it("says when the daily limit of invite emails is used up", async () => {
     api.listWaitlist.mockResolvedValue(page([unsent(1)]));
     api.resendInvite.mockResolvedValue("rate_limited");
@@ -562,25 +617,41 @@ describe("a batch of invites that did not all go out", () => {
     });
   }
 
-  it("lists who was not emailed, masked, and invites them again by id", async () => {
-    await invite({ failed: 2, failed_signups: [signup(1), signup(2)] });
+  it("lists who was not emailed, masked, as approved, with a resend each and no invite-again button", async () => {
+    // The list as brain answers it once the batch has run: both approved, neither mailed.
+    api.listWaitlist.mockResolvedValue(page([unsent(1), unsent(2), signup(3)]));
+    await invite({ failed: 2, failed_signups: [unsent(1), unsent(2)] });
     const panel = await screen.findByRole("region", { name: "Invite emails that did not go out" });
     expect(within(panel).getByText("ha***@gm***.com")).toBeTruthy();
     expect(within(panel).getByText("je***@fa***.org")).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Email settings" }).getAttribute("href")).toBe("/admin/settings/email");
+    // A refused mail keeps the approval, as a single approve does: the words say so, and nobody is "invited again".
+    expect(within(panel).getByText(/2 could not be emailed\. They are approved and can sign up/)).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: /again/ })).toBeNull();
+    expect(panel.textContent).not.toMatch(/not invited yet/);
+    // The rows say the same as a single approve that failed.
+    expect(within(row("ha***@gm***.com")).getByText("Invite email not sent")).toBeTruthy();
     expect(leaks()).toEqual([]);
-    api.inviteSignups.mockResolvedValue({ ...counts, sent: 2, failed_signups: [], unsure_signups: [] });
+
+    api.resendInvite.mockResolvedValue({ signup: invited(1), mail: "sent" });
     await act(async () => {
-      fireEvent.click(within(panel).getByRole("button", { name: "Invite 2 people again" }));
+      fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to ha***@gm***.com" }));
     });
-    expect(api.inviteSignups).toHaveBeenLastCalledWith(["w1", "w2"]);
-    expect(await screen.findByText("Invited 2 people.")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Invite emails that did not go out" })).toBeNull();
+    expect(api.resendInvite).toHaveBeenCalledWith("w1");
+    expect(api.inviteSignups).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Sent the invite email to ha***@gm***.com.")).toBeTruthy();
+    // The one that went out leaves the panel, the other stays.
+    expect(within(panel).queryByText("ha***@gm***.com")).toBeNull();
+    expect(within(panel).getByText("je***@fa***.org")).toBeTruthy();
   });
 
-  it("offers a resend for each one the mail service did not confirm", async () => {
+  it("offers a resend for each one the mail service did not confirm, with the check to make first", async () => {
+    api.listWaitlist.mockResolvedValue(page([unsent(1), signup(2), signup(3)]));
     await invite({ unsure: 1, unsure_signups: [unsent(1)] });
     const panel = await screen.findByRole("region", { name: "Invite emails that did not go out" });
+    expect(within(panel).getByText(/1 invite email may have been sent \(the mail service did not answer in time\)/)).toBeTruthy();
+    expect(within(panel).getByText(/Check their inbox or the mail provider's log before you choose Resend invite, so nobody gets two/)).toBeTruthy();
+    expect(within(row("ha***@gm***.com")).getByText("Invite email unconfirmed")).toBeTruthy();
     api.resendInvite.mockResolvedValue({ signup: invited(1), mail: "sent" });
     await act(async () => {
       fireEvent.click(within(panel).getByRole("button", { name: "Resend invite to ha***@gm***.com" }));

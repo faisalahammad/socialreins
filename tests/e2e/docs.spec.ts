@@ -71,6 +71,9 @@ test("the install guide has the commands, and a docs page fits a phone", async (
   // Closed registration sends people to the waitlist: the guide names the admin's action and what to do when its email fails.
   await expect(page.getByRole("article")).toContainText("choose Approve and send invite and they get an email that says how to start");
   await expect(page.getByRole("article")).toContainText("Resend invite sends it again");
+  // A mail that got no answer may have been sent: the guide says to check before sending it twice.
+  await expect(page.getByRole("article")).toContainText("may have been sent");
+  await expect(page.getByRole("article")).toContainText("mail provider's log");
   await expect(page.getByRole("link", { name: "Deploy SocialReins on Railway" })).toHaveAttribute("href", "https://railway.com/new/template/socialreins");
   // A custom domain is a routing change, so the settings that build emailed links need saying.
   await expect(page.getByRole("article")).toContainText("do that before removing the default address");

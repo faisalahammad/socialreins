@@ -12,7 +12,7 @@ export type Signup = {
   verified_at: string | null;
   // Set when an admin approved the email (Approve and send invite): it may sign up whatever the sign-up rules say.
   approved_at: string | null;
-  // When the invite email last went out. Empty on an approved signup means it did not (mail not set up, a failure, no answer in time): Resend invite sends it.
+  // When the invite email last went out. Empty on an approved signup means it is not known to have gone out (mail not set up, a refusal, or no answer in time, when it may have): Resend invite sends it.
   invite_sent_at: string | null;
 };
 // What the invite email of a signup is: null while it is not approved, "sent" once the mail went out, "unsent" when it is approved and no mail is known to have gone out.
@@ -52,8 +52,8 @@ export function listWaitlist(verified: Verified, q = "", hideStale = false, page
 }
 
 // `mail` says what happened to the "you can sign up now" email; the approval holds either way.
-// `mail`: "sent" the invite email went out now; "failed" it did not (the approval stands, Resend invite sends it again); "already_approved" (approve only) nothing was sent now.
-export type Approval = { signup: Signup; mail: "sent" | "failed" | "already_approved" };
+// `mail`: "sent" the invite email went out now; "failed" it did not (the approval stands, Resend invite sends it again); "unsure" the mail service gave no answer in time, so it may have gone out (the approval stands, and the admin checks before Resend invite); "already_approved" (approve only) nothing was sent now.
+export type Approval = { signup: Signup; mail: "sent" | "failed" | "unsure" | "already_approved" };
 export const approveSignup = (id: string) => api<Approval>(`/v1/admin/waitlist/${encodeURIComponent(id)}/approve`, "POST");
 // Sends the invite email to an approved signup again, whether or not one went out before. 404 not_found: the entry is gone; 429: the day's invite emails are used up; 422: not approved.
 export const resendInvite = (id: string) => api<Approval>(`/v1/admin/waitlist/${encodeURIComponent(id)}/resend-invite`, "POST");
@@ -74,8 +74,8 @@ export function previewNote({ eligible, left_today }: InvitePreview): string | n
   if (left_today === 0) return "No invite emails are left today. Try again tomorrow.";
   return null;
 }
-// Needs a sign-in from the last 10 minutes. Nobody is mailed twice: `skipped` were invited already (or not verified), `capped` waited for the daily cap, `failed` had no mail sent; none of the last two is approved. `unsure`: the mail provider timed out, so the mail may have gone out; they stay approved and are not mailed again.
-// `failed_signups` and `unsure_signups` name them: the first are not approved (invite them again), the second are approved with no invite email on record (Resend invite).
+// Needs a sign-in from the last 10 minutes. Nobody is mailed twice: `skipped` were invited already (or not verified), `capped` waited for the daily cap (not approved either), `failed` had no mail sent. `unsure`: the mail provider timed out, so the mail may have gone out; they stay approved and are not mailed again.
+// `failed_signups` and `unsure_signups` name them, as a single approve would leave them: approved, with no invite email on record. Resend invite sends the mail of the first at once; the second may have it already, so the admin checks first.
 export type Invited = { sent: number; failed: number; capped: number; skipped: number; unsure: number; failed_signups: Signup[]; unsure_signups: Signup[] };
 export async function inviteSignups(ids: string[]) {
   const r = await api<Invited>("/v1/admin/waitlist-invites", "POST", { ids }, INVITE_TIMEOUT_MS);
@@ -83,12 +83,15 @@ export async function inviteSignups(ids: string[]) {
   return typeof r === "string" ? r : { ...r, failed_signups: r.failed_signups ?? [], unsure_signups: r.unsure_signups ?? [] };
 }
 
+// What an admin does before sending an invite again when the mail may be out already, so nobody gets two.
+const CHECK_FIRST = "Check their inbox or the mail provider's log before you choose Resend invite";
+
 export function invitedText({ sent, failed, capped, skipped, unsure }: Omit<Invited, "failed_signups" | "unsure_signups">) {
   const parts = [`Invited ${sent} ${sent === 1 ? "person" : "people"}.`];
   if (skipped) parts.push(`${skipped} had been invited already, so no second email went out.`);
   if (capped) parts.push(`${capped} must wait: the daily limit of invite emails was reached. Invite them tomorrow.`);
-  if (unsure) parts.push(`${unsure} may not have got the invite email (the mail service did not answer in time). They are approved and will not be emailed again unless you choose Resend invite.`);
-  if (failed) parts.push(`${failed} could not be emailed, so they are not invited yet. Check that email is set up, then try them again.`);
+  if (unsure) parts.push(`${unsure} invite ${unsure === 1 ? "email" : "emails"} may have been sent (the mail service did not answer in time). Those people are approved. ${CHECK_FIRST}, so nobody gets two.`);
+  if (failed) parts.push(`${failed} could not be emailed. Check that email is set up, then choose Resend invite on their row.`);
   return parts.join(" ");
 }
 
@@ -97,11 +100,13 @@ export function approvalText({ signup, mail }: Approval, who = signup.email) {
   const unverified = signup.verified_at ? "" : " This email was not verified.";
   if (mail === "sent") return `Approved ${who} and sent the invite email.${unverified}`;
   if (mail === "already_approved") return `${who} was already approved. No new invite email was sent.${unverified}`;
+  if (mail === "unsure") return `Approved ${who}, so they can sign up. The invite email may already have been sent: the mail service did not answer in time. ${CHECK_FIRST}, so they do not get it twice.${unverified}`;
   return `Approved ${who}, so they can sign up, but the invite email could not be sent. Check that email is set up, then choose Resend invite.${unverified}`;
 }
 
 export function resendText({ signup, mail }: Approval, who = signup.email) {
   if (mail === "sent") return `Sent the invite email to ${who}.`;
+  if (mail === "unsure") return `The invite email to ${who} may already have been sent: the mail service did not answer in time. ${CHECK_FIRST} again, so they do not get it twice.`;
   return `The invite email to ${who} could not be sent. Check that email is set up, then choose Resend invite again.`;
 }
 

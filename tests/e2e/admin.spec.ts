@@ -247,9 +247,9 @@ async function brain(page: Page, isAdmin = true) {
     // Each batch of ids invited, as sent.
     invited: [] as string[][],
     inviteAnswer: null as object | null,
-    mail: "sent" as "sent" | "failed" | "already_approved",
-    // What a resend answers: the mail went out, it did not, or the day's limit is used up.
-    resend: "sent" as "sent" | "failed" | "limit",
+    mail: "sent" as "sent" | "failed" | "unsure" | "already_approved",
+    // What a resend answers: the mail went out, it did not, the mail service gave no answer in time, or the day's limit is used up.
+    resend: "sent" as "sent" | "failed" | "unsure" | "limit",
     settings: { mode: "closed", domains: [] as string[], source: "env" } as { mode: string; domains: string[]; source: string; env_set?: boolean },
     // The setup steps skipped on the server (what brain keeps), and the lines the overview says are wrong with its settings.
     skipped: [] as string[],
@@ -366,10 +366,13 @@ async function brain(page: Page, isAdmin = true) {
     if (req.method() === "POST") {
       const { ids } = req.postDataJSON() as { ids: string[] };
       state.invited.push(ids);
+      // A batch approves each one whatever happens to its mail, and records a time only for the mails that went out.
+      const answer = state.inviteAnswer as { failed_signups?: { id: string }[]; unsure_signups?: { id: string }[] } | null;
+      const unmailed = [...(answer?.failed_signups ?? []), ...(answer?.unsure_signups ?? [])].map((s) => s.id);
       for (const s of state.signups) {
         if (!ids.includes(s.id)) continue;
         s.approved_at ??= "2026-11-27T09:00:00Z";
-        s.invite_sent_at ??= "2026-11-27T09:00:00Z";
+        if (!s.invite_sent_at && !unmailed.includes(s.id)) s.invite_sent_at = "2026-11-27T09:00:00Z";
       }
       return route.fulfill({ json: state.inviteAnswer ?? { sent: ids.length, failed: 0, capped: 0, skipped: 0, unsure: 0, failed_signups: [], unsure_signups: [] } });
     }
@@ -1605,7 +1608,7 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
   await card.getByRole("button", { name: "Preview" }).click();
   await card.getByRole("button", { name: "Invite 1 person" }).click();
   await expect(main(page).locator(".waitlist-done")).toHaveText(
-    "Invited 1 person. 4 had been invited already, so no second email went out. 3 must wait: the daily limit of invite emails was reached. Invite them tomorrow. 5 may not have got the invite email (the mail service did not answer in time). They are approved and will not be emailed again unless you choose Resend invite. 2 could not be emailed, so they are not invited yet. Check that email is set up, then try them again.",
+    "Invited 1 person. 4 had been invited already, so no second email went out. 3 must wait: the daily limit of invite emails was reached. Invite them tomorrow. 5 invite emails may have been sent (the mail service did not answer in time). Those people are approved. Check their inbox or the mail provider's log before you choose Resend invite, so nobody gets two. 2 could not be emailed. Check that email is set up, then choose Resend invite on their row.",
   );
 
   await page.unroute(/\/v1\/admin\/waitlist-invites(\?.*)?$/);
@@ -1625,7 +1628,7 @@ test("a batch says what was skipped, capped or not mailed, and asks for a fresh 
   await expect(main(page).getByRole("alert")).toContainText("You did not confirm it is you");
 });
 
-test("a batch names whose invite email did not go out, invites them again and resends the unsure ones", async ({ page }) => {
+test("a batch names whose invite email did not go out, keeps their approval and resends each one from the panel", async ({ page }) => {
   const state = await brain(page);
   state.signups.push(signup("w4", "first@example.com", "2026-10-01T10:00:00Z", "2026-10-01T12:00:00Z"), signup("w5", "second@example.com", "2026-10-02T10:00:00Z", "2026-10-03T08:00:00Z"));
   await page.goto("/admin/waitlist");
@@ -1633,7 +1636,15 @@ test("a batch names whose invite email did not go out, invites them again and re
   const panel = main(page).getByRole("region", { name: "Invite emails that did not go out" });
   await expect(panel).toHaveCount(0);
   const [w4, w5] = [state.signups[3], state.signups[4]];
-  state.inviteAnswer = { sent: 0, failed: 1, capped: 0, skipped: 0, unsure: 1, failed_signups: [w4], unsure_signups: [{ ...w5, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null }] };
+  state.inviteAnswer = {
+    sent: 0,
+    failed: 1,
+    capped: 0,
+    skipped: 0,
+    unsure: 1,
+    failed_signups: [{ ...w4, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null }],
+    unsure_signups: [{ ...w5, approved_at: "2026-11-27T09:00:00Z", invite_sent_at: null }],
+  };
   await batch.getByLabel("How many").fill("2");
   await batch.getByRole("button", { name: "Preview" }).click();
   await batch.getByRole("button", { name: "Invite 2 people" }).click();
@@ -1642,20 +1653,62 @@ test("a batch names whose invite email did not go out, invites them again and re
   await expect(panel).toContainText("fi***@ex***.com");
   await expect(panel).toContainText("se***@ex***.com");
   await expect(panel).not.toContainText("first@example.com");
+  // Both are approved; no button invites them again, and their rows say what a single approve says.
+  await expect(panel).toContainText("They are approved and can sign up");
+  await expect(panel.getByRole("button", { name: /again/ })).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: "fi***@ex***.com" })).toContainText("Approved Nov 27, 2026");
+  await expect(rows(page).filter({ hasText: "fi***@ex***.com" })).toContainText("Invite email not sent");
+  // The unsure one says it may have been sent and what to check first.
+  await expect(panel).toContainText("may have been sent");
+  await expect(panel).toContainText("Check their inbox or the mail provider's log");
+  await expect(rows(page).filter({ hasText: "se***@ex***.com" })).toContainText("Invite email unconfirmed");
 
-  // The unsure one is resent from here: once it went out it leaves the panel.
+  // Each is resent from here, by its own id, and leaves the panel once its mail went out.
   state.resend = "sent";
   await panel.getByRole("button", { name: "Resend invite to se***@ex***.com" }).click();
   await expect(main(page).locator(".waitlist-done")).toHaveText("Sent the invite email to se***@ex***.com.");
   await expect(panel).not.toContainText("se***@ex***.com");
   expect(state.writes).toContain("POST w5/resend-invite");
-
-  // The failed one is invited again, by id, and the panel is gone once everything went out.
-  state.inviteAnswer = null;
-  await panel.getByRole("button", { name: "Invite 1 person again" }).click();
-  await expect(main(page).locator(".waitlist-done")).toHaveText("Invited 1 person.");
-  expect(state.invited.at(-1)).toEqual(["w4"]);
+  await panel.getByRole("button", { name: "Resend invite to fi***@ex***.com" }).click();
+  await expect(main(page).locator(".waitlist-done")).toHaveText("Sent the invite email to fi***@ex***.com.");
+  expect(state.writes).toContain("POST w4/resend-invite");
   await expect(panel).toHaveCount(0);
+  expect(state.invited).toEqual([["w4", "w5"]]);
+});
+
+test("an approval or a resend the mail service did not answer says the invite may have been sent, and asks before another", async ({ page }) => {
+  const state = await brain(page);
+  state.mail = "unsure";
+  await page.goto("/admin/waitlist");
+  const status = main(page).locator(".waitlist-done");
+  await act(page, masked.w3, "Approve and send invite (not verified)");
+  await expect(status).toHaveText(
+    "Approved ne***@ex***.com, so they can sign up. The invite email may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite, so they do not get it twice. This email was not verified.",
+  );
+  await expect(rows(page).nth(0)).toContainText("Invite email unconfirmed");
+  await expect(rows(page).nth(0)).not.toContainText("Invite email not sent");
+
+  // A resend asks first, because the mail may be out already.
+  await act(page, masked.w3, "Resend invite");
+  await expect(rows(page).nth(0)).toContainText("The invite email to ne***@ex***.com may already have been sent.");
+  expect(state.writes).toEqual(["POST w3/approve"]);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  state.resend = "unsure";
+  await act(page, masked.w3, "Resend invite");
+  await page.getByRole("button", { name: "Yes, resend" }).click();
+  await expect(status).toHaveText(
+    "The invite email to ne***@ex***.com may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite again, so they do not get it twice.",
+  );
+  await expect(rows(page).nth(0)).toContainText("Invite email unconfirmed");
+
+  state.resend = "sent";
+  await act(page, masked.w3, "Resend invite");
+  await page.getByRole("button", { name: "Yes, resend" }).click();
+  await expect(status).toHaveText("Sent the invite email to ne***@ex***.com.");
+  await expect(rows(page).nth(0)).toContainText("Invite sent Nov 20, 2026");
+  await expect(rows(page).nth(0)).not.toContainText("Invite email unconfirmed");
+  expect(state.writes).toEqual(["POST w3/approve", "POST w3/resend-invite", "POST w3/resend-invite"]);
 });
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });

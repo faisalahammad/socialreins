@@ -139,7 +139,7 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
 .tone[data-status="published"] { background: #e2f2e7; color: #17603a; }
 .tone[data-status="failed"] { background: #fde2e1; color: #a8160f; }
 .tone[data-status="deleted"] { text-decoration: line-through; }
-.tone[data-status="partial"] { background: #fff1c9; color: #7a4d00; }
+.tone[data-status="partial"], .tone[data-status="unsure"] { background: #fff1c9; color: #7a4d00; }
 /* A block saying something went wrong, on the post page. */
 .alert-bad { background: #fde2e1; color: #a8160f; }
 .tone[data-status="draft"] { background: transparent; outline: 1.5px dashed color-mix(in srgb, var(--color-ink) 30%, transparent); outline-offset: -1.5px; }
@@ -274,7 +274,7 @@ body { margin: 0; font-family: var(--font-body); font-size: 1.0625rem; line-heig
   .tone:is([data-status="queued"], [data-status="running"], [data-status="approved"], [data-kind="comment"]) { background: rgb(59 125 221 / 0.2); color: #a3c6ff; }
   .tone:is([data-status="published"], [data-status="sent"], [data-status="verified"], [data-kind="mention"]) { background: rgb(47 158 91 / 0.2); color: #95dcae; }
   .tone:is([data-status="failed"], [data-approval="rejected"]) { background: rgb(214 58 47 / 0.22); color: #ffa39b; }
-  .tone:is([data-approval="pending"], [data-status="partial"]) { background: rgb(201 138 0 / 0.22); color: #f2cf7a; }
+  .tone:is([data-approval="pending"], [data-status="partial"], [data-status="unsure"]) { background: rgb(201 138 0 / 0.22); color: #f2cf7a; }
   .alert-bad { background: rgb(214 58 47 / 0.22); color: #ffa39b; }
 }
 .dot { width: 0.375rem; height: 0.375rem; border-radius: 999px; background: #a29d98; }

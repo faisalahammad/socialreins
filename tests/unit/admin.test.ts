@@ -124,11 +124,28 @@ describe("admin waitlist search and approval", () => {
     expect(approvalText({ signup, mail: "failed" })).toMatch(/can sign up, but the invite email could not be sent\..*Resend invite/);
   });
 
+  it("says the invite may have been sent when the mail service did not answer, so nobody sends it twice", () => {
+    const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null };
+    const text = approvalText({ signup, mail: "unsure" }, "ha***@gm***.com");
+    expect(text).toBe(
+      "Approved ha***@gm***.com, so they can sign up. The invite email may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite, so they do not get it twice.",
+    );
+    expect(text).not.toContain("could not be sent");
+    expect(text).not.toContain("harun@gmail.com");
+    expect(approvalText({ signup: { ...signup, verified_at: null }, mail: "unsure" })).toMatch(/get it twice\. This email was not verified\.$/);
+  });
+
   it("says what a resend did, naming the person as told", () => {
     const signup = { id: "w1", email: "harun@gmail.com", source: null, created_at: "", verified_at: "2026-11-01T00:00:00Z", approved_at: "2026-11-02T00:00:00Z", invite_sent_at: null };
     expect(resendText({ signup, mail: "sent" }, "ha***@gm***.com")).toBe("Sent the invite email to ha***@gm***.com.");
     expect(resendText({ signup, mail: "failed" }, "ha***@gm***.com")).toMatch(/^The invite email to ha\*\*\*@gm\*\*\*\.com could not be sent\..*email is set up/);
     expect(resendText({ signup, mail: "sent" })).toBe("Sent the invite email to harun@gmail.com.");
+    // A timeout is not a refusal: the mail may be out already, so the words ask for a check before another resend.
+    const unsure = resendText({ signup, mail: "unsure" }, "ha***@gm***.com");
+    expect(unsure).toBe(
+      "The invite email to ha***@gm***.com may already have been sent: the mail service did not answer in time. Check their inbox or the mail provider's log before you choose Resend invite again, so they do not get it twice.",
+    );
+    expect(unsure).not.toContain("could not be sent");
   });
 
   it("tells a signup waiting from one invited and one whose invite mail is missing", () => {
@@ -185,8 +202,13 @@ describe("admin waitlist invites", () => {
     expect(invitedText({ sent: 1, failed: 0, capped: 0, skipped: 0, unsure: 0 })).toBe("Invited 1 person.");
     expect(invitedText({ sent: 5, failed: 0, capped: 0, skipped: 0, unsure: 0 })).toBe("Invited 5 people.");
     expect(invitedText({ sent: 0, failed: 0, capped: 0, skipped: 2, unsure: 0 })).toBe("Invited 0 people. 2 had been invited already, so no second email went out.");
-    expect(invitedText({ sent: 0, failed: 1, capped: 2, skipped: 0, unsure: 0 })).toMatch(/2 must wait.*1 could not be emailed.*email is set up/);
-    expect(invitedText({ sent: 0, failed: 0, capped: 0, skipped: 0, unsure: 2 })).toMatch(/2 may not have got the invite email.*Resend invite/);
+    expect(invitedText({ sent: 0, failed: 1, capped: 2, skipped: 0, unsure: 0 })).toMatch(/2 must wait.*1 could not be emailed.*email is set up.*Resend invite/);
+    // A refused mail keeps its approval now, so nothing says "try them again" as an invite.
+    expect(invitedText({ sent: 0, failed: 1, capped: 0, skipped: 0, unsure: 0 })).not.toMatch(/not invited yet|try them again/);
+    expect(invitedText({ sent: 0, failed: 0, capped: 0, skipped: 0, unsure: 2 })).toBe(
+      "Invited 0 people. 2 invite emails may have been sent (the mail service did not answer in time). Those people are approved. Check their inbox or the mail provider's log before you choose Resend invite, so nobody gets two.",
+    );
+    expect(invitedText({ sent: 0, failed: 0, capped: 0, skipped: 0, unsure: 1 })).toMatch(/1 invite email may have been sent/);
   });
 });
 

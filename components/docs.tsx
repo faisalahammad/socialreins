@@ -159,7 +159,7 @@ function Start({ mode }: { mode: Mode }) {
           <C>WEB_URL</C> and <C>BRAIN_URL</C>: where people will reach the app and the API. The defaults, <C>http://localhost:3000</C> and <C>http://localhost:8080</C>, work on your own machine.
         </li>
         <li>
-          For a personal install, also set <C>REGISTRATION_DISABLED=true</C>, so only you and the people you invite can sign up. You can name more admins in the Admin console (Admins). Anyone else who tries joins the waitlist: in the Admin console, Waitlist, choose Approve and send invite and they get an email that says how to start. It needs email set up (Settings, Email), and if an invite email did not go out the row says so and Resend invite sends it again.
+          For a personal install, also set <C>REGISTRATION_DISABLED=true</C>, so only you and the people you invite can sign up. You can name more admins in the Admin console (Admins). Anyone else who tries joins the waitlist: in the Admin console, Waitlist, choose Approve and send invite and they get an email that says how to start. It needs email set up (Settings, Email), and if an invite email did not go out the row says so and Resend invite sends it again. When the mail service gave no answer in time the email may have been sent: check the person&apos;s inbox or the mail provider&apos;s log before you send it again, so they do not get two. An invite sent in a batch that fails keeps its approval too, so the same row and the same Resend invite apply.
         </li>
       </ul>
       <h2>3. Start it</h2>

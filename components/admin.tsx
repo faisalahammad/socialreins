@@ -140,6 +140,17 @@ export function Admin() {
   const [resending, setResending] = useState<string | null>(null);
   // The last batch's answer, while some of its mails did not go out.
   const [batch, setBatch] = useState<Invited | null>(null);
+  // Approved signups whose invite mail got no answer in time during this visit: it may have gone out, so the row says so and asks before a resend. brain does not keep this, so a reload shows them as not sent.
+  const [unconfirmed, setUnconfirmed] = useState<ReadonlySet<string>>(new Set());
+  const markUnconfirmed = (ids: string[], on: boolean) =>
+    setUnconfirmed((cur) => {
+      const next = new Set(cur);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   // Whose address is shown in full: by id, per page (see `useReveal`).
   const { isShown, toggle } = useReveal(key);
   const action = useAction();
@@ -190,6 +201,7 @@ export function Admin() {
     action.run(`approve:${s.id}`, () => approveSignup(s.id).then((r) => orGone(s, r)), (r) => {
       change((w) => ({ ...w, signups: w.signups.map((x) => (x.id === s.id ? r.signup : x)) }));
       if (r.mail !== "already_approved") bump(1);
+      if (r.mail === "unsure") markUnconfirmed([s.id], true);
       return approvalText(r, who(s));
     });
   }
@@ -199,7 +211,12 @@ export function Admin() {
     action.run(`resend:${s.id}`, () => resendInvite(s.id).then((r) => orGone(s, r)), (r) => {
       change((w) => ({ ...w, signups: w.signups.map((x) => (x.id === s.id ? r.signup : x)) }));
       // Whoever the batch answer named is settled once their mail went out.
-      if (r.mail === "sent") setBatch((b) => b && { ...b, unsure_signups: b.unsure_signups.filter((x) => x.id !== s.id) });
+      if (r.mail === "sent") {
+        setBatch((b) => b && { ...b, failed_signups: b.failed_signups.filter((x) => x.id !== s.id), unsure_signups: b.unsure_signups.filter((x) => x.id !== s.id) });
+        markUnconfirmed([s.id], false);
+      } else if (r.mail === "unsure") {
+        markUnconfirmed([s.id], true);
+      }
       return resendText(r, who(s));
     });
   }
@@ -226,6 +243,7 @@ export function Admin() {
       },
       (r) => {
         setBatch(r.failed_signups.length + r.unsure_signups.length > 0 ? r : null);
+        markUnconfirmed(r.unsure_signups.map((x) => x.id), true);
         return invitedText(r);
       },
     );
@@ -352,26 +370,24 @@ export function Admin() {
               {batch.failed_signups.length > 0 && (
                 <div className="grid gap-2">
                   <p>
-                    {batch.failed_signups.length} could not be emailed, so they are not invited yet:
+                    {batch.failed_signups.length} could not be emailed. They are approved and can sign up, and their row says Invite email not sent. Once email works, resend each invite:
                   </p>
-                  <ul className="list-disc pl-6 text-sm">
+                  <ul className="grid gap-1 text-sm">
                     {batch.failed_signups.map((s) => (
-                      <li key={s.id}>
+                      <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <MaskedEmail email={s.email} shown={isShown(s.id)} onToggle={() => toggle(s.id)} />
+                        <button type="button" className={linkButton} aria-label={`Resend invite to ${who(s)}`} disabled={action.busy !== null} onClick={() => onResend(s)}>
+                          {action.busy === `resend:${s.id}` ? "Sending invite..." : "Resend invite"}
+                        </button>
                       </li>
                     ))}
                   </ul>
-                  <div>
-                    <button type="button" className="btn btn-primary btn-sm" disabled={action.busy !== null} onClick={() => onInvite(batch.failed_signups.map((s) => s.id))}>
-                      {action.busy === "invite" ? "Inviting..." : `Invite ${batch.failed_signups.length} ${batch.failed_signups.length === 1 ? "person" : "people"} again`}
-                    </button>
-                  </div>
                 </div>
               )}
               {batch.unsure_signups.length > 0 && (
                 <div className="grid gap-2">
                   <p>
-                    {batch.unsure_signups.length} may not have got the email (the mail service did not answer in time). They are approved and can sign up:
+                    {batch.unsure_signups.length} invite {batch.unsure_signups.length === 1 ? "email" : "emails"} may have been sent (the mail service did not answer in time). They are approved and can sign up. Check their inbox or the mail provider&apos;s log before you choose Resend invite, so nobody gets two:
                   </p>
                   <ul className="grid gap-1 text-sm">
                     {batch.unsure_signups.map((s) => (
@@ -456,20 +472,25 @@ export function Admin() {
                             </span>
                           )}
                           {inviteState(s) === "unsent" && (
-                            <span className="badge tone" data-status="failed">
-                              Invite email not sent
+                            <span className="badge tone" data-status={unconfirmed.has(s.id) ? "unsure" : "failed"}>
+                              {unconfirmed.has(s.id) ? "Invite email unconfirmed" : "Invite email not sent"}
                             </span>
                           )}
                         </span>
-                        {inviteState(s) === "unsent" && (
-                          <p className="mt-1 max-w-xs whitespace-normal text-xs text-ink-soft">
-                            Email may not be set up: check{" "}
-                            <Link href="/admin/settings/email" className={linkButton}>
-                              Email settings
-                            </Link>
-                            , then choose Resend invite.
-                          </p>
-                        )}
+                        {inviteState(s) === "unsent" &&
+                          (unconfirmed.has(s.id) ? (
+                            <p className="mt-1 max-w-xs whitespace-normal text-xs text-ink-soft">
+                              The mail service did not answer in time, so the email may have been sent. Check their inbox or the mail provider&apos;s log before you choose Resend invite.
+                            </p>
+                          ) : (
+                            <p className="mt-1 max-w-xs whitespace-normal text-xs text-ink-soft">
+                              Email may not be set up: check{" "}
+                              <Link href="/admin/settings/email" className={linkButton}>
+                                Email settings
+                              </Link>
+                              , then choose Resend invite.
+                            </p>
+                          ))}
                       </td>
                       <td className={td}>
                         {removing === s.id ? (
@@ -495,7 +516,9 @@ export function Admin() {
                         ) : resending === s.id ? (
                           <div className="flex min-w-64 flex-wrap items-center gap-x-4 gap-y-1">
                             <p id={`resend-q-${s.id}`} className="basis-full">
-                              Send the invite email to {who(s)} again? They got one on {s.invite_sent_at ? day(s.invite_sent_at) : "an earlier day"}.
+                              {inviteState(s) === "unsent"
+                                ? `The invite email to ${who(s)} may already have been sent. Check their inbox or the mail provider's log first. Send it again?`
+                                : `Send the invite email to ${who(s)} again? They got one on ${s.invite_sent_at ? day(s.invite_sent_at) : "an earlier day"}.`}
                             </p>
                             <button type="button" autoFocus className={linkButton} aria-describedby={`resend-q-${s.id}`} disabled={action.busy !== null} onClick={() => onResend(s)}>
                               Yes, resend
@@ -520,8 +543,8 @@ export function Admin() {
                                 ? {
                                     label: "Resend invite",
                                     disabled: action.busy !== null,
-                                    // Sent once already: ask first, so one click cannot mail the same person twice. Not sent: just send it.
-                                    onSelect: () => (inviteState(s) === "sent" ? setResending(s.id) : onResend(s)),
+                                    // Sent once already, or sent with no answer: ask first, so one click cannot mail the same person twice. Known not sent: just send it.
+                                    onSelect: () => (inviteState(s) === "sent" || unconfirmed.has(s.id) ? setResending(s.id) : onResend(s)),
                                   }
                                 : {
                                     label: s.verified_at ? "Approve and send invite" : "Approve and send invite (not verified)",
