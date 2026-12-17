@@ -24,6 +24,10 @@ test("the app status page says what it is, sums up the networks and shows every 
   for (const name of ["Facebook", "Instagram", "Threads", "LinkedIn", "Bluesky", "X", "TikTok", "YouTube", "Pinterest", "Mastodon", "Telegram"]) {
     await expect(page.getByRole("heading", { name, level: 2, exact: true })).toBeVisible();
   }
+  // Telegram's Inbox is built and tested against a mock Bot API, so the card names it rather than calling it planned.
+  const telegram = page.getByTestId("app-status-telegram");
+  await expect(telegram).toContainText("Read this chat's inbox");
+  await expect(telegram).not.toContainText("not built yet");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

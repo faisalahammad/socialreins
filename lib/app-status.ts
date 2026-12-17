@@ -224,14 +224,22 @@ export const appStatus: AppStatusEntry[] = [
     slug: "telegram",
     name: "Telegram",
     state: "not-needed",
-    summary: "Telegram does not review apps. You make a bot with Telegram's BotFather, give SocialReins its token, and post to a channel or group the bot administers.",
+    summary: "Telegram does not review apps. You make a bot with Telegram's BotFather, give SocialReins its token, and post to a channel or group the bot administers. Turning on its Inbox also reads messages to the bot, comments in the channel's linked group and replies or mentions in a group.",
     features: [
       { name: "Publishing", state: "built", note: "Text, a photo or video with a caption, and albums. Built and tested against a mock, and not yet tried on real Telegram." },
-      { name: "Comments", state: "planned", note: "An Inbox for private messages to the bot and comments in a linked group is designed and accepted, and not built yet." },
-      { name: "Likes and reactions", state: "planned", note: "Reacting to a message from the Inbox comes with that Inbox, and is not built yet." },
+      {
+        name: "Comments",
+        state: "built",
+        note: "Turn on Read this chat's inbox on the account: private messages to the bot arrive as DMs, and comments in the channel's linked group or replies and mentions in a group arrive on Comments. Replies go out as the bot. Built and tested against a mock Bot API, not yet on real Telegram.",
+      },
+      {
+        name: "Likes and reactions",
+        state: "built",
+        note: "Emoji reactions the bot is allowed to set, and people's reactions are stored. The bot must be an administrator of the group. Built and tested against a mock Bot API, not yet on real Telegram.",
+      },
     ],
-    waitingFor: "Nothing from Telegram. On our side, a live test with a real bot and channel is still to do.",
-    checked: "2026-12-11",
+    waitingFor: "Nothing from Telegram. On our side, a live test with a real bot, channel and second Telegram account is still to do.",
+    checked: "2026-12-17",
   },
 ];
 
