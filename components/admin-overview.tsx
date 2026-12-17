@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { HostedLink } from "@/components/hosted-link";
+import { isSelfHostedPage } from "@/lib/edition-client";
 import type { Failure } from "@/lib/auth";
 import { getOverview, runningLine, updateLine, type Overview, type Running } from "@/lib/admin";
 import { isFailure, problemText } from "@/components/team-ui";
@@ -55,9 +57,10 @@ function Version({ running }: { running: Running }) {
         {updateLine(running)}{" "}
         {running.update_check ? (
           running.update_available && (
-            <Link href="/changelog" className="underline decoration-2 underline-offset-4">
+            // A self-hosted install does not serve /changelog (lib/edition.ts): the release notes are on socialreins.com.
+            <HostedLink own={isSelfHostedPage()} href="/changelog" className="underline decoration-2 underline-offset-4">
               See what changed
-            </Link>
+            </HostedLink>
           )
         ) : (
           <Link href="/admin/settings/monitoring" className="underline decoration-2 underline-offset-4">

@@ -1,4 +1,5 @@
 import TurndownService from "turndown";
+import { EDITION_HEADER, type Edition } from "@/lib/edition";
 import { SITE_URL, seoPages } from "@/lib/seo";
 
 // Every docs page also exists as plain Markdown, at its own address plus ".md" (/docs/cloud/inbox.md, /docs.md for the index),
@@ -17,7 +18,7 @@ export function pageOfSegments(segments: string[]): string | null {
   return docPages().includes(path) ? path : null;
 }
 
-function service(): TurndownService {
+function service(site: string): TurndownService {
   const td = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*", hr: "---" });
   // The page chrome and anything that only works in a browser.
   td.remove(["header", "footer", "aside", "script", "style", "button", "form", "noscript", "template"]);
@@ -34,12 +35,12 @@ function service(): TurndownService {
       if (raw.startsWith("#") || /^(mailto:|tel:)/.test(raw)) return raw.startsWith("#") ? text : `[${text}](${raw})`;
       let url: URL;
       try {
-        url = new URL(raw, SITE_URL);
+        url = new URL(raw, site);
       } catch {
         return text;
       }
-      const own = url.origin === SITE_URL;
-      const href = own && docPages().includes(url.pathname.replace(/\/$/, "") || "/") ? `${SITE_URL}${markdownPath(url.pathname.replace(/\/$/, ""))}${url.hash}` : own ? `${SITE_URL}${url.pathname}${url.search}${url.hash}` : url.href;
+      const own = url.origin === site;
+      const href = own && docPages().includes(url.pathname.replace(/\/$/, "") || "/") ? `${site}${markdownPath(url.pathname.replace(/\/$/, ""))}${url.hash}` : own ? `${site}${url.pathname}${url.search}${url.hash}` : url.href;
       return `[${text}](${href})`;
     },
   });
@@ -61,16 +62,19 @@ function service(): TurndownService {
 }
 
 /** The Markdown of a docs page from its HTML: the `<main>` without the header, footer and sidebar, under a note saying where it came from. */
-export function htmlToMarkdown(html: string, path: string): string | null {
+// `site` is the address the page is served on: socialreins.com for Cloud, a self-hosted install's own address for that install.
+export function htmlToMarkdown(html: string, path: string, site: string = SITE_URL): string | null {
   const main = /<main[\s\S]*<\/main>/.exec(html)?.[0];
   if (!main) return null;
-  const body = service().turndown(main).replace(/\n{3,}/g, "\n\n").trim();
-  const url = `${SITE_URL}${path}`;
-  return `> Markdown version of ${url}, made for AI agents. All pages: ${SITE_URL}/llms.txt\n\n${body}\n`;
+  const body = service(site).turndown(main).replace(/\n{3,}/g, "\n\n").trim();
+  const url = `${site}${path}`;
+  return `> Markdown version of ${url}, made for AI agents. All pages: ${site}/llms.txt\n\n${body}\n`;
 }
 
 /** A docs page read from this server's own port (never from a host a request names) and turned into Markdown; null when it cannot be read. */
-export async function readDocMarkdown(page: string): Promise<string | null> {
-  const res = await fetch(`http://127.0.0.1:${process.env.PORT ?? "3000"}${page}`, { headers: { Accept: "text/html" }, cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
-  return res?.ok ? htmlToMarkdown(await res.text(), page) : null;
+// `edition` and `site` are the caller's (lib/edition.ts): the call goes to this server's own loopback address, so the edition rides in a
+// header that only counts there, and the page comes back as the visitor's edition would see it.
+export async function readDocMarkdown(page: string, edition: Edition = "cloud", site: string = SITE_URL): Promise<string | null> {
+  const res = await fetch(`http://127.0.0.1:${process.env.PORT ?? "3000"}${page}`, { headers: { Accept: "text/html", [EDITION_HEADER]: edition }, cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  return res?.ok ? htmlToMarkdown(await res.text(), page, site) : null;
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { docModes, docPath, docTitle } from "@/components/docs";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
+import { isSelfHosted } from "@/lib/edition-server";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
 import { agentPrompt } from "@/lib/doc-prompts";
@@ -15,7 +16,9 @@ const about = {
   cloud: { name: "Cloud", tag: "By invitation", note: "We run it for you. Join the waitlist for an invite." },
 };
 
-export default function Docs() {
+export default async function Docs() {
+  // A self-hosted install has no Guides section to link to (lib/edition.ts).
+  const own = await isSelfHosted();
   return (
     <main className={sitePage}>
       <SiteHeader />
@@ -66,18 +69,20 @@ export default function Docs() {
             </li>
           </ul>
         </section>
-        <section aria-labelledby="docs-guides" className="grid max-w-2xl gap-2 rounded-3xl border border-ink/10 bg-paper p-6">
-          <h2 id="docs-guides" className="font-display text-2xl font-extrabold tracking-tight">
-            Guides
-          </h2>
-          <p className="text-ink-soft">
-            Practical how-tos that sit beside the reference: scheduling to several networks at once, an approval workflow for a
-            small team, self-hosting, what each network accepts, and a realistic posting cadence.
-          </p>
-          <Link href="/guides" className="justify-self-start font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
-            Read the guides
-          </Link>
-        </section>
+        {!own && (
+          <section aria-labelledby="docs-guides" className="grid max-w-2xl gap-2 rounded-3xl border border-ink/10 bg-paper p-6">
+            <h2 id="docs-guides" className="font-display text-2xl font-extrabold tracking-tight">
+              Guides
+            </h2>
+            <p className="text-ink-soft">
+              Practical how-tos that sit beside the reference: scheduling to several networks at once, an approval workflow for a
+              small team, self-hosting, what each network accepts, and a realistic posting cadence.
+            </p>
+            <Link href="/guides" className="justify-self-start font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+              Read the guides
+            </Link>
+          </section>
+        )}
       </div>
       <SiteFooter className="border-t border-ink/10 pt-6" />
     </main>

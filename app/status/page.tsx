@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
+import { HostedLink } from "@/components/hosted-link";
 import { brainUrl } from "@/lib/brain-url";
+import { isSelfHosted } from "@/lib/edition-server";
 
 // A live page, not a search result: it says how the service is right now, so it stays out of the index and the sitemap.
 export const metadata: Metadata = {
@@ -64,7 +66,8 @@ async function Checks() {
   );
 }
 
-export default function Status() {
+export default async function Status() {
+  const own = await isSelfHosted();
   return (
     <main className={sitePage}>
       <SiteHeader />
@@ -78,17 +81,26 @@ export default function Status() {
         </Suspense>
         <p className="text-ink-soft">
           Which networks have approved SocialReins?{" "}
-          <Link href="/app-status" className="font-semibold text-ink underline">
+          <HostedLink own={own} href="/app-status" className="font-semibold text-ink underline">
             See the app status
-          </Link>
+          </HostedLink>
           .
         </p>
         <p className="text-ink-soft">
-          Something wrong that this page does not show? Write to{" "}
-          <a href="mailto:info@socialreins.com" className="font-semibold text-ink underline">
-            info@socialreins.com
-          </a>{" "}
-          or use the <Link href="/contact" className="font-semibold text-ink underline">contact form</Link>. We are a small team and make no promise about how fast we answer.
+          Something wrong that this page does not show?{" "}
+          {own ? (
+            <>
+              Use the <Link href="/contact" className="font-semibold text-ink underline">contact form</Link>.
+            </>
+          ) : (
+            <>
+              Write to{" "}
+              <a href="mailto:info@socialreins.com" className="font-semibold text-ink underline">
+                info@socialreins.com
+              </a>{" "}
+              or use the <Link href="/contact" className="font-semibold text-ink underline">contact form</Link>. We are a small team and make no promise about how fast we answer.
+            </>
+          )}
         </p>
       </div>
       <SiteFooter className="border-t border-ink/10 pt-6" />

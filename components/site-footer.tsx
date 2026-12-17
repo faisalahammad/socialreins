@@ -3,6 +3,7 @@ import { CookieSettings } from "@/components/cookie-settings";
 import { FeaturedBadges } from "@/components/featured-badges";
 import { LegalLink } from "@/components/legal-links";
 import { LogoMark } from "@/components/logo";
+import { isSelfHosted } from "@/lib/edition-server";
 
 // The year the service first went public; a fixed year, as a page cannot read the clock while it is built.
 const YEAR = 2026;
@@ -42,25 +43,40 @@ const columns: { title: string; items: Item[] }[] = [
   },
 ];
 
+// What a self-hosted install links to: the docs, its own status and contact form, and the source. No marketing page, no Sponsor.
+const selfHostedColumns: { title: string; items: Item[] }[] = [
+  {
+    title: "Resources",
+    items: [
+      { href: "/docs", name: "Docs" },
+      { href: "/status", name: "Status" },
+      { href: "/contact", name: "Contact" },
+      { href: repo, name: "SocialReins on GitHub", external: true },
+    ],
+  },
+];
+
 // The one footer for every public page: the mark, three groups of links, then the copyright line.
 // `badges` adds the directory badges, which only the home page carries.
-export function SiteFooter({ className = "", badges = false }: { className?: string; badges?: boolean }) {
+export async function SiteFooter({ className = "", badges = false }: { className?: string; badges?: boolean }) {
+  // A self-hosted install links to the pages it serves only, and is not run by Binary Labs (lib/edition.ts).
+  const own = await isSelfHosted();
   return (
     <footer className={`grid min-w-0 gap-8 text-ink-soft ${className}`}>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
+      <div className={`grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 ${own ? "lg:grid-cols-[1.6fr_1fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_1fr_1fr]"}`}>
         <div className="col-span-full grid content-start gap-3 lg:col-span-1">
           <span className="flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight text-ink">
             <LogoMark className="size-8" />
             SocialReins
           </span>
           <p className="max-w-[18rem]">Every social account, one set of reins.</p>
-          {badges && (
+          {badges && !own && (
             <div className="min-w-0 pt-2">
               <FeaturedBadges />
             </div>
           )}
         </div>
-        {columns.map((c) => (
+        {(own ? selfHostedColumns : columns).map((c) => (
           <FooterColumn key={c.title} title={c.title}>
             {c.items.map((i) => (
               <li key={i.href}>
@@ -94,7 +110,9 @@ export function SiteFooter({ className = "", badges = false }: { className?: str
         </FooterColumn>
       </div>
       <p className="border-t border-ink/10 pt-5 text-sm">
-        &copy; {YEAR} Binary Labs LLC. SocialReins is run by Binary Labs LLC and built with Bytech.
+        {own
+          ? `© ${YEAR} Binary Labs LLC. SocialReins is open-source software from Binary Labs LLC, built with Bytech. This server is run by its own operator.`
+          : `© ${YEAR} Binary Labs LLC. SocialReins is run by Binary Labs LLC and built with Bytech.`}
       </p>
     </footer>
   );

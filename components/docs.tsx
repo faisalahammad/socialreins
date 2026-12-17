@@ -6,8 +6,10 @@ import { CopyPrompt } from "@/components/copy-prompt";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { LOG_COMMAND } from "@/components/log-link-help";
+import { HostedLink } from "@/components/hosted-link";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
+import { isSelfHosted } from "@/lib/edition-server";
 import { appStatus, stateCounts, summaryLine } from "@/lib/app-status";
 import { RULES } from "@/lib/broadcasts";
 import { agentPrompt } from "@/lib/doc-prompts";
@@ -59,13 +61,13 @@ export function Code({ children }: { children: string }) {
 
 export const C = ({ children }: { children: ReactNode }) => <code className="rounded bg-ink/5 px-1 py-0.5 font-mono text-[0.9em] [overflow-wrap:anywhere]">{children}</code>;
 
-export function CloudNotice() {
+export function CloudNotice({ own = false }: { own?: boolean }) {
   return (
     <p className="rounded-2xl border-2 border-signal-deep bg-paper p-4">
       <strong>SocialReins Cloud is open by invitation.</strong> You need an invite to sign up.{" "}
-      <Link href="/#waitlist" className={link}>
+      <HostedLink own={own} href="/#waitlist" className={link}>
         Join the waitlist
-      </Link>{" "}
+      </HostedLink>{" "}
       and we email you yours. To use SocialReins now without one,{" "}
       <Link href="/docs/self-hosted" className={link}>
         install it on your own server
@@ -75,15 +77,15 @@ export function CloudNotice() {
   );
 }
 
-function Start({ mode }: { mode: Mode }) {
+function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
   if (mode === "cloud")
     return (
       <>
         <p>
           On SocialReins Cloud we run the servers, and we register and maintain the apps with each network and handle their reviews, so nobody needs to create an app or a key and there is nothing to install: you sign in and connect your accounts. Which networks have approved our apps is on the{" "}
-          <Link href="/app-status" className={link}>
+          <HostedLink own={own} href="/app-status" className={link}>
             app status page
-          </Link>
+          </HostedLink>
           : {appStatus.length} networks, {summaryLine(stateCounts())}
         </p>
         <h2>With your invite</h2>
@@ -96,7 +98,7 @@ function Start({ mode }: { mode: Mode }) {
         </ol>
         <h2>What it will cost</h2>
         <p>
-          Three paid plans, from $19 a month, with a 7-day free trial on a first plan. See the <Link href="/pricing" className={link}>pricing page</Link>.
+          Three paid plans, from $19 a month, with a 7-day free trial on a first plan. See the <HostedLink own={own} href="/pricing" className={link}>pricing page</HostedLink>.
         </p>
       </>
     );
@@ -167,7 +169,7 @@ function Start({ mode }: { mode: Mode }) {
       <p>brain creates its database and brings it up to date each time it starts.</p>
       <h2>4. Sign up</h2>
       <p>
-        Open your <C>WEB_URL</C>, choose Sign up and enter your name and email: a new install has no account yet, so Sign in would only log a notice that there is none. A new <C>.env</C> has <C>MAIL_LOG=true</C>, so the sign-in link is written to the log and not sent:
+        Open your <C>WEB_URL</C>. Your install has no marketing website: the address shows the sign-in page (or goes straight into the app when you are already signed in), and the pricing, comparison, guide and changelog pages of socialreins.com are not part of it. Choose Sign up and enter your name and email: a new install has no account yet, so Sign in would only log a notice that there is none. A new <C>.env</C> has <C>MAIL_LOG=true</C>, so the sign-in link is written to the log and not sent:
       </p>
       <Code>{LOG_COMMAND}</Code>
       <p>
@@ -334,7 +336,7 @@ const shortcuts: [string, string][] = [
   ["0 or Esc (Comments)", "clear every filter"],
 ];
 
-function Use({ mode }: { mode: Mode }) {
+function Use({ mode, own = false }: { mode: Mode; own?: boolean }) {
   const { web } = modes[mode];
   return (
     <>
@@ -355,7 +357,7 @@ function Use({ mode }: { mode: Mode }) {
       <p>A set is a group of accounts you post to together, such as one brand or one client. Every team starts with one set that holds every account, named All sets until you rename it. Open Sets to add more and choose which accounts belong to each.</p>
       <h2>3. Write a post</h2>
       <p>
-        Open Posts and write a post. Under Post to, pick the networks. Add your text, photos or a video, and a first comment or a thread where the network allows one. With two or more networks ticked, each has its own tab where you can give it a different text and different media. Then publish now or pick a time to schedule it. The <Link href="/post-types" className={link}>post types page</Link> lists what each network accepts.
+        Open Posts and write a post. Under Post to, pick the networks. Add your text, photos or a video, and a first comment or a thread where the network allows one. With two or more networks ticked, each has its own tab where you can give it a different text and different media. Then publish now or pick a time to schedule it. The <HostedLink own={own} href="/post-types" className={link}>post types page</HostedLink> lists what each network accepts.
       </p>
       <h2>4. Check and take down</h2>
       <p>Calendar shows what is scheduled, and you can drag a scheduled post to another day or use its Move to button. Duplicate on a saved post copies it into a new one. A published post shows a result for each account, with the reason when a network refused it. Taking a published post down removes it from its network, and a post sent to several networks has Take down all (TikTok has no delete option for other apps, so delete that one in the TikTok app). It stays in SocialReins, marked as taken down.</p>
@@ -480,9 +482,9 @@ function Use({ mode }: { mode: Mode }) {
       <h2 id="inbox">Answer DMs in the inbox and comments on the Comments page</h2>
       <p>
         Open Inbox. DMs arrive there, and DMs with one person are grouped into one conversation that opens as a chat. Comments and mentions arrive on the Comments page, the next item in the sidebar. Search either list by text or author and switch between Open and Done; the inbox filters with the Assigned menu, and a custom inbox you make also has a Kind menu and can hold comments, mentions and DMs. In the reader you reply, choose Mark done, assign the item to a teammate and insert a saved reply. The inbox is live on Bluesky, Facebook Pages and Instagram. Threads is in testing: replies to your posts and posts that mention you arrive, you can reply and hide a reply, and Threads has no DMs (an account connected before replies were added needs to be connected again once). X is in testing too: under Accounts, open an X account&apos;s settings and turn on X inbox, choose how often it is read and the most it may spend a month (X charges for every post and message it returns), and reconnect the account once so X grants the DM permissions. The{" "}
-        <Link href="/app-status" className={link}>
+        <HostedLink own={own} href="/app-status" className={link}>
           app status page
-        </Link>{" "}
+        </HostedLink>{" "}
         says what each network has approved.
       </p>
       <p>
@@ -1046,7 +1048,7 @@ function NetworkSection({ n, api }: { n: NetworkApp; api: string }) {
   );
 }
 
-function Apps({ mode }: { mode: Mode }) {
+function Apps({ mode, own = false }: { mode: Mode; own?: boolean }) {
   if (mode === "cloud")
     return (
       <>
@@ -1056,12 +1058,12 @@ function Apps({ mode }: { mode: Mode }) {
         <h2 id="approval-status">Where each network stands</h2>
         <p>
           Most networks review an app before it may read comments and messages, or post in public, for people outside the team that made it. This table is read from the same data as the{" "}
-          <Link href="/app-status" className={link}>
+          <HostedLink own={own} href="/app-status" className={link}>
             app status page
-          </Link>
+          </HostedLink>
           , which says for each network what works today and what we are waiting for. It reads: {summaryLine(stateCounts())}
         </p>
-        <CloudAppStatus />
+        <CloudAppStatus own={own} />
         <p>
           Running your own install? The{" "}
           <Link href="/docs/self-hosted/apps" className={link}>
@@ -1148,7 +1150,7 @@ function Apps({ mode }: { mode: Mode }) {
   );
 }
 
-function Networks({ mode }: { mode: Mode }) {
+function Networks({ mode, own = false }: { mode: Mode; own?: boolean }) {
   const rows: [string, string, string, string, string][] = [
     ["Bluesky", "Yes.", "Yes, live.", "Yes, replies to your posts and mentions.", "Yes, live."],
     ["Facebook Pages", "Yes.", "Yes.", "Yes.", "Yes."],
@@ -1239,9 +1241,9 @@ function Networks({ mode }: { mode: Mode }) {
         comments need, so those are live too. On Instagram, a story reply or a story mention that starts an automation is still in testing.
       </p>
       <p>
-        <Link href="/app-status" className={link}>
+        <HostedLink own={own} href="/app-status" className={link}>
           App status
-        </Link>{" "}
+        </HostedLink>{" "}
         shows which networks have approved the SocialReins Cloud apps, and what we are still waiting for.
       </p>
       {mode === "self-hosted" ? (
@@ -1287,14 +1289,14 @@ const releases = "https://github.com/socialreins/socialreins/releases";
 // The self-hosted guide for running an install after it is up: backups, upgrades, logs, security, what it sends out. Self-hosted only.
 // The commands use the names in docker-compose.yml (services postgres, brain and web, database and user socialreins, volumes
 // postgres and media); tests/unit/operate-docs.test.tsx checks them against that file.
-function Operate() {
+function Operate({ own = false }: { own?: boolean }) {
   return (
     <>
       <p role="note" className="rounded-2xl border-2 border-signal-deep bg-paper p-4">
         <strong>This page describes release {RELEASE}</strong>, the newest today. The docs on this site follow <C>main</C>, the unreleased work, so a few settings pages may be newer than the released images you run. The{" "}
-        <Link href="/changelog" className={link}>
+        <HostedLink own={own} href="/changelog" className={link}>
           changelog
-        </Link>{" "}
+        </HostedLink>{" "}
         says what each release changed.
       </p>
       <p>
@@ -1411,9 +1413,9 @@ function Operate() {
         </li>
         <li>
           <strong>Read the changelog.</strong> The{" "}
-          <Link href="/changelog" className={link}>
+          <HostedLink own={own} href="/changelog" className={link}>
             changelog
-          </Link>{" "}
+          </HostedLink>{" "}
           and the{" "}
           <a href={releases} className={link} target="_blank" rel="noopener noreferrer">
             release notes
@@ -1563,6 +1565,14 @@ function Operate() {
         </li>
       </ul>
 
+      <h2 id="front-door">What visitors see</h2>
+      <p>
+        Your install is not a copy of the SocialReins website. Open its address and <C>/</C> goes to the sign-in page, or into the app for someone who is already signed in. These stay: sign in and sign up, the app, the Admin console, these docs, <C>/status</C> (your own install&apos;s health), <C>/version</C>, and the Terms of Service, Privacy Policy and data deletion pages (the Terms and Privacy Policy are the hosted service&apos;s until you add your own addresses in the Admin console, under Server). The pages that sell or describe SocialReins Cloud answer 404: pricing, comparisons, guides, tools, the changelog, app status, the list of networks and each network&apos;s page. Your <C>robots.txt</C>, <C>sitemap.xml</C> and <C>llms.txt</C> list only what your install serves, at your own address, and its pages carry no socialreins.com canonical address or structured data.
+      </p>
+      <p>
+        Nothing to set: any address that is not socialreins.com is a self-hosted install, including <C>localhost</C>, so this is how a new install looks from the first start. If the server cannot reach brain, nothing changes, because the choice is made from the address alone. <C>SOCIALREINS_EDITION</C> overrides it, and only for odd cases: <C>self-hosted</C> forces this on a name that ends in socialreins.com, and <C>cloud</C> shows the website&apos;s pages on a machine you use to work on the website itself. Railway&apos;s health check asks for <C>/</C> and still gets a 200.
+      </p>
+
       <h2 id="telemetry">What your install sends out</h2>
       <p>
         Nothing is sent to SocialReins. There is no usage ping and no analytics of ours. Three optional things are off until you turn them on: Sentry error tracking, when you save a DSN in the Admin console (Settings, Error tracking and updates); the look for a new release, a switch on that same page, which makes one request a day from your API server to GitHub (<C>https://api.github.com/repos/socialreins/socialreins/releases/latest</C>) to read the newest release tag, and nothing else: only this one request, nothing about your install is sent, and nothing is requested while the switch is off; and Google Analytics, when you set <C>GA_MEASUREMENT_ID</C> in <C>.env</C> (it runs on the public marketing pages only, never in the signed-in app). The only outside calls are to the networks and providers you configure: the social networks you connect, your email provider (Resend or your SMTP server), your storage bucket, the AI provider, Stripe if you charge for plans, and Cloudflare Turnstile if you turn it on.
@@ -1627,7 +1637,7 @@ function Operate() {
   );
 }
 
-const bodies: Record<Guide, (props: { mode: Mode }) => ReactNode> = {
+const bodies: Record<Guide, (props: { mode: Mode; own?: boolean }) => ReactNode> = {
   start: Start,
   use: Use,
   comments: Comments,
@@ -1657,12 +1667,14 @@ function Switcher({ mode, guide }: { mode: Mode; guide: Guide }) {
 }
 
 /** The text of one guide without the page around it (the header and footer are server components). */
-export function DocBody({ mode, guide }: { mode: Mode; guide: Guide }) {
+export function DocBody({ mode, guide, own = false }: { mode: Mode; guide: Guide; own?: boolean }) {
   const Body = bodies[guide];
-  return <Body mode={mode} />;
+  return <Body mode={mode} own={own} />;
 }
 
-export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
+export async function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
+  // On a self-hosted install the links to Cloud's website pages leave the site (components/hosted-link.tsx).
+  const own = await isSelfHosted();
   return (
     <main className={sitePage}>
       <SiteHeader />
@@ -1706,9 +1718,9 @@ export function DocPage({ mode, guide }: { mode: Mode; guide: Guide }) {
             </div>
             <h1 className="font-display text-4xl font-extrabold tracking-tight">{docTitles[guide][mode]}</h1>
           </div>
-          {mode === "cloud" && <CloudNotice />}
+          {mode === "cloud" && <CloudNotice own={own} />}
           <div className="legal grid min-w-0 gap-4 leading-relaxed">
-            <DocBody mode={mode} guide={guide} />
+            <DocBody mode={mode} guide={guide} own={own} />
           </div>
         </article>
       </div>

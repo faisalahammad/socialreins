@@ -30,12 +30,15 @@ const aiCrawlers = [
 
 export const privatePaths = ["/app/", "/app$", "/t/", "/p/", "/r/", "/admin", "/login", "/invitations"];
 
+// The same rules for any address: a self-hosted install answers /robots.txt with these and its own sitemap (lib/self-host-files.ts).
+export const robotsFor = (sitemap: string): MetadataRoute.Robots => ({
+  rules: [
+    { userAgent: "*", allow: "/", disallow: privatePaths },
+    ...aiCrawlers.map((userAgent) => ({ userAgent, allow: "/", disallow: privatePaths })),
+  ],
+  sitemap,
+});
+
 export default function robots(): MetadataRoute.Robots {
-  return {
-    rules: [
-      { userAgent: "*", allow: "/", disallow: privatePaths },
-      ...aiCrawlers.map((userAgent) => ({ userAgent, allow: "/", disallow: privatePaths })),
-    ],
-    sitemap: `${SITE_URL}/sitemap.xml`,
-  };
+  return robotsFor(`${SITE_URL}/sitemap.xml`);
 }

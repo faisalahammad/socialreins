@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { isSelfHosted } from "@/lib/edition-server";
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
+import { HostedLink } from "@/components/hosted-link";
 import { ContactLink, LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = pageMetadata("/terms");
 
-export default function Terms() {
+export default async function Terms() {
+  // These are the hosted service's terms; a self-hosted install shows them until its operator sets its own (admin, Settings, Server).
+  const own = await isSelfHosted();
   return (
     <LegalPage title="Terms of Service" updated="26 November 2026">
       <p>
@@ -55,9 +59,9 @@ export default function Terms() {
       <p>
         The hosted service is a paid subscription, open by invitation for now. The plans and their prices, in US
         dollars, are on the{" "}
-        <Link href="/pricing" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+        <HostedLink own={own} href="/pricing" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
           pricing page
-        </Link>
+        </HostedLink>
         . A team&apos;s first plan starts with a 7-day free trial. After the trial, the plan is charged at the start
         of each month or year and renews on its own until it is cancelled. Payments are handled by Stripe; we never see
         or store your full card number. You can run SocialReins yourself instead; the software is free and open source.

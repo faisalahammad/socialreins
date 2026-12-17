@@ -2,11 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { brainProxyTarget, PROXY_PREFIX } from "@/lib/brain-proxy";
 import { brainUrl } from "@/lib/brain-url";
 import { brainOffersDrive } from "@/lib/drive-runtime";
+import { EDITION_ENV, EDITION_HEADER, editionOf, FRONT_DOOR, hiddenOnSelfHost, isHealthcheckHost, originOf } from "@/lib/edition";
 import { ingestOrigin } from "@/lib/error-tracking";
 import { runtimeBrowserDsn } from "@/lib/error-tracking-runtime";
 import { gaId } from "@/lib/ga";
 import { permissionsPolicy } from "@/lib/security";
 import { isShortCode, isVisit, resolveShortLink, shortLinkPage } from "@/lib/short-link-redirect";
+import { selfHostLlms, selfHostRobots, selfHostSitemap } from "@/lib/self-host-files";
 import { retiredAddress, retiredRedirect } from "@/lib/slug-redirect";
 import { legacyRedirect, splitTeamPath } from "@/lib/team-path";
 import { bioPage, wallExists } from "@/lib/wall-address";
@@ -71,6 +73,29 @@ export async function proxy(req: NextRequest) {
   // Only a team's pages hold the composer, so only they ask brain whether Drive is offered.
   const drive = path.startsWith("/t/") && (await brainOffersDrive());
   const policy = () => csp(new URL(brainUrl()).origin, gaId() !== null, nonce, sentry, drive);
+
+  // A self-hosted install (lib/edition.ts) has no marketing site: `/` is the sign-in page (which sends a signed-in visitor on to the app), the
+  // pages that sell the hosted service are a 404, and its own robots.txt, sitemap.xml and llms.txt name only what it serves. Cloud skips all of it.
+  const host = req.headers.get("host");
+  if (editionOf({ host, setting: process.env[EDITION_ENV], hint: req.headers.get(EDITION_HEADER) }) === "self-hosted") {
+    // Railway's health check asks for `/` and wants a 200: it gets the home page as it is, never a redirect.
+    if (path === "/" && !isHealthcheckHost(host)) {
+      const res = NextResponse.redirect(new URL(FRONT_DOOR, req.url), 307);
+      // Never kept: the same address is the landing page again the day the install is set to Cloud's edition.
+      res.headers.set("Cache-Control", "no-store");
+      return harden(res, policy());
+    }
+    if (hiddenOnSelfHost(path)) {
+      const res = NextResponse.rewrite(new URL("/_not-found", req.url));
+      res.headers.set("Cache-Control", "no-store");
+      return harden(res, policy());
+    }
+    const file = path === "/robots.txt" ? selfHostRobots : path === "/sitemap.xml" ? selfHostSitemap : path === "/llms.txt" ? selfHostLlms : null;
+    if (file) {
+      const type = path === "/sitemap.xml" ? "application/xml" : "text/plain";
+      return harden(new NextResponse(file(originOf(req.headers, req.nextUrl.origin)), { headers: { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "public, max-age=3600" } }), policy());
+    }
+  }
 
   // POST /oauth/authorize is brain's (the consent form); GET is web's page. Only with the one-address setup (lib/brain-proxy.ts).
   if (path === "/oauth/authorize" && req.method === "POST" && brainProxyTarget()) {

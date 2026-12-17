@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getProviders, googleStartUrl, safeNext, signInWithPasskey, type Failure, type SignupMode } from "@/lib/auth";
+import { getMe, getProviders, googleStartUrl, safeNext, signInWithPasskey, type Failure, type SignupMode } from "@/lib/auth";
+import { isSelfHostedPage } from "@/lib/edition-client";
 
 const rateLimited = "Too many attempts from this connection. Wait a minute, then try again.";
 const unreachable = "Sign-in couldn't be reached. Try again in a moment.";
@@ -49,6 +50,24 @@ const waitlistedNote = "You're on the waitlist. Sign-ups are closed for now, and
 // the page shows <LoginForm linkError={null} /> as its server-rendered fallback.
 export function LoginFormWithError({ mode }: { mode: Mode }) {
   const params = useSearchParams();
+  const router = useRouter();
+  // `/` on a self-hosted install lands here with ?door=1 (lib/edition.ts): a visitor who already has a session goes on to the app, anyone else
+  // stays and the marker leaves the address.
+  const door = mode === "login" && params.get("door") === "1";
+  useEffect(() => {
+    if (!door) return;
+    let live = true;
+    getMe().then((me) => {
+      if (!live) return;
+      if (typeof me === "object") return router.replace(safeNext(null));
+      const url = new URL(window.location.href);
+      url.searchParams.delete("door");
+      window.history.replaceState(null, "", url);
+    });
+    return () => {
+      live = false;
+    };
+  }, [door, router]);
   // Read once, so dropping it from the URL below keeps the note on screen.
   const [waitlisted] = useState(() => params.get("waitlisted") === "1");
   useEffect(() => {
@@ -112,10 +131,16 @@ export function LoginForm({
         <p role="status" className="waitlist-done">
           {signup === "closed" ? "Sign-up is closed for now." : "Sign-up is open only to some workplaces for now."} Invited, or approved from the
           waitlist? Sign up below with that email. Everyone else,{" "}
-          <Link href="/#waitlist" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
-            join the waitlist
-          </Link>{" "}
-          and whoever runs this server can invite you.
+          {isSelfHostedPage() ? (
+            "ask whoever runs this server to invite you."
+          ) : (
+            <>
+              <Link href="/#waitlist" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
+                join the waitlist
+              </Link>{" "}
+              and whoever runs this server can invite you.
+            </>
+          )}
         </p>
       )}
       {mail === false && (

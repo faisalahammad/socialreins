@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 const auth = vi.hoisted(() => ({ getProviders: vi.fn(), getMe: vi.fn(), acceptTerms: vi.fn(), signOut: vi.fn() }));
+// The footer asks which edition this request is (lib/edition.ts); there is no request here, and these tests are about Cloud's footer.
+vi.mock("@/lib/edition-server", () => ({ isSelfHosted: async () => false }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), ...auth }));
 
 import { AuthPage } from "@/components/auth-page";
@@ -117,7 +119,7 @@ describe("the places that link to them", () => {
 
   it("the footer follows them too", async () => {
     auth.getProviders.mockResolvedValue(providers(OWN.terms, OWN.privacy));
-    render(<SiteFooter />);
+    render(await SiteFooter({}));
     await waitFor(() => expect(screen.getByRole("link", { name: "Terms" }).getAttribute("href")).toBe(OWN.terms));
     await waitFor(() => expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe(OWN.privacy));
   });

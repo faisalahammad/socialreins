@@ -1,4 +1,5 @@
 import { appStatus, approvalStates, featureLabels, stateLabels, stateMeanings, type ApprovalState, type AppStatusEntry } from "@/lib/app-status";
+import { SITE_URL } from "@/lib/seo";
 
 // The pieces of the public /app-status page (app/app-status/page.tsx), kept apart so a test can render them.
 
@@ -127,7 +128,8 @@ export function AppStatusCards() {
 
 // The same table for the Cloud docs (/docs/cloud/apps): every network of lib/app-status.ts with the badge that page uses, each
 // name linking to its card on /app-status. Nothing is written here: a state or a network added to the data shows up at once.
-export function CloudAppStatus() {
+// `own`: on a self-hosted install (lib/edition.ts) /app-status is not served, so each name goes to the page on socialreins.com.
+export function CloudAppStatus({ own = false }: { own?: boolean }) {
   const latest = appStatus.map((e) => e.checked).sort().at(-1);
   return (
     <>
@@ -148,7 +150,7 @@ export function CloudAppStatus() {
             {ranked(appStatus).map((e) => (
               <tr key={e.slug}>
                 <th scope="row" className="border-t border-r border-ink/10 px-3 py-2.5 text-left align-top font-bold">
-                  <a href={`/app-status#${e.slug}`} className={link}>
+                  <a href={`${own ? SITE_URL : ""}/app-status#${e.slug}`} className={link} {...(own ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                     {e.name}
                   </a>
                 </th>

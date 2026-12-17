@@ -475,9 +475,10 @@ export function faqSchema(pairs: [string, string][], url?: string) {
 }
 
 // app/sitemap.ts: the same table, minus a lastModified we do not really have.
-export function sitemapEntries(): MetadataRoute.Sitemap {
-  return seoPages.map((p) => ({
-    url: `${SITE_URL}${p.path === "/" ? "" : p.path}`,
+// A self-hosted install passes its own address and the test for the pages it serves (lib/edition.ts); Cloud passes nothing.
+export function sitemapEntries(origin: string = SITE_URL, listed: (path: string) => boolean = () => true): MetadataRoute.Sitemap {
+  return seoPages.filter((p) => listed(p.path)).map((p) => ({
+    url: `${origin}${p.path === "/" ? "" : p.path}`,
     lastModified: p.lastModified,
     changeFrequency: p.changeFrequency,
     priority: p.priority,
@@ -485,13 +486,16 @@ export function sitemapEntries(): MetadataRoute.Sitemap {
 }
 
 // app/llms.txt/route.ts: plain text for AI assistants, built from the same table.
-export function llmsTxt(): string {
+// A self-hosted install passes its own address and the test for the pages it serves (lib/edition.ts), so it lists only those and the
+// "Compare" section is left out; Cloud passes nothing and gets the file it always had.
+export function llmsTxt(origin: string = SITE_URL, listed: (path: string) => boolean = () => true): string {
   const group = (path: string) => (path.startsWith("/docs") ? "Docs" : path.startsWith("/compare/") ? "Compare" : null);
-  const line = (p: SeoPage) => `- [${p.title}](${SITE_URL}${p.path === "/" ? "/" : p.path})`;
-  const pages = seoPages.filter((p) => group(p.path) === null).map(line);
+  const line = (p: SeoPage) => `- [${p.title}](${origin}${p.path === "/" ? "/" : p.path})`;
+  const served = seoPages.filter((p) => listed(p.path));
+  const pages = served.filter((p) => group(p.path) === null).map(line);
   // A docs page is listed by its Markdown address, the form an agent reads best (lib/doc-markdown.ts).
-  const docs = seoPages.filter((p) => group(p.path) === "Docs").map((p) => `- [${p.title}](${SITE_URL}${p.path === "/docs" ? "/docs.md" : `${p.path}.md`})`);
-  const compare = seoPages.filter((p) => group(p.path) === "Compare").map(line);
+  const docs = served.filter((p) => group(p.path) === "Docs").map((p) => `- [${p.title}](${origin}${p.path === "/docs" ? "/docs.md" : `${p.path}.md`})`);
+  const compare = served.filter((p) => group(p.path) === "Compare").map(line);
   // The pages an assistant should read first to answer a question about the product, in the order that answers one.
   const first = [
     "/",
@@ -506,7 +510,9 @@ export function llmsTxt(): string {
     "/guides/self-hosting-a-social-media-scheduler",
     "/tools/character-counter",
     "/tools/thread-splitter",
-  ].map((path) => line(seoPage(path)));
+  ]
+    .filter(listed)
+    .map((path) => line(seoPage(path)));
   return [
     `# ${SITE_NAME}`,
     "",
@@ -526,14 +532,11 @@ export function llmsTxt(): string {
     "",
     "## Docs",
     "",
-    `Every docs page is also plain Markdown at its address plus \`.md\` (for example /docs/self-hosted.md), so it can be read or handed to an agent as it is. All of them in one file: ${SITE_URL}/llms-full.txt.`,
+    `Every docs page is also plain Markdown at its address plus \`.md\` (for example /docs/self-hosted.md), so it can be read or handed to an agent as it is. All of them in one file: ${origin}/llms-full.txt.`,
     "",
     ...docs,
     "",
-    "## Compare",
-    "",
-    ...compare,
-    "",
+    ...(compare.length ? ["## Compare", "", ...compare, ""] : []),
     "## Source code",
     "",
     `- [SocialReins on GitHub](${organizationSchema.sameAs[0]})`,

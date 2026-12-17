@@ -9,7 +9,8 @@ import { JsonLd } from "@/components/json-ld";
 import { Pwa } from "@/components/pwa";
 import { RouteFocus } from "@/components/route-focus";
 import { SourceCapture } from "@/components/source-capture";
-import { organizationSchema, softwareApplicationSchema, websiteSchema } from "@/lib/seo";
+import { currentOrigin, isSelfHosted } from "@/lib/edition-server";
+import { organizationSchema, SITE_URL, softwareApplicationSchema, websiteSchema } from "@/lib/seo";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
 import "./globals.css";
 
@@ -22,8 +23,8 @@ const body = Geist({ subsets: ["latin"], variable: "--font-geist", preload: fals
 // Bump this once whenever app/favicon.ico, app/icon.svg or app/apple-icon.png changes.
 const ICONS_VERSION = "2026-12-11";
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://socialreins.com"),
+const base: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "SocialReins: open-source social media manager",
   description:
     "Open-source social media manager for Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest. Self-host it free; Cloud by invitation.",
@@ -41,6 +42,12 @@ export const metadata: Metadata = {
     apple: `/apple-icon.png?${ICONS_VERSION}`,
   },
 };
+
+// Cloud's metadata as it always was. A self-hosted install resolves every canonical link and share address against its own address, so
+// none of its pages names socialreins.com (lib/edition.ts).
+export async function generateMetadata(): Promise<Metadata> {
+  return (await isSelfHosted()) ? { ...base, metadataBase: new URL(await currentOrigin(SITE_URL)) } : base;
+}
 
 const themeScript = `try{var t=localStorage.getItem("theme");document.documentElement.dataset.theme=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light"}catch(e){}`;
 
@@ -63,9 +70,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // One nonce per request, from proxy.ts. Next.js puts the same value on every script it renders; the
   // inline theme script and the beforeInteractive config.js below need it by hand.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // `data-edition` is on a self-hosted install's pages only (Cloud's HTML stays as it was): the browser reads it where the two differ (lib/edition-client.ts).
+  const selfHosted = await isSelfHosted();
   return (
     // The theme script sets data-theme before React hydrates, so React must not flag the attribute.
-    <html lang="en" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${body.variable}`} data-edition={selfHosted ? "self-hosted" : undefined} suppressHydrationWarning>
       <head>
         {/* Before paint, so the app never flashes the wrong theme (components/theme.tsx keeps it in step after). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />

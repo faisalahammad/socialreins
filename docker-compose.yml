@@ -63,6 +63,8 @@ services:
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
       STATUS_URL: ${STATUS_URL:-}
+      # Normally unset: any address except socialreins.com is a self-hosted install (lib/edition.ts).
+      SOCIALREINS_EDITION: ${SOCIALREINS_EDITION:-}
     depends_on:
       brain:
         condition: service_healthy

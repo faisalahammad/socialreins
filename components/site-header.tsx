@@ -4,6 +4,7 @@ import { GitHubStars } from "@/components/github-link";
 import { LogoMark } from "@/components/logo";
 import { MoreMenu } from "@/components/more-menu";
 import { PhoneGroup, PhoneLink } from "@/components/phone-menu";
+import { isSelfHosted } from "@/lib/edition-server";
 import { SessionActions } from "@/components/session-link";
 import { NetworkRows, SocialsMenu } from "@/components/socials-menu";
 
@@ -41,7 +42,8 @@ function PhoneItems() {
 // The one menu bar for every public page: the mark on the left with the GitHub star beside it, the menus (Features, Social media,
 // Pricing, More) centred, and the account on the right. From a tablet up it is three columns so the menus sit in the middle;
 // on a phone it is one row: the mark, the GitHub star, the Get started button and a menu button that holds everything else. `relative` because an open menu panel spans it on a phone.
-export function SiteHeader({ className = "" }: { className?: string }) {
+export async function SiteHeader({ className = "" }: { className?: string }) {
+  if (await isSelfHosted()) return <SelfHostedHeader className={className} />;
   return (
     <header className={`relative flex items-center gap-x-5 max-[359px]:gap-x-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-x-8 ${className}`}>
       <div className="flex items-center gap-4 justify-self-start">
@@ -75,6 +77,38 @@ export function SiteHeader({ className = "" }: { className?: string }) {
           <GitHubStars countClass="max-[359px]:hidden" className="min-h-10 rounded-full border-2 border-ink px-2.5 hover:bg-ink hover:text-paper" />
         </div>
         <SessionActions linkClass={navLink} buttonClass={button} menu={<PhoneItems />} />
+      </div>
+    </header>
+  );
+}
+
+// A self-hosted install has no marketing pages to link to (lib/edition.ts): the mark, the docs and the account.
+function SelfHostedHeader({ className }: { className: string }) {
+  return (
+    <header className={`relative flex items-center gap-x-5 sm:gap-x-8 ${className}`}>
+      <Link href="/" className="flex items-center gap-2.5 font-display text-xl font-extrabold tracking-tight">
+        <LogoMark className="size-9 max-[359px]:size-8" />
+        <span className="max-sm:sr-only">SocialReins</span>
+      </Link>
+      <nav aria-label="Site" className="flex items-center gap-5 max-sm:hidden">
+        <Link href="/docs" className={navLink}>
+          Docs
+        </Link>
+        <Link href="/contact" className={navLink}>
+          Contact
+        </Link>
+      </nav>
+      <div className="ml-auto flex items-center justify-end gap-2 sm:gap-5">
+        <SessionActions
+          linkClass={navLink}
+          buttonClass={button}
+          menu={
+            <>
+              <PhoneLink href="/docs">Docs</PhoneLink>
+              <PhoneLink href="/contact">Contact</PhoneLink>
+            </>
+          }
+        />
       </div>
     </header>
   );

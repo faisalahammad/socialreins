@@ -4,6 +4,12 @@ import { defineConfig, devices } from "@playwright/test";
 // every test reaches the app through baseURL, never a literal address.
 const port = process.env.E2E_PORT ?? "3000";
 const origin = `http://localhost:${port}`;
+// A second server of the same build with the edition left to the address (lib/edition.ts): localhost is a self-hosted install's address, so
+// tests/e2e/self-host.spec.ts, the only spec that uses it (its baseURL is this port plus one), sees what a self-hosted install serves. The first
+// server is Cloud's pages (SOCIALREINS_EDITION=cloud), which is what every other spec was written for.
+const selfPort = String(Number(port) + 1);
+const selfOrigin = `http://localhost:${selfPort}`;
+const server = { BRAIN_URL: "http://localhost:8080", INDEXNOW_KEY: "e2e-indexnow-key", GA_MEASUREMENT_ID: "G-E2ETEST01" };
 export default defineConfig({
   testDir: "tests/e2e",
   retries: 0,
@@ -15,12 +21,11 @@ export default defineConfig({
     serviceWorkers: "block",
     storageState: { cookies: [{ name: "sr_consent", value: "rejected", domain: "localhost", path: "/", expires: 4102444800, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [] },
   },
-  webServer: {
-    command: "npm run start",
-    url: origin,
-    reuseExistingServer: !process.env.CI,
-    env: { PORT: port, BRAIN_URL: "http://localhost:8080", INDEXNOW_KEY: "e2e-indexnow-key", GA_MEASUREMENT_ID: "G-E2ETEST01" },
-  },
+  webServer: [
+    { command: "npm run start", url: origin, reuseExistingServer: !process.env.CI, env: { PORT: port, SOCIALREINS_EDITION: "cloud", ...server } },
+    // `url` is a page the server answers 200 itself: its `/` is a redirect.
+    { command: "npm run start", url: `${selfOrigin}/version`, reuseExistingServer: !process.env.CI, env: { PORT: selfPort, SOCIALREINS_EDITION: "", ...server } },
+  ],
   // Chromium runs everything. WebKit and Firefox run only the tests tagged `@cross-browser`: the paths where an engine
   // difference (focus rings, date inputs, `dialog`, clipboard permissions, downloads, scrolling a row into view) would
   // otherwise ship unnoticed. Safari is the engine with no Chromium fallback, so it needs the most care.
