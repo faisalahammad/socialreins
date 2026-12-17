@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { shortcutFor, shortcutGroups, type Shortcut } from "@/lib/inbox";
+import { resolveShortcuts, type ShortcutKeys } from "@/lib/shortcuts";
 
 afterEach(() => document.body.replaceChildren());
 
 // The shortcut a real key press on `target` gives, as a document listener sees it.
-function press(target: Element, key: string, mods: KeyboardEventInit = {}) {
+function press(target: Element, key: string, mods: KeyboardEventInit = {}, keys?: ShortcutKeys) {
   let got: Shortcut | null = null;
-  const onKey = (e: KeyboardEvent) => (got = shortcutFor(e));
+  const onKey = (e: KeyboardEvent) => (got = shortcutFor(e, keys));
   document.addEventListener("keydown", onKey);
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...mods }));
   document.removeEventListener("keydown", onKey);
@@ -127,4 +128,36 @@ it("types ? in the reply box instead of opening the help", () => {
   // No handler answers the key and nothing stops it, so the browser puts the character in the box.
   expect(shortcutFor(e)).toBeNull();
   expect(e.defaultPrevented).toBe(false);
+});
+
+it("uses changed keys and leaves a key turned off quiet, while Escape and Cmd+Z stay", () => {
+  const keys = resolveShortcuts({ next: "n", "inbox-done": "x", "inbox-undo": null, "inbox-clear": null, "inbox-search": ";" });
+  expect(press(document.body, "n", {}, keys)).toBe("next");
+  expect(press(document.body, "j", {}, keys)).toBeNull();
+  expect(press(document.body, "x", {}, keys)).toBe("done");
+  expect(press(document.body, "e", {}, keys)).toBeNull();
+  expect(press(document.body, "z", {}, keys)).toBeNull();
+  expect(press(document.body, "z", { metaKey: true }, keys)).toBe("undo");
+  expect(press(document.body, "0", {}, keys)).toBeNull();
+  expect(press(document.body, "Escape", {}, keys)).toBe("clear");
+  expect(press(document.body, ";", {}, keys)).toBe("search");
+  expect(press(document.body, "/", {}, keys)).toBeNull();
+  // Saved views stay on 1 to 9.
+  expect(press(document.body, "3", {}, keys)).toBe("view3");
+});
+
+it("the help shows the changed keys and hides the turned-off ones", () => {
+  const keys = resolveShortcuts({ next: "n", "inbox-done": null, "inbox-undo": null, "inbox-reply": "t", "inbox-clear": null, help: null });
+  const groups = shortcutGroups(false, keys);
+  const rows = groups.flatMap((g) => g.rows);
+  expect(rows.map((r) => r.keys)).toEqual(expect.arrayContaining(["N", "K", "T", "Ctrl or Cmd + Z", "Esc"]));
+  expect(rows.map((r) => r.keys)).not.toContain("E");
+  expect(rows.map((r) => r.keys)).not.toContain("R");
+  expect(rows.map((r) => r.keys)).not.toContain("?");
+  expect(rows.some((r) => r.keys === "0 or Esc")).toBe(false);
+  // The help lists only the page's keys that can still be pressed (plus Undo's fixed modifier and Escape).
+  const listed = new Set(rows.flatMap((r) => r.acts));
+  expect(listed.has("done" as Shortcut)).toBe(false);
+  expect(listed.has("undo" as Shortcut)).toBe(true);
+  expect(listed.has("clear" as Shortcut)).toBe(true);
 });

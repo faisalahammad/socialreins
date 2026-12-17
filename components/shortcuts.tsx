@@ -3,10 +3,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { useTeamRouter } from "@/components/team-link";
-import { actOnKey, fieldToBlur, globalGroups, opensHelp, listGroup, nextRow, type ShortcutGroup } from "@/lib/shortcuts";
+import { actOnKey, defaultShortcuts, fieldToBlur, globalGroups, listGroup, nextRow, opensHelp, resolveShortcuts, type ShortcutGroup, type ShortcutKeys } from "@/lib/shortcuts";
+import { shortcutCaptureActive, useShortcutOverrides } from "@/lib/shortcut-store";
 
-type Shortcuts = { show: () => void; set: (key: string, groups: ShortcutGroup[] | null) => void };
-const none: Shortcuts = { show: () => {}, set: () => {} };
+type Shortcuts = { show: () => void; set: (key: string, groups: ShortcutGroup[] | null) => void; keys: ShortcutKeys };
+const none: Shortcuts = { show: () => {}, set: () => {}, keys: defaultShortcuts };
 const ShortcutsContext = createContext<Shortcuts>(none);
 
 // One keyboard help for the whole app: the keyboard button in the top bar and the ? key open it on every page. It lists
@@ -15,6 +16,8 @@ const ShortcutsContext = createContext<Shortcuts>(none);
 export function ShortcutsProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState<Record<string, ShortcutGroup[]>>({});
+  const overrides = useShortcutOverrides();
+  const keys = useMemo(() => resolveShortcuts(overrides), [overrides]);
   const router = useTeamRouter();
   const go = useRef(router.push);
   useEffect(() => {
@@ -23,6 +26,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
   const api = useMemo<Shortcuts>(
     () => ({
       show: () => setOpen(true),
+      keys,
       set: (key, groups) =>
         setPage((p) => {
           if (!groups) return Object.fromEntries(Object.entries(p).filter(([k]) => k !== key));
@@ -39,7 +43,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || document.querySelector("dialog[open]")) return;
+      if (shortcutCaptureActive() || e.repeat || document.querySelector("dialog[open]")) return;
       if (opensHelp(e)) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -47,7 +51,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
         setOpen(true);
         return;
       }
-      let act = actOnKey(e, armed);
+      let act = actOnKey(e, armed, keys);
       // J and K are the page's own where it has no rows marked data-nav (the Inbox walks its own).
       const rows = act?.type === "step" ? visible("[data-nav]") : [];
       if (act?.type === "step" && !rows.length) act = null;
@@ -82,8 +86,8 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("keydown", onEscape);
       clearTimeout(timer);
     };
-  }, []);
-  const groups = [...Object.values(page).flat(), ...globalGroups()];
+  }, [keys]);
+  const groups = [...Object.values(page).flat(), ...globalGroups(keys)];
   return (
     <ShortcutsContext.Provider value={api}>
       {children}
@@ -97,7 +101,8 @@ const visible = (selector: string) => [...document.querySelectorAll<HTMLElement>
 
 // A page with rows marked data-nav (the link that opens each one): J and K walk them, Enter opens.
 export function useListKeys() {
-  useShortcutGroups("list", [listGroup()]);
+  const { keys } = useShortcuts();
+  useShortcutGroups("list", [listGroup(keys)]);
 }
 
 export const useShortcuts = () => useContext(ShortcutsContext);

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
 import { Icon } from "@/components/ui";
 import type { ShortcutGroup } from "@/lib/shortcuts";
@@ -61,16 +62,21 @@ export function ShortcutsDialog({ groups, onClose }: { groups: ShortcutGroup[]; 
       className="shortcuts app-root m-auto max-h-[calc(100dvh-2rem)] w-[min(50rem,calc(100vw-2rem))] overscroll-contain overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl outline-none backdrop:bg-ink/40"
     >
       <div className="grid gap-5 p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="shortcuts-title" className="font-display text-2xl font-extrabold tracking-tight">
               Keyboard shortcuts
             </h2>
             <p className="text-sm text-ink-soft">Press G, then a letter, to jump to a page. Shortcuts wait while you type in a box.</p>
           </div>
-          <button type="button" className="icon-btn shrink-0" aria-label="Close" onClick={() => ref.current?.close()}>
-            <Icon name="close" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/profile/shortcuts" onClick={onClose} className="text-sm font-bold underline decoration-2 underline-offset-4 hover:text-signal-deep">
+              Change shortcuts
+            </Link>
+            <button type="button" className="icon-btn shrink-0" aria-label="Close" onClick={() => ref.current?.close()}>
+              <Icon name="close" />
+            </button>
+          </div>
         </div>
         {rest.length > 0 && (
           <div className="grid gap-x-10 gap-y-5 sm:grid-cols-2">

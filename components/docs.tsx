@@ -344,7 +344,7 @@ const howTos: [string, string][] = [
   ["install-app", "Install the app"],
 ];
 
-// The same keys as `shortcuts` in components/inbox.tsx.
+// The default keys, as `shortcutActions` in lib/shortcuts.ts.
 const shortcuts: [string, string][] = [
   ["J", "next item"],
   ["K", "previous item"],
@@ -513,7 +513,10 @@ function Use({ mode, own = false }: { mode: Mode; own?: boolean }) {
       <p>
         Comments and the Inbox show the set picked at the top of the page, like Posts. On Comments the filters are a bar across the top: Saved filters, then one custom inbox (only what that inbox holds), network, account, answered or not, assignee, dates, hidden comments, and the keyword and one post; each filter is in the address, so a link shares it. Comments are grouped by post: each group shows the post&apos;s text, picture, network, date and link, how many comments it has and how many are unanswered, with replies under the comment they answer; groups with the newest unanswered comment come first, a group folds, and Group by post turns it off (remembered for you). Save filter, in the Saved filters menu, names the filters on screen: choosing one applies it at once, the keys 1 to 9 apply the first nine, 0 or Esc clears every filter, and one can open by default (Clear never deletes one); the menu also renames and deletes them. Save as inbox makes a custom inbox of the same accounts, and Automate comments like this opens a rule builder with the same accounts (or set) and keyword filled in. The rule writes an AI reply to each matching new comment and holds it as a draft: nothing is sent until a person reads it on Comments and sends it, edits it or throws it away. The Rules list under the filters shows each rule with its switch and what it did last. An old link to a comment in the inbox moves to Comments.
       </p>
-      <p>Keyboard shortcuts, which wait while you type in a box:</p>
+      <p>
+        Keyboard shortcuts, which wait while you type in a box (your profile has Keyboard shortcuts to change the single-key ones or
+        turn one off, saved in your browser):
+      </p>
       <ul>
         {shortcuts.map(([key, what]) => (
           <li key={key}>

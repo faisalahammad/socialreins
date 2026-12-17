@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actOnKey, fieldToBlur, opensHelp, GO_TO, globalGroups, listGroup, nextRow } from "@/lib/shortcuts";
+import { actOnKey, defaultShortcuts, fieldToBlur, opensHelp, GO_TO, globalGroups, listGroup, nextRow, resolveShortcuts, shortcutActions, shortcutConflict, shortcutKeyLabel, shortcutKeyProblem, shortcutSettingsGroups, actionLabel } from "@/lib/shortcuts";
 
 const key = (k: string, more: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean }> = {}, target: EventTarget | null = null) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, target, ...more });
 
@@ -77,5 +77,73 @@ describe("the keys of every page", () => {
 
   it("lists the row keys", () => {
     expect(listGroup().rows.map((x) => x.keys)).toEqual(["J or K", "Enter"]);
+  });
+});
+
+describe("configurable single-key shortcuts", () => {
+  it("uses a changed key for Go to and turns off an action set to null", () => {
+    const keys = resolveShortcuts({ "go-posts": "q", "new-post": null, "go-accounts": null });
+    expect(actOnKey(key("g"), false, keys)).toEqual({ type: "arm" });
+    expect(actOnKey(key("q"), true, keys)).toEqual({ type: "go", href: "/posts" });
+    expect(actOnKey(key("p"), true, keys)).toBeNull();
+    expect(actOnKey(key("n"), false, keys)).toBeNull();
+    expect(actOnKey(key("a"), true, keys)).toBeNull();
+    const rows = globalGroups(keys).flatMap((g) => g.rows.map((r) => r.keys));
+    expect(rows).toContain("G then Q");
+    expect(rows).not.toContain("G then P");
+    expect(rows).not.toContain("G then A");
+    expect(rows).not.toContain("N");
+  });
+
+  it("keeps the defaults when a stored override is not a usable single key", () => {
+    expect(resolveShortcuts({ "go-posts": "g" })["go-posts"]).toBe("p");
+    expect(resolveShortcuts({ "go-posts": "1" })["go-posts"]).toBe("p");
+    expect(resolveShortcuts({ "go-posts": " " })["go-posts"]).toBe("p");
+    expect(resolveShortcuts({ "go-posts": "Q" })["go-posts"]).toBe("q");
+    expect(resolveShortcuts({ "go-posts": null })["go-posts"]).toBeNull();
+    expect(resolveShortcuts({})["go-posts"]).toBe("p");
+  });
+
+  it("checks what can be a key", () => {
+    expect(shortcutKeyProblem("q")).toBeNull();
+    expect(shortcutKeyProblem("?")).toBeNull();
+    expect(shortcutKeyProblem("0")).toBeNull();
+    for (const bad of ["g", "G", "1", "9", " ", "", "ab", "Enter"]) expect(shortcutKeyProblem(bad), bad).not.toBeNull();
+  });
+
+  it("finds keys that clash on the same pages and allows the ones that do not", () => {
+    expect(shortcutConflict("new-post", "e")).toBe("inbox-done");
+    expect(shortcutConflict("inbox-done", "n")).toBe("new-post");
+    expect(shortcutConflict("help", "e")).toBe("inbox-done");
+    expect(shortcutConflict("inbox-reply", "e")).toBe("inbox-done");
+    expect(shortcutConflict("calendar-today", "n")).toBe("new-post");
+    expect(shortcutConflict("calendar-today", "e")).toBeNull();
+    expect(shortcutConflict("go-home", "p")).toBe("go-posts");
+    // Go to letters follow G, so they may share a key with a plain action.
+    expect(shortcutConflict("go-home", "n")).toBeNull();
+    expect(shortcutConflict("inbox-done", "x")).toBeNull();
+    expect(shortcutConflict("inbox-done", "x", { "inbox-reply": "x" })).toBe("inbox-reply");
+  });
+
+  it("spells keys for the help, including Off", () => {
+    expect(shortcutKeyLabel("j")).toBe("J");
+    expect(shortcutKeyLabel("?")).toBe("?");
+    expect(shortcutKeyLabel("0")).toBe("0");
+    expect(shortcutKeyLabel(null)).toBe("Off");
+  });
+
+  it("lists every configurable action once in the settings and its help label", () => {
+    const listed = shortcutSettingsGroups.flatMap((g) => g.actions);
+    expect(listed.sort()).toEqual(shortcutActions.map((a) => a.id).sort());
+    expect(new Set(listed).size).toBe(listed.length);
+    for (const id of listed) expect(actionLabel(id).length).toBeGreaterThan(0);
+    expect(defaultShortcuts.next).toBe("j");
+  });
+
+  it("rewrites list help when the keys change or turn off", () => {
+    const keys = resolveShortcuts({ next: "n", previous: null });
+    expect(listGroup(keys).rows.map((x) => x.keys)).toEqual(["N", "Enter"]);
+    expect(listGroup(keys).rows[0]!.what).toBe("Next row");
+    expect(listGroup(resolveShortcuts({ next: null, previous: null })).rows.map((x) => x.keys)).toEqual(["Enter"]);
   });
 });

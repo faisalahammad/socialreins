@@ -113,3 +113,45 @@ test("the composer adds its own keys to the help", async ({ page }) => {
   await expect(help(page).getByText("Save the draft")).toBeVisible();
   await expect(help(page).getByRole("heading", { name: "Go to" })).toBeVisible();
 });
+
+test("a person can change or turn off a shortcut in Profile, and the keys and help follow", async ({ page }) => {
+  await brain(page);
+  await page.goto("/profile/shortcuts");
+  await expect(page.getByRole("heading", { name: "Keyboard shortcuts", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Change shortcut for Home" }).click();
+  await page.keyboard.press("q");
+  await expect(page.getByRole("status").filter({ hasText: "Home is now Q" })).toBeVisible();
+
+  // Saved in this browser: a reload reads the same key. The settings page fits a phone too.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Change shortcut for Home" })).toContainText("Q");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // G then Q goes Home, and G then H no longer does.
+  await page.goto("/t/acme22/posts");
+  await expect(button(page)).toBeVisible();
+  await until(page, ["g", "q"], () => expect(page).toHaveURL(/\/home$/, { timeout: 1000 }));
+  await page.goto("/t/acme22/posts");
+  await expect(button(page)).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("h");
+  await expect(page).toHaveURL(/\/posts$/);
+
+  // The help shows the changed key and links to the settings.
+  await button(page).click();
+  await expect(help(page).getByText("G then Q")).toBeVisible();
+  await expect(help(page).getByText("G then H")).toHaveCount(0);
+  await help(page).getByRole("link", { name: "Change shortcuts" }).click();
+  await expect(page).toHaveURL(/\/profile\/shortcuts$/);
+
+  // Backspace turns New post off, so N does nothing on Home.
+  await page.getByRole("button", { name: "Change shortcut for Write a new post" }).click();
+  await page.keyboard.press("Backspace");
+  await expect(page.getByRole("button", { name: "Change shortcut for Write a new post" })).toContainText("Off");
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await page.keyboard.press("n");
+  await expect(page).toHaveURL(/\/t\/acme22\/home$/);
+});

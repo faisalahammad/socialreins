@@ -3,6 +3,7 @@ import { refreshAttention } from "@/lib/attention-signal";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
 import { graphemes, threadsLength } from "@/lib/posts";
 import { platformName } from "@/components/platform-icons";
+import { defaultShortcuts, shortcutKeyLabel, typing as typingIn, type ShortcutId, type ShortcutKeys } from "@/lib/shortcuts";
 
 export type Kind = "comment" | "mention" | "dm";
 export const KINDS: Kind[] = ["comment", "mention", "dm"];
@@ -754,58 +755,82 @@ export function readByThem(rows: ChatRow[], readByThemAt: string | null | undefi
 // The inbox's one-key shortcuts. Never while typing, with a modifier key, or inside a dialog.
 // Undo is the one key that also answers to Cmd+Z (Mac) or Ctrl+Z (anywhere): either modifier counts, so it never depends on
 // the platform. Shift+Cmd+Z is redo elsewhere and Alt+Z is another key, so neither undoes; typing keeps its own undo.
-// 1 to 9 apply the saved view of that place, 0 and Escape clear every filter: the Comments page's.
-const SHORTCUTS = {
-  j: "next", k: "previous", e: "done", z: "undo", r: "reply", a: "assign", "/": "search", "?": "help", "[": "previousInbox", "]": "nextInbox",
-  "1": "view1", "2": "view2", "3": "view3", "4": "view4", "5": "view5", "6": "view6", "7": "view7", "8": "view8", "9": "view9", "0": "clear", escape: "clear",
-} as const;
-export type Shortcut = (typeof SHORTCUTS)[keyof typeof SHORTCUTS];
+// 1 to 9 apply the saved view of that place, and Escape always clears every filter: those stay fixed.
+const VIEWS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+export type Shortcut = "next" | "previous" | "done" | "undo" | "reply" | "assign" | "search" | "help" | "previousInbox" | "nextInbox" | "clear" | `view${(typeof VIEWS)[number]}`;
 type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey?: boolean; target: EventTarget | null };
-export function shortcutFor(e: KeyLike): Shortcut | null {
+const KEY_ACTIONS: [ShortcutId, Shortcut][] = [
+  ["next", "next"],
+  ["previous", "previous"],
+  ["inbox-done", "done"],
+  ["inbox-undo", "undo"],
+  ["inbox-reply", "reply"],
+  ["inbox-assign", "assign"],
+  ["inbox-search", "search"],
+  ["help", "help"],
+  ["inbox-previous-inbox", "previousInbox"],
+  ["inbox-next-inbox", "nextInbox"],
+  ["inbox-clear", "clear"],
+];
+export function shortcutFor(e: KeyLike, keys: ShortcutKeys = defaultShortcuts): Shortcut | null {
+  if (e.altKey) return null;
+  if (typingIn(e.target)) return null;
   const command = e.metaKey || e.ctrlKey;
-  if (e.altKey || (command && (e.key.toLowerCase() !== "z" || e.shiftKey))) return null;
-  const el = e.target as (Partial<HTMLElement> & { closest?: (s: string) => unknown }) | null;
-  if (el?.isContentEditable || el?.closest?.("input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable], dialog, [role=menu]")) return null;
-  return SHORTCUTS[e.key.toLowerCase() as keyof typeof SHORTCUTS] ?? null;
+  const key = e.key.toLowerCase();
+  if (command) return key === "z" && !e.shiftKey ? "undo" : null;
+  if (e.key === "Escape") return "clear";
+  for (const [id, action] of KEY_ACTIONS) {
+    const bound = keys[id];
+    if (bound !== null && bound.toLowerCase() === key) return action;
+  }
+  if (/^[1-9]$/.test(e.key)) return `view${e.key}` as Shortcut;
+  return null;
 }
 
 // The help the ? key opens, grouped by what the keys do. It lists every Shortcut the handlers above act on
 // for that page; the Comments page has no inboxes to step through, so its help leaves those two out.
 // Ctrl or Cmd + Enter is the reply box's own key, so it is shown but is not one of the handlers' Shortcuts.
+// A key turned off in Profile > Keyboard shortcuts is left out, except Undo and Clear, whose modifier and Escape work.
 export type ShortcutRow = { keys: string; what: string; acts: Shortcut[] };
 export type ShortcutGroup = { title: string; rows: ShortcutRow[] };
 const SAVED_VIEWS: Shortcut[] = ["view1", "view2", "view3", "view4", "view5", "view6", "view7", "view8", "view9"];
-export function shortcutGroups(comments: boolean): ShortcutGroup[] {
-  const moving: ShortcutRow[] = [
-    { keys: "J", what: "Next item", acts: ["next"] },
-    { keys: "K", what: "Previous item", acts: ["previous"] },
-  ];
+export function shortcutGroups(comments: boolean, keys: ShortcutKeys = defaultShortcuts): ShortcutGroup[] {
+  const moving: ShortcutRow[] = [];
+  if (keys.next !== null) moving.push({ keys: shortcutKeyLabel(keys.next), what: "Next item", acts: ["next"] });
+  if (keys.previous !== null) moving.push({ keys: shortcutKeyLabel(keys.previous), what: "Previous item", acts: ["previous"] });
   if (!comments) {
-    moving.push({ keys: "[", what: "Previous inbox", acts: ["previousInbox"] }, { keys: "]", what: "Next inbox", acts: ["nextInbox"] });
+    if (keys["inbox-previous-inbox"] !== null) moving.push({ keys: shortcutKeyLabel(keys["inbox-previous-inbox"]), what: "Previous inbox", acts: ["previousInbox"] });
+    if (keys["inbox-next-inbox"] !== null) moving.push({ keys: shortcutKeyLabel(keys["inbox-next-inbox"]), what: "Next inbox", acts: ["nextInbox"] });
   }
+  const acting: ShortcutRow[] = [];
+  if (keys["inbox-done"] !== null) acting.push({ keys: shortcutKeyLabel(keys["inbox-done"]), what: "Mark done and open the next one", acts: ["done"] });
+  acting.push({
+    keys: keys["inbox-undo"] === null ? "Ctrl or Cmd + Z" : `${shortcutKeyLabel(keys["inbox-undo"])} or Ctrl or Cmd + Z`,
+    what: "Undo the last Mark done",
+    acts: ["undo"],
+  });
+  if (keys["inbox-reply"] !== null) acting.push({ keys: shortcutKeyLabel(keys["inbox-reply"]), what: "Write a reply", acts: ["reply"] });
+  if (keys["inbox-assign"] !== null) acting.push({ keys: shortcutKeyLabel(keys["inbox-assign"]), what: "Assign to me", acts: ["assign"] });
+  acting.push(
+    { keys: "Space", what: "Tick the row in focus for a bulk change", acts: [] },
+    { keys: "Ctrl or Cmd + Enter", what: "Send the reply", acts: [] },
+    { keys: "Esc in the reply box", what: "Leave the box, draft kept, so E and A work", acts: [] },
+  );
+  const filters: ShortcutRow[] = [];
+  if (keys["inbox-search"] !== null) filters.push({ keys: shortcutKeyLabel(keys["inbox-search"]), what: comments ? "Search the comments" : "Search this inbox", acts: ["search"] });
+  if (keys.help !== null) filters.push({ keys: shortcutKeyLabel(keys.help), what: "Show these shortcuts", acts: ["help"] });
+  filters.push(
+    { keys: "1 to 9", what: "Apply the saved view with that number", acts: SAVED_VIEWS },
+    {
+      keys: keys["inbox-clear"] === null ? "Esc" : `${shortcutKeyLabel(keys["inbox-clear"])} or Esc`,
+      what: "Clear every filter",
+      acts: ["clear"],
+    },
+  );
   return [
     { title: "Moving", rows: moving },
-    {
-      title: "Acting",
-      rows: [
-        { keys: "E", what: "Mark done and open the next one", acts: ["done"] },
-        { keys: "Z or Ctrl or Cmd + Z", what: "Undo the last Mark done", acts: ["undo"] },
-        { keys: "R", what: "Write a reply", acts: ["reply"] },
-        { keys: "A", what: "Assign to me", acts: ["assign"] },
-        { keys: "Space", what: "Tick the row in focus for a bulk change", acts: [] },
-        { keys: "Ctrl or Cmd + Enter", what: "Send the reply", acts: [] },
-        { keys: "Esc in the reply box", what: "Leave the box, draft kept, so E and A work", acts: [] },
-      ],
-    },
-    {
-      title: "Filters",
-      rows: [
-        { keys: "/", what: comments ? "Search the comments" : "Search this inbox", acts: ["search"] },
-        { keys: "?", what: "Show these shortcuts", acts: ["help"] },
-        { keys: "1 to 9", what: "Apply the saved view with that number", acts: SAVED_VIEWS },
-        { keys: "0 or Esc", what: "Clear every filter", acts: ["clear"] },
-      ],
-    },
+    { title: "Acting", rows: acting },
+    { title: "Filters", rows: filters },
   ];
 }
 

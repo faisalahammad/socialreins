@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
 import { Notice, noticeButton, noticeClass } from "@/components/notices";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
@@ -107,6 +107,7 @@ import { ItemAutomations, automationLine, useItemAutomations } from "@/component
 import { SnippetMenu } from "@/components/library";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { useShortcutGroups, useShortcuts } from "@/components/shortcuts";
+import { shortcutKeyLabel } from "@/lib/shortcuts";
 import { closeDialog, Dialog } from "@/components/dialog";
 import { TagEditor } from "@/components/tag-editor";
 import { AddAsTestimonial } from "@/components/testimonials";
@@ -256,6 +257,7 @@ async function doneWithReplies(i: Item, rows: Item[]): Promise<{ item: Item; als
 // on it holds it, and it counts again from when that lets go.
 function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; why: ReactNode; setUndos: Dispatch<SetStateAction<Undo[]>>; onUndo: () => void }) {
   const [held, setHeld] = useState(false);
+  const { keys } = useShortcuts();
   const failed = !!u.problem;
   useEffect(() => {
     if (held || failed) return;
@@ -280,11 +282,11 @@ function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; w
           type="button"
           className={noticeButton}
           aria-label={failed ? undefined : `Undo marking ${who} done`}
-          aria-keyshortcuts={failed ? undefined : "Z Meta+Z Control+Z"}
+          aria-keyshortcuts={failed ? undefined : keys["inbox-undo"] === null ? "Meta+Z Control+Z" : `${shortcutKeyLabel(keys["inbox-undo"])} Meta+Z Control+Z`}
           onClick={() => (failed ? setUndos((l) => l.filter((x) => x.id !== u.id)) : onUndo())}
         >
           {failed ? "Dismiss" : "Undo"}
-          {!failed && <kbd aria-hidden="true" className="ml-1.5 hidden font-normal opacity-70 md:inline">Z</kbd>}
+          {!failed && keys["inbox-undo"] !== null && <kbd aria-hidden="true" className="ml-1.5 hidden font-normal opacity-70 md:inline">{shortcutKeyLabel(keys["inbox-undo"])}</kbd>}
         </button>
       </div>
     </Notice>
@@ -489,7 +491,18 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const replyBox = useRef<(() => void) | null>(null);
   // The keyboard help is the app's own (top bar, ?): this page adds its keys to it.
   const shortcuts = useShortcuts();
-  useShortcutGroups("inbox", shortcutGroups(comments));
+  const { keys } = shortcuts;
+  const hintParts: ReactNode[] = [];
+  if (keys.next !== null || keys.previous !== null) {
+    if (keys.next !== null && keys.previous !== null) hintParts.push(<><Key>{shortcutKeyLabel(keys.next)}</Key> and <Key>{shortcutKeyLabel(keys.previous)}</Key> move between items</>);
+    else {
+      const only = (keys.next ?? keys.previous)!;
+      hintParts.push(<><Key>{shortcutKeyLabel(only)}</Key> moves between items</>);
+    }
+  }
+  if (keys["inbox-done"] !== null) hintParts.push(<><Key>{shortcutKeyLabel(keys["inbox-done"])}</Key> marks one done</>);
+  if (keys["inbox-reply"] !== null) hintParts.push(<><Key>{shortcutKeyLabel(keys["inbox-reply"])}</Key> replies</>);
+  useShortcutGroups("inbox", shortcutGroups(comments, keys));
   // The item a key press just went to, until the address has it: J pressed twice fast moves two rows.
   const heading = useRef<string | null>(null);
 
@@ -1165,7 +1178,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         togglePicked(row.dataset.rowId);
         return;
       }
-      const s = shortcutFor(e);
+      const s = shortcutFor(e, keys);
       if (!s || document.querySelector("dialog[open]")) return;
       // Esc belongs to an open menu first, then drops the ticks, then the filters.
       if (e.key === "Escape" && (e.defaultPrevented || document.querySelector('[role="menu"], [role="listbox"], details[data-menu][open], [popover]:popover-open'))) return;
@@ -1972,11 +1985,19 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         {!asked ? (
           <div className="hidden h-full place-content-center justify-items-center gap-3 p-8 text-center text-sm text-ink-soft lg:grid">
             <p>Pick an item to read it and reply.</p>
-            <p>
-              <Key>J</Key> and <Key>K</Key> move between items, <Key>E</Key> marks one done, <Key>R</Key> replies.
-            </p>
+            {hintParts.length > 0 && (
+              <p>
+                {hintParts.map((part, n) => (
+                  <Fragment key={n}>
+                    {n > 0 && ", "}
+                    {part}
+                  </Fragment>
+                ))}
+                .
+              </p>
+            )}
             <button type="button" className="btn btn-quiet btn-sm" onClick={shortcuts.show}>
-              All shortcuts <Key>?</Key>
+              All shortcuts{keys.help !== null && <> <Key>{shortcutKeyLabel(keys.help)}</Key></>}
             </button>
           </div>
         ) : detail === null ? (

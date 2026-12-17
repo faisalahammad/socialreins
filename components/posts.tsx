@@ -41,8 +41,8 @@ import { PlatformIcon, platformName, platformOf } from "@/components/platform-ic
 import { manages } from "@/lib/teams";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { useCurrentSet, useSession } from "@/components/app-shell";
-import { useShortcutGroups } from "@/components/shortcuts";
-import { listGroup, typing as inABox } from "@/lib/shortcuts";
+import { useShortcutGroups, useShortcuts } from "@/components/shortcuts";
+import { listGroup, shortcutKeyLabel, typing as inABox } from "@/lib/shortcuts";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { Tip } from "@/components/tip";
 import { postTotals, statWords } from "@/lib/analytics";
@@ -801,6 +801,8 @@ function PostList({ rows: all, y, m, title, filters, onClear, review, now }: { r
 export function Posts({ view }: { view: "list" | "calendar" }) {
   // The set picked in the top bar filters the calendar and drafts, and its zone dates the grid.
   const [setId] = useCurrentSet();
+  const { keys } = useShortcuts();
+  const todayKey = keys["calendar-today"];
   const now = inZone(new Date(), setId ? setZones.get(setId) : undefined);
   const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [sets, setSets] = useState<SocialSet[] | Failure | null>(null);
@@ -909,8 +911,14 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const title = new Date(month.y, month.m, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   // The arrow keys change the month and T comes back to this one, on the list and the calendar alike.
   useShortcutGroups(`posts-${view}`, [
-    { title: view === "list" ? "Posts" : "Calendar", rows: [{ keys: "Left or Right arrow", what: "Previous or next month" }, { keys: "T", what: "Back to this month" }] },
-    ...(view === "list" ? [listGroup()] : []),
+    {
+      title: view === "list" ? "Posts" : "Calendar",
+      rows: [
+        { keys: "Left or Right arrow", what: "Previous or next month" },
+        ...(todayKey === null ? [] : [{ keys: shortcutKeyLabel(todayKey), what: "Back to this month" }]),
+      ],
+    },
+    ...(view === "list" ? [listGroup(keys)] : []),
   ]);
   const keyStep = useRef(step);
   const keyNow = useRef(now);
@@ -924,7 +932,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
         keyStep.current(e.key === "ArrowLeft" ? -1 : 1);
-      } else if (e.key === "t") {
+      } else if (todayKey !== null && e.key.toLowerCase() === todayKey.toLowerCase()) {
         e.preventDefault();
         setPosts(null);
         setMonth({ y: keyNow.current.getFullYear(), m: keyNow.current.getMonth() });
@@ -932,7 +940,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [todayKey]);
   // 1 January 2024 was a Monday, so these are Monday to Sunday in the browser's language.
   const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(undefined, { weekday: "short" }));
   const allCalendarPosts = Array.isArray(posts) ? posts.filter((p) => p.status !== "draft") : [];

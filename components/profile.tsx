@@ -11,6 +11,7 @@ import { Icon, type IconName } from "@/components/ui";
 import { YourData } from "@/components/your-data";
 
 const links: { href: string; label: string; text: string; icon: IconName }[] = [
+  { href: "/profile/shortcuts", label: "Keyboard shortcuts", text: "Change the keys that move around, reply and work the lists.", icon: "keyboard" },
   { href: "/security", label: "Sign-in and security", text: "How you sign in to SocialReins.", icon: "security" },
   { href: "/security#passkeys", label: "Passkeys", text: "Add or remove the devices you sign in with.", icon: "fingerprint" },
 ];
