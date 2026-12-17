@@ -4,6 +4,8 @@
 
 SocialReins is an open-source, self-hosted social media manager for teams. Schedule one post to Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube, Pinterest and Mastodon, hold a member's post for approval, and answer comments and messages from one inbox. You run it on your own server with Docker, free, under AGPL-3.0.
 
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 ## Run it in 5 minutes
 
 You need Docker with Compose. Nothing else is installed on your machine.

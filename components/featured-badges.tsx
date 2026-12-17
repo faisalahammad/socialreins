@@ -62,6 +62,15 @@ const badges: Badge[] = [
     // The SEO link policy (2026-12-09): this link is never followed.
     rel: "nofollow noopener noreferrer",
   },
+  {
+    href: "https://www.opensourcealternatives.to",
+    src: "https://www.opensourcealternatives.to/badge-osa.svg",
+    alt: "As seen on Open Source Alternatives",
+    w: 378,
+    h: 28,
+    // The SEO link policy (2026-12-09): this link is never followed.
+    rel: "nofollow noopener",
+  },
 ];
 
 // The second group is a copy for a seamless loop: hidden from assistive tech and the tab order. See .featured-slider in globals.css.

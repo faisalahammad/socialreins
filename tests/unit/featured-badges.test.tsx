@@ -23,6 +23,16 @@ describe("FeaturedBadges", () => {
     expect(anchors().every((a) => a.style.display !== "none")).toBe(true);
   });
 
+  it("lists Open Source Alternatives with its badge as given and a link that is never followed", () => {
+    render(<FeaturedBadges />);
+    const imgs = imgsFor("https://www.opensourcealternatives.to/badge-osa.svg");
+    expect(imgs).toHaveLength(2);
+    const link = imgs[0].closest("a");
+    expect(link?.getAttribute("href")).toBe("https://www.opensourcealternatives.to");
+    expect(link?.getAttribute("rel")).toBe("nofollow noopener");
+    expect(imgs[0].getAttribute("alt")).toBe("As seen on Open Source Alternatives");
+  });
+
   it("hides a badge whose image fails to load, so no broken-image icon with its alt text shows", () => {
     render(<FeaturedBadges />);
     const before = anchors().length;
