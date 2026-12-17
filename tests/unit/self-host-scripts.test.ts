@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -339,5 +339,32 @@ describe("the README", () => {
     expect(readme).toContain("Uploaded media lives in the `media` volume");
     expect(readme).toContain("fails with a 404");
     expect(readme).not.toMatch(/ephemeral disk is fine/i);
+  });
+});
+
+// Git for Windows checks files out with CRLF line endings by default, and sh cannot run a script that ends its lines
+// that way: scripts/init.sh stops at `set -eu` with "set: Illegal option -". The .gitattributes rule keeps a Windows
+// clone working, and the notes say to use WSL 2.
+describe("the scripts on Windows", () => {
+  const scripts = readdirSync(join(root, "scripts")).filter((name) => name.endsWith(".sh"));
+
+  it("lists the scripts it checks", () => {
+    expect(scripts).toEqual(expect.arrayContaining(["init.sh", "dev.sh"]));
+  });
+  it("pins every .sh file to LF line endings", () => {
+    expect(read(".gitattributes").split("\n").map((line) => line.trim())).toContain("*.sh text eol=lf");
+  });
+  it.each(scripts)("%s has no carriage returns", (name) => {
+    expect(read(`scripts/${name}`)).not.toContain("\r");
+  });
+  it("says in the README, CONTRIBUTING and the install guide to use WSL 2 on Windows", () => {
+    for (const file of ["README.md", "CONTRIBUTING.md", "components/docs.tsx"]) expect(read(file), `${file} does not mention WSL 2`).toContain("WSL 2");
+    for (const file of ["CONTRIBUTING.md", "components/docs.tsx"]) expect(read(file), `${file} does not say where not to clone`).toContain("/mnt/c");
+    const contributing = read("CONTRIBUTING.md");
+    expect(contributing).toContain("wsl --install");
+    expect(contributing).toContain("WSL Integration");
+    expect(contributing).toContain("core.autocrlf");
+    expect(read("README.md")).toContain("CONTRIBUTING.md#on-windows");
+    expect(read("components/docs.tsx")).toContain("core.autocrlf false");
   });
 });

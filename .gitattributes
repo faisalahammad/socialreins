@@ -1,0 +1,4 @@
+# Shell scripts keep Unix line endings on every machine. Git for Windows turns text files into CRLF on
+# checkout (core.autocrlf=true is its default), and then sh stops at the first line of scripts/init.sh with
+# "set: Illegal option -".
+*.sh text eol=lf

@@ -107,6 +107,9 @@ function Start({ mode }: { mode: Mode }) {
       </p>
       <h2>1. Get the files</h2>
       <Code>{`git clone --recurse-submodules ${repo}\ncd socialreins`}</Code>
+      <p>
+        On Windows, run every command in this guide inside WSL 2 (<C>wsl --install</C> in an administrator PowerShell sets up Ubuntu), with Docker Desktop&apos;s WSL integration switched on for it (Settings, Resources, WSL Integration), and clone into the Ubuntu home folder, not under <C>/mnt/c</C>, where Linux tools are much slower. If <C>sh scripts/init.sh</C> stops with <C>set: Illegal option -</C>, Git for Windows turned the script&apos;s line endings into CRLF: delete the folder, run <C>git config --global core.autocrlf false</C> and clone again.
+      </p>
       <h2>2. Write .env</h2>
       <Code>sh scripts/init.sh</Code>
       <p>

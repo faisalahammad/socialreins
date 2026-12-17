@@ -40,6 +40,27 @@ The server starts empty: no team data, no connected accounts. You do not need a 
 
 Prefer a container for the editor too? `.devcontainer/devcontainer.json` is a VS Code Dev Container (and GitHub Codespaces opened in VS Code) with Node 24 and Docker inside; run `sh scripts/dev.sh` in it. It has not been tried by many people yet: tell us what breaks.
 
+### On Windows
+
+The scripts are POSIX shell, so on Windows work inside WSL 2 (a Linux you run on Windows), not in PowerShell or Command Prompt.
+
+1. In an administrator PowerShell run `wsl --install`, then restart. It installs WSL 2 with Ubuntu. Open **Ubuntu** from the Start menu and choose a user name and password.
+2. Install Docker Desktop. In it, open **Settings**, **Resources**, **WSL Integration**, switch on your Ubuntu, and press **Apply**. In the Ubuntu terminal, `docker compose version` must now work.
+3. Install Node 24 inside Ubuntu (for `dev.sh`; the install in the README needs no Node). `node -v` must print `v24...` there: the Node on the Windows side does not count.
+4. Clone into the Linux home folder, not under `/mnt/c`: Microsoft's WSL guide says Linux tools are much slower on files kept on the Windows drive.
+
+```sh
+cd ~
+git clone --recurse-submodules https://github.com/socialreins/socialreins && cd socialreins
+sh scripts/dev.sh
+```
+
+The README's `sh scripts/init.sh` and `docker compose up -d` work the same way, in that folder. Open http://localhost:3000 in your browser.
+
+**Line endings.** Git inside WSL leaves line endings alone, so the clone above is safe. Git for Windows converts files to CRLF when it checks them out (`core.autocrlf=true` is its default), and then `sh scripts/init.sh` stops with `set: Illegal option -`. This repo has a `.gitattributes` rule (`*.sh text eol=lf`) that keeps the scripts on LF, so a fresh clone from any Git works. A clone made before that rule, or one that still fails, is fixed the same way: delete the folder, run `git config --global core.autocrlf false`, and clone again.
+
+These steps come from the Docker Desktop and Microsoft WSL documentation and from a test of the line endings on Linux, not from a Windows machine yet: tell us what breaks.
+
 ### Working on brain too
 
 Brain is developed in [its own repo](https://github.com/socialreins/brain), with its own clone: see its CONTRIBUTING.md (Rust and Docker, `scripts/check.sh`). To try a brain change against this web app, run your brain on port 8080 (stop `dev.sh`'s brain first: `sh scripts/dev.sh down`) and start web with `BRAIN_URL=http://localhost:8080 npm run dev`.

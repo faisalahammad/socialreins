@@ -8,7 +8,7 @@ SocialReins is an open-source, self-hosted social media manager for teams. Sched
 
 ## Run it in 5 minutes
 
-You need Docker with Compose. Nothing else is installed on your machine.
+You need Docker with Compose. Nothing else is installed on your machine. On Windows, run these commands inside WSL 2 (Ubuntu) with Docker Desktop's WSL integration switched on, in a clone made there: see [On Windows](CONTRIBUTING.md#on-windows).
 
 ```sh
 git clone --recurse-submodules https://github.com/socialreins/socialreins && cd socialreins
@@ -223,7 +223,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md
 
 ## Develop
 
-Needs Docker with Compose and Node 24 (the version CI and the Dockerfile use). One command starts Postgres and brain (from its published image, on a throwaway database) and then web with hot reload:
+Needs Docker with Compose and Node 24 (the version CI and the Dockerfile use); on Windows, inside WSL 2 (see [On Windows](CONTRIBUTING.md#on-windows)). One command starts Postgres and brain (from its published image, on a throwaway database) and then web with hot reload:
 
 ```sh
 sh scripts/dev.sh        # web on http://localhost:3000, brain on http://localhost:8080
