@@ -77,6 +77,20 @@ export function CloudNotice({ own = false }: { own?: boolean }) {
   );
 }
 
+function NextStep({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <p>
+      <a
+        href={href}
+        className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border-2 border-ink/10 bg-paper px-4 py-2.5 font-bold hover:border-signal-deep hover:text-signal-deep"
+      >
+        <span className="text-xs font-extrabold tracking-wide text-ink-soft uppercase">Next step</span>{" "}
+        <span className="underline decoration-signal decoration-2 underline-offset-4">{children}</span>
+      </a>
+    </p>
+  );
+}
+
 function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
   if (mode === "cloud")
     return (
@@ -142,7 +156,8 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
       <p>
         On Windows, run every command in this guide inside WSL 2 (<C>wsl --install</C> in an administrator PowerShell sets up Ubuntu), with Docker Desktop&apos;s WSL integration switched on for it (Settings, Resources, WSL Integration), and clone into the Ubuntu home folder, not under <C>/mnt/c</C>, where Linux tools are much slower. If <C>sh scripts/init.sh</C> stops with <C>set: Illegal option -</C>, Git for Windows turned the script&apos;s line endings into CRLF: delete the folder, run <C>git config --global core.autocrlf false</C> and clone again.
       </p>
-      <h2>2. Write .env</h2>
+      <NextStep href="#env">2. Write .env</NextStep>
+      <h2 id="env">2. Write .env</h2>
       <Code>sh scripts/init.sh</Code>
       <p>
         It makes <C>.env</C> from <C>.env.example</C> with a generated database password and encryption key, asks for your email and the two addresses, never prints a secret and never overwrites an existing <C>.env</C>. Doing it by hand (<C>cp .env.example .env</C>), set:
@@ -164,10 +179,12 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
           For a personal install, also set <C>REGISTRATION_DISABLED=true</C>, so only you and the people you invite can sign up. You can name more admins in the Admin console (Admins). Anyone else who tries joins the waitlist: in the Admin console, Waitlist, choose Approve and send invite and they get an email that says how to start. It needs email set up (Settings, Email), and if an invite email did not go out the row says so and Resend invite sends it again. When the mail service gave no answer in time the email may have been sent: check the person&apos;s inbox or the mail provider&apos;s log before you send it again, so they do not get two. An invite sent in a batch that fails keeps its approval too, so the same row and the same Resend invite apply.
         </li>
       </ul>
-      <h2>3. Start it</h2>
+      <NextStep href="#start">3. Start it</NextStep>
+      <h2 id="start">3. Start it</h2>
       <Code>docker compose up -d</Code>
       <p>brain creates its database and brings it up to date each time it starts.</p>
-      <h2>4. Sign up</h2>
+      <NextStep href="#sign-up">4. Sign up</NextStep>
+      <h2 id="sign-up">4. Sign up</h2>
       <p>
         Open your <C>WEB_URL</C>. Your install has no marketing website: the address shows the sign-in page (or goes straight into the app when you are already signed in), and the pricing, comparison, guide and changelog pages of socialreins.com are not part of it. Choose Sign up and enter your name and email: a new install has no account yet, so Sign in would only log a notice that there is none. A new <C>.env</C> has <C>MAIL_LOG=true</C>, so the sign-in link is written to the log and not sent:
       </p>
@@ -175,6 +192,7 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
       <p>
         Open that link, press the sign-in button and you land in the app with your own team (<C>.env</C> sets <C>TERMS_REQUIRED=false</C>, because the Terms and Privacy Policy the hosted service asks people to accept are not yours. To ask people to accept your own, open the Admin console, then Server, switch the question on and paste the addresses of your Terms and Privacy Policy; what you save there beats <C>.env</C>). To send real email, open the Admin console, then Email, paste a Resend API key (or your mail server&apos;s address) and the address mail comes from, and press Save: it works straight away and you can send yourself a test email there. You can also set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, in <C>.env</C> and run <C>docker compose up -d</C> again.
       </p>
+      <NextStep href="#domain">5. Put it on a domain</NextStep>
       <h2 id="domain">5. Put it on a domain</h2>
       <p>
         The ports listen on <C>127.0.0.1</C> only. For a public install, put a reverse proxy with TLS in front (Caddy, nginx or Traefik) and give the app and the API one hostname each. You need this before step 6: the networks send people back to your API address, call it with webhooks and download your photos and videos from it, and several of them accept only https addresses. A trial that uses only Bluesky, Mastodon or Telegram can stay on your own machine.
@@ -186,6 +204,7 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
       <p>
         <strong>One address instead.</strong> If you cannot give both services names on one domain, give web the only public address and tell it where brain is: set <C>BRAIN_PROXY_URL=http://brain:8080</C> on web (brain&apos;s private address), and set <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, and <C>BRAIN_URL</C> on web, to web&apos;s public address. Web then passes brain&apos;s paths (<C>/v1</C>, <C>/auth</C>, <C>/mcp</C>, <C>/connect</C>, <C>/webhooks</C>, <C>/media</C> and a few more) on to brain, so sign-in works with one hostname. Register your network apps&apos; redirect and webhook addresses with that same address.
       </p>
+      <NextStep href="#network-apps">6. Create the network apps you need</NextStep>
       <section className="grid gap-4">
         <h2 id="network-apps">6. Create the network apps you need</h2>
         <p>
@@ -244,7 +263,8 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
           Meta also needs the webhook address <C>/webhooks/meta</C> and its verify token (the Inbox and automations depend on it). Saved in the admin console, everything works at once. Changed in <C>.env</C> instead, run <C>docker compose up -d</C>.
         </p>
       </section>
-      <h2>7. Connect an account and publish</h2>
+      <NextStep href="#connect">7. Connect an account and publish</NextStep>
+      <h2 id="connect">7. Connect an account and publish</h2>
       <p>
         Open Accounts, choose Add account and pick a network. Bluesky, Mastodon and Telegram have their own short forms. The others send you to the network to sign in and approve the permissions. Then write your first post: the{" "}
         <Link href="/docs/self-hosted/use" className={link}>
@@ -252,7 +272,8 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
         </Link>{" "}
         has the rest. A network that is greyed out in Add account has no app set up yet: go back to step 6.
       </p>
-      <h2>Other settings, in the Admin console</h2>
+      <NextStep href="#settings">Other settings, in the Admin console</NextStep>
+      <h2 id="settings">Other settings, in the Admin console</h2>
       <p>
         You never have to edit <C>.env</C> for these. Open the Admin console, and each page below says what to paste and where to find it. Values saved there take the place of the matching <C>.env</C> value, and the Set up your server list on the Overview page shows what is left.
       </p>
@@ -282,7 +303,8 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
       <p>
         These stay in <C>.env</C> because brain needs them before it can read the database: <C>DATABASE_URL</C>, <C>ENCRYPTION_KEY</C>, <C>BRAIN_URL</C>, <C>WEB_URL</C>, <C>PORT</C>, <C>TRUST_PROXY</C> and the database limits.
       </p>
-      <h2>Update or remove</h2>
+      <NextStep href="#update">Update or remove</NextStep>
+      <h2 id="update">Update or remove</h2>
       <Code>git pull && docker compose pull && docker compose up -d</Code>
       <p>
         Back up the database, the <C>media</C> volume and <C>.env</C> first: the{" "}
@@ -295,6 +317,7 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
         </a>{" "}
         has every setting.
       </p>
+      <NextStep href="/docs/self-hosted/operate">Back up and update guide</NextStep>
     </>
   );
 }

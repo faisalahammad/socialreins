@@ -64,6 +64,21 @@ test("the install guide has the commands, and a docs page fits a phone", async (
   await page.goto("/docs/self-hosted");
   await expect(page.getByRole("article")).toContainText("docker compose up -d");
   await expect(page.getByRole("article")).toContainText("ENCRYPTION_KEY");
+  // Every step has an id and a Next step link to the step that follows it, down to the next guide.
+  for (const [heading, id, href, next] of [
+    ["1. Get the files", "install", "#env", "2. Write .env"],
+    ["2. Write .env", "env", "#start", "3. Start it"],
+    ["3. Start it", "start", "#sign-up", "4. Sign up"],
+    ["4. Sign up", "sign-up", "#domain", "5. Put it on a domain"],
+    ["5. Put it on a domain", "domain", "#network-apps", "6. Create the network apps you need"],
+    ["6. Create the network apps you need", "network-apps", "#connect", "7. Connect an account and publish"],
+    ["7. Connect an account and publish", "connect", "#settings", "Other settings, in the Admin console"],
+    ["Other settings, in the Admin console", "settings", "#update", "Update or remove"],
+    ["Update or remove", "update", "/docs/self-hosted/operate", "Back up and update guide"],
+  ]) {
+    await expect(page.getByRole("article").getByRole("heading", { level: 2, name: heading, exact: true })).toHaveAttribute("id", id);
+    await expect(page.getByRole("article").getByRole("link", { name: `Next step ${next}`, exact: true })).toHaveAttribute("href", href);
+  }
   // Creating the network apps is a numbered, required step with the guide linked, between the domain and the first account.
   await expect(page.getByRole("heading", { level: 2, name: "6. Create the network apps you need" })).toHaveAttribute("id", "network-apps");
   await expect(page.getByRole("article")).toContainText("Without an app for a network, nobody can connect an account on it");
