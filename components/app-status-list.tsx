@@ -124,3 +124,43 @@ export function AppStatusCards() {
     </div>
   );
 }
+
+// The same table for the Cloud docs (/docs/cloud/apps): every network of lib/app-status.ts with the badge that page uses, each
+// name linking to its card on /app-status. Nothing is written here: a state or a network added to the data shows up at once.
+export function CloudAppStatus() {
+  const latest = appStatus.map((e) => e.checked).sort().at(-1);
+  return (
+    <>
+      <div tabIndex={0} role="region" aria-label="Approval status by network" className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
+        <table className="w-full border-collapse text-left text-[0.95rem] leading-snug">
+          <caption className="sr-only">Approval status of every network</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="px-3 py-3 font-display font-extrabold">
+                Network
+              </th>
+              <th scope="col" className="px-3 py-3 font-display font-extrabold">
+                Approval
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked(appStatus).map((e) => (
+              <tr key={e.slug}>
+                <th scope="row" className="border-t border-r border-ink/10 px-3 py-2.5 text-left align-top font-bold">
+                  <a href={`/app-status#${e.slug}`} className={link}>
+                    {e.name}
+                  </a>
+                </th>
+                <td className="border-t border-ink/10 px-3 py-2.5 align-top">
+                  <StateBadge state={e.state} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {latest && <p className="text-sm text-ink-soft">Last checked {formatDay(latest)}.</p>}
+    </>
+  );
+}

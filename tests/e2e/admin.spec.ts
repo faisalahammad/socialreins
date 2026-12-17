@@ -1677,7 +1677,7 @@ test("social apps: a banner, then a card for each network with its steps, redire
   await page.goto("/admin/settings/apps");
   await expect(page.getByRole("heading", { name: "Social apps", level: 1 })).toBeVisible();
   await expect(main(page)).toContainText(
-    "SocialReins runs without these, but to connect a social account you must create an app on that network and paste its credentials here. Each network needs its own app.",
+    "Without an app for a network, nobody can connect an account on it. Create an app on that network and paste its credentials here. Each network needs its own app.",
   );
   await expect(main(page).getByRole("heading", { level: 2 })).toHaveText(["Facebook and Instagram", "X", "Google (YouTube and sign-in)", "Google Drive for media"]);
 

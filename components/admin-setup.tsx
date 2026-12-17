@@ -144,7 +144,18 @@ export function SetupChecklist() {
                   {s.done ? "Done" : s.skipped ? "Skipped" : s.skippable && !s.required ? "Optional" : "Needs setup"}
                 </span>
               </p>
-              <p className="text-sm text-ink-soft">{s.text}</p>
+              <p className="text-sm text-ink-soft">
+                {s.text}
+                {s.guide && (
+                  <>
+                    {" "}
+                    <Link href={s.guide} className="font-bold underline underline-offset-4">
+                      Read the Network apps guide
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               {s.skippable && !s.done && !s.skipped && (

@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { CloudAppStatus, formatDay } from "@/components/app-status-list";
 import { CopyPrompt } from "@/components/copy-prompt";
 import { DocActions } from "@/components/doc-actions";
 import { JsonLd } from "@/components/json-ld";
 import { LOG_COMMAND } from "@/components/log-link-help";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
+import { appStatus, stateCounts, summaryLine } from "@/lib/app-status";
 import { RULES } from "@/lib/broadcasts";
 import { agentPrompt } from "@/lib/doc-prompts";
+import { CHECKED, addressOf, networkApps, noAppNetworks, type NetworkApp } from "@/lib/network-apps";
 import { RELEASE } from "@/lib/release";
 import { breadcrumbSchema, docGuides, docPath, docTitles, pageMetadata } from "@/lib/seo";
 import type { Guide, Mode } from "@/lib/seo";
@@ -76,7 +79,13 @@ function Start({ mode }: { mode: Mode }) {
   if (mode === "cloud")
     return (
       <>
-        <p>On SocialReins Cloud we run the servers and register the apps with each network, so there is nothing to install: you sign in and connect your accounts.</p>
+        <p>
+          On SocialReins Cloud we run the servers, and we register and maintain the apps with each network and handle their reviews, so nobody needs to create an app or a key and there is nothing to install: you sign in and connect your accounts. Which networks have approved our apps is on the{" "}
+          <Link href="/app-status" className={link}>
+            app status page
+          </Link>
+          : {appStatus.length} networks, {summaryLine(stateCounts())}
+        </p>
         <h2>With your invite</h2>
         <ol>
           <li>You get an email from the waitlist with a link to create your account.</li>
@@ -101,11 +110,32 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         SocialReins runs as three containers: Postgres, brain (the API) and web. You need a machine with Docker and Docker Compose. The images are built for <C>linux/amd64</C> and <C>linux/arm64</C>.
       </p>
+      <nav aria-label="The steps">
+        <p>
+          <strong>The path, in order:</strong>
+        </p>
+        <ol>
+          <li>
+            <a href="#install" className={link}>
+              Install it
+            </a>
+            : get the files, write <C>.env</C> and start it (steps 1 to 3).
+          </li>
+          <li>Sign up and sign in as the admin (step 4), and put it on a domain (step 5).</li>
+          <li>
+            <a href="#network-apps" className={link}>
+              Create the network apps you need
+            </a>{" "}
+            (step 6). This is required: without an app for a network, nobody can connect an account on it.
+          </li>
+          <li>Connect an account and publish (step 7).</li>
+        </ol>
+      </nav>
       <h2>On Railway instead</h2>
       <p>
-        No server of your own? <a href="https://railway.com/new/template/socialreins" className={link} rel="noopener">Deploy SocialReins on Railway</a> starts Postgres, brain and web from the release images and asks for one value, your email. Web is the only public address and passes brain&apos;s paths on over Railway&apos;s private network (<C>BRAIN_PROXY_URL</C>), so sign-in works on the default Railway address with nothing else to set up. A custom domain is optional: add it to web and set <C>BRAIN_URL</C> on web, and <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, to it. Railway domains are routing changes and do not update service variables, so do that before removing the default address: brain puts <C>BRAIN_URL</C> in emailed sign-in links, and a stale one keeps sending new links to the deleted host. The rest of this guide covers Docker Compose.
+        No server of your own? <a href="https://railway.com/new/template/socialreins" className={link} rel="noopener">Deploy SocialReins on Railway</a> starts Postgres, brain and web from the release images and asks for one value, your email. Web is the only public address and passes brain&apos;s paths on over Railway&apos;s private network (<C>BRAIN_PROXY_URL</C>), so sign-in works on the default Railway address with nothing else to set up. A custom domain is optional: add it to web and set <C>BRAIN_URL</C> on web, and <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, to it. Railway domains are routing changes and do not update service variables, so do that before removing the default address: brain puts <C>BRAIN_URL</C> in emailed sign-in links, and a stale one keeps sending new links to the deleted host. A Railway install needs the network apps too: carry on at step 6 below. The rest of this guide covers Docker Compose.
       </p>
-      <h2>1. Get the files</h2>
+      <h2 id="install">1. Get the files</h2>
       <Code>{`git clone --recurse-submodules ${repo}\ncd socialreins`}</Code>
       <p>
         On Windows, run every command in this guide inside WSL 2 (<C>wsl --install</C> in an administrator PowerShell sets up Ubuntu), with Docker Desktop&apos;s WSL integration switched on for it (Settings, Resources, WSL Integration), and clone into the Ubuntu home folder, not under <C>/mnt/c</C>, where Linux tools are much slower. If <C>sh scripts/init.sh</C> stops with <C>set: Illegal option -</C>, Git for Windows turned the script&apos;s line endings into CRLF: delete the folder, run <C>git config --global core.autocrlf false</C> and clone again.
@@ -143,9 +173,9 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         Open that link, press the sign-in button and you land in the app with your own team (<C>.env</C> sets <C>TERMS_REQUIRED=false</C>, because the Terms and Privacy Policy the hosted service asks people to accept are not yours. To ask people to accept your own, open the Admin console, then Server, switch the question on and paste the addresses of your Terms and Privacy Policy; what you save there beats <C>.env</C>). To send real email, open the Admin console, then Email, paste a Resend API key (or your mail server&apos;s address) and the address mail comes from, and press Save: it works straight away and you can send yourself a test email there. You can also set <C>RESEND_API_KEY</C> or <C>SMTP_URL</C>, plus <C>MAIL_FROM</C>, in <C>.env</C> and run <C>docker compose up -d</C> again.
       </p>
-      <h2 id="domain">Put it on a domain</h2>
+      <h2 id="domain">5. Put it on a domain</h2>
       <p>
-        The ports listen on <C>127.0.0.1</C> only. For a public install, put a reverse proxy with TLS in front (Caddy, nginx or Traefik) and give the app and the API one hostname each:
+        The ports listen on <C>127.0.0.1</C> only. For a public install, put a reverse proxy with TLS in front (Caddy, nginx or Traefik) and give the app and the API one hostname each. You need this before step 6: the networks send people back to your API address, call it with webhooks and download your photos and videos from it, and several of them accept only https addresses. A trial that uses only Bluesky, Mastodon or Telegram can stay on your own machine.
       </p>
       <Code>{`app.example.com {\n\treverse_proxy 127.0.0.1:3000\n}\napi.example.com {\n\treverse_proxy 127.0.0.1:8080\n}`}</Code>
       <p>
@@ -154,62 +184,71 @@ function Start({ mode }: { mode: Mode }) {
       <p>
         <strong>One address instead.</strong> If you cannot give both services names on one domain, give web the only public address and tell it where brain is: set <C>BRAIN_PROXY_URL=http://brain:8080</C> on web (brain&apos;s private address), and set <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, and <C>BRAIN_URL</C> on web, to web&apos;s public address. Web then passes brain&apos;s paths (<C>/v1</C>, <C>/auth</C>, <C>/mcp</C>, <C>/connect</C>, <C>/webhooks</C>, <C>/media</C> and a few more) on to brain, so sign-in works with one hostname. Register your network apps&apos; redirect and webhook addresses with that same address.
       </p>
-      <h2>Connect your social networks</h2>
-      <p>
-        SocialReins runs without these, but to connect a social account you must create an app on that network and paste its credentials. Each network needs its own app. Bluesky is the exception: it works straight away.
-      </p>
-      <ol className="list-decimal pl-6">
-        <li>
-          Sign in (with your <C>OWNER_EMAIL</C>, or an email in <C>ADMIN_EMAILS</C>, or, on a new server with neither, the first account to sign up is the admin), open the account menu and choose Admin console. The Set up your server list shows what is left. Under Admins, add your own email and anyone who should help, then open Social apps.
-        </li>
-        <li>
-          For each network you want, create an app at its developer site and paste the redirect URL shown on its card. The{" "}
-          <Link href="/docs/self-hosted/apps" className={link}>
-            Network apps guide
-          </Link>{" "}
-          walks through each one.
-        </li>
-        <li>Copy the app&apos;s id and secret, paste them on the card and press Save. It works straight away, with nothing to restart.</li>
-      </ol>
-      <p>
-        Prefer a file? Put the same values in <C>.env</C> instead and run <C>docker compose up -d</C>. Values saved in the admin console take the place of these. Register the redirect address with <C>BRAIN_URL</C> in front:
-      </p>
-      {/* A phone cannot show the table whole, so it scrolls: it takes focus to be reachable by keyboard. */}
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="Redirect addresses by network"
-        className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper"
-      >
-        <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-          <thead>
-            <tr>
-              <th scope="col" className="border-b border-ink/10 p-3">Network</th>
-              <th scope="col" className="border-b border-ink/10 p-3">Boxes on the card, or the .env fallback</th>
-              <th scope="col" className="border-b border-ink/10 p-3">Redirect address</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              ["Facebook and Instagram", "META_APP_ID, META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN", "/connect/meta/callback"],
-              ["Threads", "THREADS_APP_ID, THREADS_APP_SECRET", "/connect/threads/callback"],
-              ["LinkedIn", "LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET", "/connect/linkedin/callback"],
-              ["X", "X_CLIENT_ID, X_CLIENT_SECRET", "/connect/x/callback"],
-              ["TikTok", "TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET", "/connect/tiktok/callback"],
-              ["YouTube", "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET", "/connect/youtube/callback"],
-              ["Pinterest", "PINTEREST_APP_ID, PINTEREST_APP_SECRET", "/connect/pinterest/callback"],
-            ].map(([network, values, path]) => (
-              <tr key={network}>
-                <th scope="row" className="border-b border-ink/10 p-3 align-top">{network}</th>
-                <td className="border-b border-ink/10 p-3 align-top font-mono text-xs">{values}</td>
-                <td className="border-b border-ink/10 p-3 align-top font-mono text-xs">{path}</td>
+      <section className="grid gap-4">
+        <h2 id="network-apps">6. Create the network apps you need</h2>
+        <p>
+          <strong>This step is required.</strong> Without an app for a network, nobody can connect an account on it, and the network shows as not configured. You make each app yourself, at that network&apos;s developer site, and paste its keys into your install. Each network needs its own app; Facebook and Instagram share one. Bluesky, Mastodon and Telegram need no app. Bluesky takes a handle and an app password, Mastodon takes your server, and Telegram takes a bot of your own.
+        </p>
+        <ol>
+          <li>
+            Sign in (with your <C>OWNER_EMAIL</C>, or an email in <C>ADMIN_EMAILS</C>, or, on a new server with neither, the first account to sign up is the admin), open the account menu and choose Admin console, then Settings, Social apps. Each card shows the exact redirect address to register, a Copy button and the permissions to ask for. The Set up your server list on the Overview page shows what is left.
+          </li>
+          <li>
+            For each network you want, follow its part of the{" "}
+            <Link href="/docs/self-hosted/apps" className={link}>
+              Network apps guide
+            </Link>
+            : the accounts to have first, the steps, the addresses to register, what works before the network approves your app and what to prepare for its review. Start with one network.
+          </li>
+          <li>Copy the app&apos;s id and secret, paste them on the card and press Save. It works straight away, with nothing to restart.</li>
+        </ol>
+        <p>
+          Your own accounts work as soon as the app exists. A network reviews an app before people outside the team that made it can use it, and that is where the waiting is: the guide says, network by network, what works before then.
+        </p>
+        <p>
+          Prefer a file? Put the same values in <C>.env</C> instead and run <C>docker compose up -d</C>. Values saved in the admin console take the place of these. Register the redirect address with <C>BRAIN_URL</C> in front:
+        </p>
+        {/* A phone cannot show the table whole, so it scrolls: it takes focus to be reachable by keyboard. */}
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Redirect addresses by network"
+          className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper"
+        >
+          <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+            <thead>
+              <tr>
+                <th scope="col" className="border-b border-ink/10 p-3">Network</th>
+                <th scope="col" className="border-b border-ink/10 p-3">Boxes on the card, or the .env fallback</th>
+                <th scope="col" className="border-b border-ink/10 p-3">Redirect address</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {networkApps.map((n) => (
+                <tr key={n.key}>
+                  <th scope="row" className="border-b border-ink/10 p-3 align-top">
+                    <Link href={`/docs/self-hosted/apps#${n.id}`} className={link}>
+                      {n.name}
+                    </Link>
+                  </th>
+                  <td className="border-b border-ink/10 p-3 align-top font-mono text-xs">{n.env.join(", ")}</td>
+                  <td className="border-b border-ink/10 p-3 align-top font-mono text-xs">{n.redirect[0].path}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Meta also needs the webhook address <C>/webhooks/meta</C> and its verify token (the Inbox and automations depend on it). Saved in the admin console, everything works at once. Changed in <C>.env</C> instead, run <C>docker compose up -d</C>.
+        </p>
+      </section>
+      <h2>7. Connect an account and publish</h2>
       <p>
-        Meta also needs the webhook address <C>/webhooks/meta</C> and its verify token (the Inbox and automations depend on it). Saved in the admin console, everything works at once. Changed in <C>.env</C> instead, run <C>docker compose up -d</C>.
+        Open Accounts, choose Add account and pick a network. Bluesky, Mastodon and Telegram have their own short forms. The others send you to the network to sign in and approve the permissions. Then write your first post: the{" "}
+        <Link href="/docs/self-hosted/use" className={link}>
+          Connect and publish guide
+        </Link>{" "}
+        has the rest. A network that is greyed out in Add account has no app set up yet: go back to step 6.
       </p>
       <h2>Other settings, in the Admin console</h2>
       <p>
@@ -309,7 +348,7 @@ function Use({ mode }: { mode: Mode }) {
       </p>
       {mode === "self-hosted" && (
         <p>
-          A network that is greyed out has no app set up yet. See <Link href="/docs/self-hosted" className={link}>Connect your social networks</Link>.
+          A network that is greyed out has no app set up yet. See <Link href="/docs/self-hosted#network-apps" className={link}>Create the network apps you need</Link>.
         </p>
       )}
       <h2>2. Group accounts into sets</h2>
@@ -891,195 +930,219 @@ function Ai({ mode }: { mode: Mode }) {
   );
 }
 
-// One entry per network that needs your own developer app. Scopes and redirect paths come from brain's connectors.
-const networkApps: { name: string; where: string; url: string; steps: ReactNode[]; scopes: string; env: string[]; redirect: string[]; note?: ReactNode }[] = [
-  {
-    name: "Facebook and Instagram",
-    where: "Meta for Developers",
-    url: "https://developers.facebook.com/apps",
-    steps: [
-      "Create an app of the Business type and add the Facebook Login product.",
-      "Under Facebook Login settings, add the redirect address below as a valid OAuth redirect URI.",
-      "Add the Webhooks product. Set the callback URL to the webhook address below and the verify token to any long random string, and put the same string in the Webhook verify token box on the Meta card in the admin console (Settings, Social apps; Generate makes one), or in META_WEBHOOK_VERIFY_TOKEN. Do not skip it if you want the Inbox or automations: Facebook and Instagram comments and messages reach SocialReins through this webhook, so without it publishing still works but they do not arrive. brain subscribes each connected Page to the feed and messages fields.",
-      "Copy the App ID and App secret from Settings, Basic.",
-    ],
-    scopes: "pages_show_list, pages_read_engagement, pages_manage_posts, business_management, instagram_basic, instagram_content_publish, instagram_manage_contents, pages_manage_metadata, pages_messaging, pages_manage_engagement, pages_read_user_content, instagram_manage_comments, instagram_manage_messages",
-    env: ["META_APP_ID", "META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"],
-    redirect: ["/connect/meta/callback", "/webhooks/meta (webhook)"],
-    note: "Until Meta approves these permissions through App Review, only people with a role on the app (admin, developer or tester) can connect. Instagram accounts must be professional accounts linked to a Facebook Page. Agencies connecting clients' Pages: the person who owns a client's Page has no role on your Meta app, so until the app is through App Review, a client cannot connect their own Page to it, and only people you have given a role on the app can use these Meta features.",
-  },
-  {
-    name: "Threads",
-    where: "Meta for Developers",
-    url: "https://developers.facebook.com/apps",
-    steps: [
-      "Create a second app and add the Threads API use case. Threads has its own app ID and secret, separate from the Meta app above.",
-      "In the Threads settings, add the redirect address below. Add your Threads account as a Threads tester and accept the invite in Threads while the app is in development.",
-      "Copy the Threads app ID and Threads app secret from the Threads settings, not from Settings, Basic.",
-      "Optional: the replies and mentions webhook. Add the Threads webhooks sub-use case, set its callback URL to the webhook address below and the verify token to any long random string (the Webhook verify token box on the Threads card in the admin console, or THREADS_WEBHOOK_VERIFY_TOKEN), and subscribe replies and mentions. Threads delivers it only to an approved app, and SocialReins reads replies and mentions about every 5 minutes without it.",
-    ],
-    scopes: "threads_basic, threads_content_publish, threads_manage_replies, threads_delete, threads_read_replies, threads_manage_mentions",
-    env: ["THREADS_APP_ID", "THREADS_APP_SECRET"],
-    redirect: ["/connect/threads/callback", "/webhooks/threads (webhook)"],
-  },
-  {
-    name: "LinkedIn",
-    where: "LinkedIn Developers",
-    url: "https://www.linkedin.com/developers/apps",
-    steps: [
-      "Create an app. LinkedIn asks for a Company Page to attach it to.",
-      "On the Products tab, request Share on LinkedIn and Sign In with LinkedIn using OpenID Connect.",
-      "On the Auth tab, add the redirect address below and copy the Client ID and Primary Client Secret.",
-    ],
-    scopes: "openid, profile, email, w_member_social",
-    env: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
-    redirect: ["/connect/linkedin/callback"],
-    note: "This connects a personal profile. LinkedIn tokens last about 60 days and only approved partner apps get a refresh token, so you reconnect when SocialReins shows the account as expiring. There is no LinkedIn inbox and no LinkedIn automation yet: LinkedIn lets an app read comments only after it approves the app for its Community Management API (a registered organization, a verified Page and a Page administrator), and gives apps no access to messages. The code for answering and liking comments on a Page is built and stays off until you tick \"LinkedIn approved the Community Management API\" on the LinkedIn card (Admin, Settings, Social apps), or set LINKEDIN_COMMUNITY_API=true, after that approval; it never works for a personal profile.",
-  },
-  {
-    name: "X",
-    where: "the X developer console",
-    url: "https://developer.x.com",
-    steps: [
-      "Create an app (X may ask you to create a project first), then open its User authentication settings.",
-      "Choose OAuth 2.0, the type Web App, Automated App or Bot (a confidential client), and permissions Read, write and Direct message.",
-      "Add the redirect address below as the callback URI and any address you own as the website URL.",
-      "Copy the OAuth 2.0 Client ID and Client Secret. These are not the API key and secret.",
-    ],
-    scopes: "tweet.read, tweet.write, users.read, offline.access, media.write, dm.read, dm.write, like.write, tweet.moderate.write",
-    env: ["X_CLIENT_ID", "X_CLIENT_SECRET"],
-    redirect: ["/connect/x/callback"],
-    note: "X charges for API use under its own plans, and reading counts: each post, user and DM it returns is billed. SocialReins reads the account's plan to set the post length limit, and you can set it yourself on the account. The last four scopes are for the inbox (DMs, likes, hiding a reply); a person may untick them and still publish. The inbox is off for each account until a team turns it on and sets its monthly budget; an account connected without them is asked to reconnect once to read DMs, like and hide.",
-  },
-  {
-    name: "TikTok",
-    where: "TikTok for Developers",
-    url: "https://developers.tiktok.com/apps",
-    steps: [
-      "Create an app of the Web type and add the Login Kit and Content Posting API products. Turn on Direct Post in the Content Posting API settings.",
-      "Add the redirect address below under Login Kit. TikTok wants the exact address, with no wildcards.",
-      "TikTok pulls your media from a link, so verify the domain or URL prefix that serves it (your brain address, or your media storage) under the app's URL properties.",
-      "Add your own TikTok account as a target user while the app is in the sandbox.",
-      "Copy the Client key and Client secret.",
-    ],
-    scopes: "user.info.basic, video.upload, video.publish",
-    env: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
-    redirect: ["/connect/tiktok/callback"],
-    note: "Until TikTok approves your app, an unaudited app can only post to an account whose own privacy is set to private in TikTok, and every post it makes stays private. Submit the app for review and the audit when it is ready.",
-  },
-  {
-    name: "YouTube",
-    where: "the Google Cloud console",
-    url: "https://console.cloud.google.com/apis/credentials",
-    steps: [
-      "Create a project and enable the YouTube Data API v3.",
-      "Set up the OAuth consent screen and add the three scopes below. Add your own Google account as a test user.",
-      "Create an OAuth client ID of the type Web application and add the redirect address below. If you also want Google sign-in, add the second address too: the same client works for both.",
-      "Copy the Client ID and Client secret.",
-    ],
-    scopes: "youtube.upload, youtube.readonly, youtube.force-ssl",
-    env: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
-    redirect: ["/connect/youtube/callback", "/auth/google/callback (Google sign-in)"],
-    note: "While the consent screen is in Testing, only your listed test users can connect and Google ends their access after 7 days. Publish the app, and finish Google's verification for these scopes, to lift that.",
-  },
-  {
-    name: "Pinterest",
-    where: "the Pinterest developer site",
-    url: "https://developers.pinterest.com/apps/",
-    steps: [
-      "Sign in with the Pinterest account that will own the app, and choose Connect app.",
-      "Give it a name, describe what it does and link your privacy policy, then ask for access. Pinterest answers with Trial access first, which can take a few days.",
-      "Open the app, and add the redirect address below as a redirect URI.",
-      "Copy the App id and App secret.",
-    ],
-    scopes: "boards:read, boards:write, pins:read, pins:write, user_accounts:read",
-    env: ["PINTEREST_APP_ID", "PINTEREST_APP_SECRET"],
-    redirect: ["/connect/pinterest/callback"],
-    note: "Pinterest has three levels of access. Sandbox is a separate test address (api-sandbox.pinterest.com) with its own token, which SocialReins does not use. Trial access, which a new app gets, works on the real address, but every pin and board the app makes is visible only to the account that made it, and Pinterest allows the whole app 1,000 requests and 300 pin or board changes a day. Standard access makes the pins public and allows 100 changes a minute for each user (Pinterest can change these limits): ask for it with Upgrade on the app's card, with a screen recording of the sign-in flow and of a pin made through your app. A pin goes to a board you pick, or to the account's default board, which you set under Accounts after connecting. Secret boards are not listed. Pinterest gives tools no way to read comments, so there is no Pinterest inbox or automation.",
-  },
-];
+const googleDrive = (
+  <section className="grid gap-3">
+    <h2 id="google-drive">Google Drive for media (optional)</h2>
+    <p>
+      Lets a team pick videos from a Google Drive account in the composer, without uploading them. It uses the same Google client as YouTube above, so set that up first. Then, in the{" "}
+      <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener noreferrer" className={link}>
+        Google Cloud console
+      </a>
+      , with the same project:
+    </p>
+    <ol className="list-decimal pl-6">
+      <li>Under APIs &amp; Services, Library, enable the Google Drive API and the Google Picker API.</li>
+      <li>Under APIs &amp; Services, OAuth consent screen (Google Auth platform, Data access), add the scope <C>https://www.googleapis.com/auth/drive.file</C>. It only reaches the files a person picks.</li>
+      <li>Under APIs &amp; Services, Credentials, open your OAuth client and add the redirect address <C>{addressOf(modes["self-hosted"].api, "/connect/drive/callback")}</C> next to the YouTube one.</li>
+      <li>Under APIs &amp; Services, Credentials, create an API key. Restrict it to Websites (HTTP referrers) with your web address, and to the Google Picker API.</li>
+      <li>Copy the project number (Dashboard, Project info, or IAM &amp; Admin, Settings).</li>
+      <li>In the admin console (Social apps, Google, Google Drive for media) paste the API key and the project number and press Save, or set <C>GOOGLE_PICKER_API_KEY</C> and <C>GOOGLE_APP_ID</C> in <C>.env</C>. Set both or neither.</li>
+    </ol>
+    <p>
+      Until both are set, no team is offered Google Drive and nothing of Google&apos;s is loaded in the browser. When they are, each team still turns it on itself (Team, Google Drive) and connects its own Google account, with a warning that the whole team can use that account&apos;s files. Only an owner or admin can do either.
+    </p>
+    <p>
+      Google does not need to verify the app for this permission, because <C>drive.file</C> is not a sensitive or restricted scope, but check that in the consent screen of your project before you rely on it. While the consent screen is in Testing, only your listed test users can connect.
+    </p>
+  </section>
+);
+
+// What every network's part has, in the order a first-time reader needs it. Text comes from lib/network-apps.ts.
+function NetworkSection({ n, api }: { n: NetworkApp; api: string }) {
+  return (
+    <section className="grid gap-3">
+      <h2 id={n.id}>{n.name}</h2>
+      <p>
+        {n.intro} Create the app in{" "}
+        <a href={n.url} target="_blank" rel="noopener noreferrer" className={link}>
+          {n.where}
+        </a>
+        .
+      </p>
+      <h3>Before you start</h3>
+      <ul>
+        {n.needs.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <h3>Steps</h3>
+      <ol>
+        {n.steps.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ol>
+      <h3>Addresses to register</h3>
+      <p>These start with your BRAIN_URL. The examples use {api}.</p>
+      <ul>
+        {n.redirect.map((r) => (
+          <li key={r.path}>
+            Redirect address <C>{addressOf(api, r.path)}</C>: {r.use}.
+          </li>
+        ))}
+        {n.webhooks.map((w) => (
+          <li key={w.path}>
+            Webhook address <C>{addressOf(api, w.path)}</C>: {w.use}.
+          </li>
+        ))}
+      </ul>
+      <h3>Permissions SocialReins asks for</h3>
+      <p>
+        <C>{n.scopes.join(", ")}</C>
+      </p>
+      <h3>Time and cost</h3>
+      <p>
+        <strong>Cost:</strong> {n.glance.cost} <strong>Time:</strong> {n.time}
+      </p>
+      <h3>Test mode and review</h3>
+      <ul>
+        {n.modes.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      {n.prepare.length > 0 && (
+        <>
+          <h3>What to prepare for review</h3>
+          <ul>
+            {n.prepare.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h3>Common mistakes</h3>
+      <ul>
+        {n.mistakes.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <h3>The keys, as a fallback in .env</h3>
+      <p>
+        The admin console takes the place of these when both are set. A network stays off, shown as not configured, until its values are set.
+      </p>
+      <Code>{n.env.map((e) => `${e}=`).join("\n")}</Code>
+      <p>
+        The network&apos;s own pages this part rests on:{" "}
+        {n.official.map((o, i) => (
+          <span key={o.url}>
+            {i > 0 && ", "}
+            <a href={o.url} target="_blank" rel="noopener noreferrer" className={link}>
+              {o.label}
+            </a>
+          </span>
+        ))}
+        .
+      </p>
+    </section>
+  );
+}
 
 function Apps({ mode }: { mode: Mode }) {
   if (mode === "cloud")
     return (
       <>
         <p>
-          On SocialReins Cloud we register and keep the developer apps with each network, and we handle their reviews. You do not create any app or key. When Cloud opens, you connect an account from the Accounts page and approve the permissions the network asks for.
+          On SocialReins Cloud we register and maintain the developer apps with each network, and we handle their reviews. You do not create any app or key. You connect an account from the Accounts page and approve the permissions the network asks for.
         </p>
+        <h2 id="approval-status">Where each network stands</h2>
         <p>
-          If you run your own install, the <Link href="/docs/self-hosted/apps" className={link}>self-hosted version of this guide</Link> shows how to create each app.
+          Most networks review an app before it may read comments and messages, or post in public, for people outside the team that made it. This table is read from the same data as the{" "}
+          <Link href="/app-status" className={link}>
+            app status page
+          </Link>
+          , which says for each network what works today and what we are waiting for. It reads: {summaryLine(stateCounts())}
+        </p>
+        <CloudAppStatus />
+        <p>
+          Running your own install? The{" "}
+          <Link href="/docs/self-hosted/apps" className={link}>
+            self-hosted version of this guide
+          </Link>{" "}
+          shows how to create each app.
         </p>
       </>
     );
+  const api = modes["self-hosted"].api;
   return (
     <>
       <p>
-        Bluesky needs no app: you connect it with an app password. Every other network needs a developer app that you create with that network. Each one below follows the same steps: create the app, register the redirect address, then paste the keys into the admin console (Social apps), or copy them into <C>.env</C> and run <C>docker compose up -d</C>. A network stays off, shown as not configured, until both of its values are set. For YouTube, set both or neither: with only one, brain refuses to start.
+        Without an app for a network, nobody can connect an account on it. You make each app yourself, at the network&apos;s own developer site, paste its keys into your install, and then people connect their accounts through it. Facebook and Instagram share one app. Every other network has its own.
       </p>
       <p>
-        Redirect addresses start with your <C>BRAIN_URL</C>, for example <C>https://api.example.com</C>. They must match exactly, so change them when you change the domain.
+        {noAppNetworks.map((n) => n.name).join(", ").replace(/, ([^,]*)$/, " and $1")} need no app. {noAppNetworks.map((n) => `With ${n.name}, ${n.how}.`).join(" ")} Connect them from Accounts.
       </p>
-      <section className="grid gap-3">
-        <h2 id="google-drive">Google Drive for media (optional)</h2>
-        <p>
-          Lets a team pick videos from a Google Drive account in the composer, without uploading them. It uses the same Google client as YouTube above, so set that up first. Then, in the{" "}
-          <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener noreferrer" className={link}>
-            Google Cloud console
-          </a>
-          , with the same project:
-        </p>
-        <ol className="list-decimal pl-6">
-          <li>Under APIs &amp; Services, Library, enable the Google Drive API and the Google Picker API.</li>
-          <li>Under APIs &amp; Services, OAuth consent screen (Google Auth platform, Data access), add the scope <C>https://www.googleapis.com/auth/drive.file</C>. It only reaches the files a person picks.</li>
-          <li>Under APIs &amp; Services, Credentials, open your OAuth client and add the redirect address <C>/connect/drive/callback</C> next to the YouTube one.</li>
-          <li>Under APIs &amp; Services, Credentials, create an API key. Restrict it to Websites (HTTP referrers) with your web address, and to the Google Picker API.</li>
-          <li>Copy the project number (Dashboard, Project info, or IAM &amp; Admin, Settings).</li>
-          <li>In the admin console (Social apps, Google, Google Drive for media) paste the API key and the project number and press Save, or set <C>GOOGLE_PICKER_API_KEY</C> and <C>GOOGLE_APP_ID</C> in <C>.env</C>. Set both or neither.</li>
-        </ol>
-        <p>
-          Until both are set, no team is offered Google Drive and nothing of Google&apos;s is loaded in the browser. When they are, each team still turns it on itself (Team, Google Drive) and connects its own Google account, with a warning that the whole team can use that account&apos;s files. Only an owner or admin can do either.
-        </p>
-        <p>
-          Google does not need to verify the app for this permission, because <C>drive.file</C> is not a sensitive or restricted scope, but check that in the consent screen of your project before you rely on it. While the consent screen is in Testing, only your listed test users can connect.
-        </p>
-      </section>
-      {networkApps.map((n) => (
-        <section key={n.name} className="grid gap-3">
-          <h2 id={n.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}>{n.name}</h2>
-          <p>
-            Create the app in{" "}
-            <a href={n.url} target="_blank" rel="noopener noreferrer" className={link}>
-              {n.where}
-            </a>
-            .
-          </p>
-          <ol className="list-decimal pl-6">
-            {n.steps.map((step, i) => (
-              <li key={i}>{step}</li>
+      <h2 id="order">The order</h2>
+      <ol>
+        <li>Read Before you start and the table below, and pick the networks you want. Start with one.</li>
+        <li>In that network&apos;s part, create the app and register the addresses it lists.</li>
+        <li>Paste the app&apos;s keys in the admin console (Settings, Social apps) and press Save. It works at once.</li>
+        <li>Connect an account from Accounts.</li>
+        <li>If people outside your team will connect, read Test mode and review for the network. That is where the waiting is.</li>
+      </ol>
+      <h2 id="before-you-start">Before you start</h2>
+      <ul>
+        <li>
+          A public https address for your API (<C>BRAIN_URL</C>), set up as in{" "}
+          <Link href="/docs/self-hosted#domain" className={link}>
+            Put it on a domain
+          </Link>
+          . The networks send people back to it, call its webhooks and download your photos and videos from it, and several of them accept only https addresses.
+        </li>
+        <li>An admin sign-in to your install. Each card in Settings, Social apps shows the exact addresses for your domain in full, with a Copy button.</li>
+        <li>A public privacy policy address, and a page that says how people ask you to delete their data. Meta, TikTok, Google and Pinterest ask for them. SocialReins does not write these texts for you.</li>
+        <li>A mailbox you read and a phone. Meta, for one, sends codes to both when you register as a developer.</li>
+        <li>
+          Patience for reviews, which take days to weeks and sit with the network. Your own accounts work before them, so start with the network you need first.
+        </li>
+      </ul>
+      <h2 id="at-a-glance">At a glance</h2>
+      <div tabIndex={0} role="region" aria-label="At a glance" className="min-w-0 overflow-x-auto rounded-lg border border-ink/10 bg-paper">
+        <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+          <caption className="sr-only">At a glance: what each network asks for</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="border-b border-ink/10 p-3">Network</th>
+              <th scope="col" className="border-b border-ink/10 p-3">What you set up</th>
+              <th scope="col" className="border-b border-ink/10 p-3">Review</th>
+              <th scope="col" className="border-b border-ink/10 p-3">Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {networkApps.map((n) => (
+              <tr key={n.key}>
+                <th scope="row" className="border-b border-ink/10 p-3 align-top">
+                  <a href={`#${n.id}`} className={link}>
+                    {n.name}
+                  </a>
+                </th>
+                <td className="border-b border-ink/10 p-3 align-top">{n.glance.setup}</td>
+                <td className="border-b border-ink/10 p-3 align-top">{n.glance.review}</td>
+                <td className="border-b border-ink/10 p-3 align-top">{n.glance.cost}</td>
+              </tr>
             ))}
-          </ol>
-          <p>
-            Redirect address:{" "}
-            {n.redirect.map((r, i) => {
-              const [path, what] = r.split(" (");
-              return (
-                <span key={r}>
-                  {i > 0 && ", "}
-                  <C>{path}</C>
-                  {what && ` (${what}`}
-                </span>
-              );
-            })}
-          </p>
-          <p>
-            Permissions SocialReins asks for: <C>{n.scopes}</C>
-          </p>
-          <p>
-            Or, as the fallback, set them in <C>.env</C> (the admin console takes the place of these when both are set):
-          </p>
-          <Code>{n.env.map((e) => `${e}=`).join("\n")}</Code>
-          {n.note && <p>{n.note}</p>}
-        </section>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Every address below starts with your <C>BRAIN_URL</C>, for example <C>{api}</C>. A network compares it letter by letter, so change it everywhere when you change the domain. A value saved on a card in the admin console takes the place of the same value in <C>.env</C>. For YouTube, set both values or neither: with only one, brain refuses to start.
+      </p>
+      <p>
+        We read each network&apos;s own pages on {formatDay(CHECKED)} and checked the permissions and addresses against SocialReins&apos; code. Developer consoles rename their screens often, so each part links the network&apos;s pages it rests on. Where a page did not say, we say we could not confirm it.
+      </p>
+      {networkApps.map((n) => (
+        <Fragment key={n.key}>
+          <NetworkSection n={n} api={api} />
+          {n.key === "google" && googleDrive}
+        </Fragment>
       ))}
     </>
   );
@@ -1191,7 +1254,13 @@ function Networks({ mode }: { mode: Mode }) {
           Instagram and Threads inbox and comments.
         </p>
       ) : (
-        <p>On SocialReins Cloud we register the developer apps with each network for you, so you only pick an account to connect.</p>
+        <p>
+          On SocialReins Cloud we register and maintain the developer apps with each network and handle their reviews, so nobody needs to create an app or a key: you only pick an account to connect. The{" "}
+          <Link href={docPath("cloud", "apps")} className={link}>
+            Network apps
+          </Link>{" "}
+          page lists where each network stands.
+        </p>
       )}
 
       <h2 id="why">Why some of these are missing</h2>

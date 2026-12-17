@@ -101,7 +101,7 @@ export const guides: Guide[] = [
       {
         question: "Do I have to create an app for every network?",
         answer:
-          "For Facebook Pages, Instagram, Threads, LinkedIn, X, TikTok, YouTube and Pinterest, yes: your own developer app, its keys pasted in the admin console (Settings, Social apps) or set in .env, and its redirect address registered with the network. Bluesky needs no app, only an app password for the account.",
+          "For Facebook Pages, Instagram, Threads, LinkedIn, X, TikTok, YouTube and Pinterest, yes: your own developer app, its keys pasted in the admin console (Settings, Social apps) or set in .env, and its redirect address registered with the network. Bluesky, Mastodon and Telegram need no app of yours: Bluesky takes an app password for the account, Mastodon your server and Telegram a bot of your own. Without an app, nobody can connect an account on the other networks.",
       },
       {
         question: "What must I back up?",

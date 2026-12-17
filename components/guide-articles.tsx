@@ -404,7 +404,7 @@ docker compose up -d`}</code>
         lists the variables and redirect addresses for each one.
       </p>
       <p>
-        Bluesky is the exception: it needs no developer app, only an app password for the account. The others can ask
+        Bluesky, Mastodon and Telegram are the exceptions: they need no developer app. Bluesky takes an app password for the account, Mastodon your server and Telegram a bot of your own. Without an app, nobody can connect an account on the other networks. Those networks can ask
         for a review before their permissions work for anyone outside a test group, and some permissions, such as
         reading comments on a LinkedIn Page, need an approval that is not open to every app. Plan for the reviews to
         take longer than the install.

@@ -3,10 +3,13 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { appStatus } from "@/lib/app-status";
+import { networkApps } from "@/lib/network-apps";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 const docs = read("components/docs.tsx");
+// The Network apps guide is written in lib/network-apps.ts and drawn by components/docs.tsx.
+const app = (key: string) => JSON.stringify(networkApps.find((n) => n.key === key));
 const guide = read("components/guide-articles.tsx");
 const readme = read("README.md");
 const example = read(".env.example");
@@ -45,30 +48,29 @@ describe("where a network's keys go", () => {
 
   it("has a Pinterest row in every table of variables", () => {
     expect(readme).toContain("`PINTEREST_APP_ID`, `PINTEREST_APP_SECRET`");
-    expect(docs).toContain("PINTEREST_APP_ID, PINTEREST_APP_SECRET");
+    expect(networkApps.find((n) => n.key === "pinterest")!.env).toEqual(["PINTEREST_APP_ID", "PINTEREST_APP_SECRET"]);
   });
 });
 
 describe("the Network apps guide", () => {
   it("asks for the X permission the inbox needs, as the app status page says", () => {
-    expect(docs).toContain("permissions Read, write and Direct message");
-    expect(docs).not.toContain("permissions Read and write");
+    expect(app("x")).toContain("choose Read, write and Direct message");
+    expect(app("x")).not.toContain("permissions Read and write");
     const x = appStatus.find((n) => n.name === "X");
     expect(JSON.stringify(x)).toContain("Read, write and Direct message");
   });
 
   it("does not call the Meta verify token optional, and says where it goes", () => {
-    const meta = docs.slice(docs.indexOf('name: "Facebook and Instagram"'), docs.indexOf('name: "Threads"'));
+    const meta = app("meta");
     expect(meta).toContain("Webhook verify token");
-    expect(meta).toMatch(/Facebook and Instagram comments and messages (arrive|reach)/);
+    expect(meta).toMatch(/comments and messages never reach the Inbox/);
     expect(meta).not.toMatch(/optional/i);
     // The Threads webhook still is optional: Threads is read by polling without it.
-    const threads = docs.slice(docs.indexOf('name: "Threads"'), docs.indexOf('name: "LinkedIn"'));
-    expect(threads).toMatch(/Optional: the replies and mentions webhook/);
+    expect(app("threads")).toMatch(/Optional, for replies and mentions/);
   });
 
   it("tells an agency that a client's Page owner has no role on its Meta app", () => {
-    const meta = docs.slice(docs.indexOf('name: "Facebook and Instagram"'), docs.indexOf('name: "Threads"'));
+    const meta = app("meta");
     expect(meta).toMatch(/agenc/i);
     expect(meta).toContain("client");
     expect(meta).toContain("no role");
@@ -76,7 +78,8 @@ describe("the Network apps guide", () => {
   });
 
   it("offers the file as the fallback and the panel as the way", () => {
-    expect(docs).toContain("Or, as the fallback, set them in");
+    expect(docs).toContain("The keys, as a fallback in .env");
+    expect(docs).toContain("The admin console takes the place of these when both are set.");
   });
 });
 

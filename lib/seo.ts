@@ -72,7 +72,7 @@ export const docTitles: Record<Guide, Record<Mode, string>> = {
 
 const docDescriptions: Record<Guide, Record<Mode, string>> = {
   start: {
-    "self-hosted": "Install SocialReins on your own server with Docker Compose: the settings to change, the first sign-in, domains, updates and the platform apps.",
+    "self-hosted": "Install SocialReins on your own server with Docker Compose: .env, the first sign-in, a domain, the network apps you must create to connect accounts.",
     cloud: "SocialReins Cloud is open by invitation. Join the waitlist for an invite, or self-host SocialReins for free today with the same features.",
   },
   use: {
@@ -96,8 +96,8 @@ const docDescriptions: Record<Guide, Record<Mode, string>> = {
     cloud: "Connect Claude or another AI assistant to SocialReins Cloud through its MCP server, using an API token you create in the app.",
   },
   apps: {
-    "self-hosted": "Create the developer app for each network, register the redirect address and add the keys to your own SocialReins install.",
-    cloud: "On SocialReins Cloud we register the developer apps with each network for you, so you only connect your accounts.",
+    "self-hosted": "Create the developer app for each network, step by step: accounts needed, redirect addresses, test mode and review. Then add the keys to your own SocialReins.",
+    cloud: "On SocialReins Cloud we register the developer apps and handle their reviews, so you create no app or key. See which networks have approved them.",
   },
   operate: {
     "self-hosted": "Back up and restore your own SocialReins, update it safely, read its logs and health, harden it, and what it sends out (nothing to us).",

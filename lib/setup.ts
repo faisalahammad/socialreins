@@ -2,6 +2,8 @@ import { ADMINS_PATH, AI_PATH, DIAGNOSTICS_PATH, EMAIL_PATH, MONITORING_PATH, SE
 
 // The guide the backup step opens: this server serves its own docs.
 export const OPERATE_PATH = "/docs/self-hosted/operate";
+// The guide the social networks step opens: how to create the app of each network.
+export const NETWORK_APPS_PATH = "/docs/self-hosted/apps";
 
 // "Set up your server": what a new install still needs, one step each, shown to site admins on the admin home and as a banner
 // in the app until the required ones are done. A later settings group (email, storage, AI, billing) adds its step here.
@@ -21,6 +23,8 @@ export type SetupStep = {
   skipped?: boolean;
   // What the step's link says when it is not a settings page ("Read the guide"); the default is "Set up" or, once done, "Open".
   action?: string;
+  // A guide that walks through the step, linked under its text.
+  guide?: string;
 };
 
 // What the checklist reads besides the admin pages' own lists. Both are left out when brain would not say, so a failed read never
@@ -94,10 +98,11 @@ export function setupSteps(admins: AdminList, apps: SocialApp[], settings: Serve
     {
       id: "apps",
       title: "Set up a social network",
-      text: "To connect a social account, create an app on that network and paste its credentials. Each network needs its own app. This counts as done once any account is connected. Bluesky, Mastodon and Telegram need no app: if those are all you use, say so with the button.",
+      text: "Without an app for a network, nobody can connect an account on it. Create an app on each network you want and paste its credentials here: each network needs its own. This counts as done once any account is connected. Bluesky, Mastodon and Telegram need no app: if those are all you use, say so with the button.",
       done: apps.some((a) => a.configured) || (facts.accounts ?? 0) > 0,
       href: SOCIAL_APPS_PATH,
       required: true,
+      guide: NETWORK_APPS_PATH,
       ...skip("apps", "I only use networks that need no app"),
     },
     {

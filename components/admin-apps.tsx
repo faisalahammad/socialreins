@@ -25,7 +25,7 @@ const chip: Record<SocialApp["source"], string> = {
 
 // The one banner of the page, and the words the product uses when a network is not set up.
 export const appsBanner =
-  "SocialReins runs without these, but to connect a social account you must create an app on that network and paste its credentials here. Each network needs its own app.";
+  "Without an app for a network, nobody can connect an account on it. Create an app on that network and paste its credentials here. Each network needs its own app.";
 
 // The networks with no app to make, said once on the page: they are not cards because there is nothing to save.
 export const noAppText = "Bluesky, Mastodon and Telegram need no app: connect them from Accounts.";

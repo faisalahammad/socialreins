@@ -64,6 +64,10 @@ test("the install guide has the commands, and a docs page fits a phone", async (
   await page.goto("/docs/self-hosted");
   await expect(page.getByRole("article")).toContainText("docker compose up -d");
   await expect(page.getByRole("article")).toContainText("ENCRYPTION_KEY");
+  // Creating the network apps is a numbered, required step with the guide linked, between the domain and the first account.
+  await expect(page.getByRole("heading", { level: 2, name: "6. Create the network apps you need" })).toHaveAttribute("id", "network-apps");
+  await expect(page.getByRole("article")).toContainText("Without an app for a network, nobody can connect an account on it");
+  await expect(page.getByRole("article").getByRole("link", { name: "Network apps guide", exact: true })).toHaveAttribute("href", "/docs/self-hosted/apps");
   // Closed registration sends people to the waitlist: the guide names the admin's action and what to do when its email fails.
   await expect(page.getByRole("article")).toContainText("choose Approve and send invite and they get an email that says how to start");
   await expect(page.getByRole("article")).toContainText("Resend invite sends it again");
@@ -123,20 +127,28 @@ test("the Network apps guide lists every network with its redirect address and k
   }
   // What the network's own console must be set to, and what the first-time reader would otherwise get wrong.
   const x = article.locator("section").filter({ has: page.getByRole("heading", { name: "X", level: 2, exact: true }) });
-  await expect(x).toContainText("permissions Read, write and Direct message");
+  await expect(x).toContainText("For the permissions choose Read, write and Direct message");
   const meta = article.locator("section").filter({ has: page.getByRole("heading", { name: "Facebook and Instagram", level: 2, exact: true }) });
-  await expect(meta).toContainText("Webhook verify token box on the Meta card");
-  await expect(meta).toContainText("Do not skip it if you want the Inbox or automations");
-  await expect(meta).toContainText("Agencies connecting clients' Pages");
+  await expect(meta).toContainText("press Generate beside Webhook verify token");
+  await expect(meta).toContainText("Skipping the webhook. Publishing works, but comments and messages never reach the Inbox");
+  await expect(meta).toContainText("Agencies: the person who owns a client's Page");
   await expect(meta).toContainText("has no role on your Meta app");
+  // Each network has the parts a first-time reader needs, and the first one says the apps are required.
+  for (const part of ["Before you start", "Steps", "Addresses to register", "Time and cost", "Test mode and review", "Common mistakes"]) await expect(meta.getByRole("heading", { level: 3, name: part })).toBeVisible();
+  await expect(article).toContainText("Without an app for a network, nobody can connect an account on it");
   // The three levels of Pinterest access are explained where the app is created.
   await page.goto("/docs/self-hosted/apps");
   const pinterest = page.getByRole("article").locator("section").filter({ has: page.getByRole("heading", { name: "Pinterest", level: 2, exact: true }) });
   await expect(pinterest).toContainText("Sandbox is a separate test address");
   await expect(pinterest).toContainText("Trial access");
-  await expect(pinterest).toContainText("Standard access makes the pins public");
+  await expect(pinterest).toContainText("Standard access makes pins public");
   await page.goto("/docs/cloud/apps");
   await expect(page.getByRole("article")).toContainText("You do not create any app or key");
+  // The Cloud page reads the app status data: every network is in its table, and it links to the status page.
+  const table = page.getByRole("table", { name: "Approval status of every network" });
+  await expect(table.getByRole("row")).not.toHaveCount(1);
+  await expect(table.getByRole("link", { name: "Facebook" })).toHaveAttribute("href", "/app-status#facebook");
+  await expect(page.getByRole("article").getByRole("link", { name: "app status page" })).toHaveAttribute("href", "/app-status");
 });
 
 test("the Comments guide says what each network sends and keeps the AI reply a draft", async ({ page }) => {
@@ -247,7 +259,7 @@ test("the which-networks guide says what each network can do, for both versions"
     if (mode === "self-hosted") {
       await expect(article.getByRole("link", { name: "Network apps" })).toHaveAttribute("href", "/docs/self-hosted/apps");
     } else {
-      await expect(article).toContainText("we register the developer apps with each network for you");
+      await expect(article).toContainText("we register and maintain the developer apps with each network and handle their reviews, so nobody needs to create an app or a key");
     }
     // The page still fits a phone; the table scrolls inside its own region.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits at 320 on ${mode}`).toBe(true);

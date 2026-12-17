@@ -22,7 +22,12 @@ Open http://localhost:3000, choose **Sign up** and use the email you gave `init.
 docker compose logs brain | grep -o 'http[^ "\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1
 ```
 
-You are in, as admin of your own server. Add mail and your social network apps in the Admin console (account menu). Stop and delete everything, data included: `docker compose down -v`.
+You are in, as admin of your own server. Two things are left before it is useful:
+
+1. **Create the network apps you need. This step is required.** Without an app for a network, nobody can connect an account on it, Bluesky, Mastodon and Telegram need none, so until you do, a fresh install connects only those three. You create each app yourself at the network's developer site, then paste its keys in the Admin console (account menu, Settings, Social apps). The [Network apps guide](https://socialreins.com/docs/self-hosted/apps) walks through every network: the accounts to have first, the steps, the addresses to register, and what to prepare for the network's review. Most networks also need a public https address (see [Domains and the reverse proxy](#domains-and-the-reverse-proxy)).
+2. Add mail in the same Admin console, so sign-in links are emailed.
+
+Then connect an account from Accounts and write your first post. Stop and delete everything, data included: `docker compose down -v`.
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins) Prefer a hosted deploy? One click starts the same three services on Railway; the sign-in link is in the `brain` service's deploy log. More ways to run it, a public address with HTTPS, upgrades and backups are under [Self-host](#self-host) below and in the [docs](https://socialreins.com/docs/self-hosted).
 
@@ -124,6 +129,12 @@ To connect an AI assistant to a running install: in the app open Developers, API
    (Turnstile, the contact address), each in place of its `.env` value. With no mail and no `MAIL_LOG=true`, brain starts and logs a warning, but no sign-in links are sent
    (v0.4.1 and older refuse to start instead). Error tracking (Sentry) is optional and has no `.env` value: it is off,
    and nothing is sent anywhere, until you set a DSN in the Admin console (Settings, Error tracking, no rebuild needed).
+5. Create the network apps you need. **This is required:** without an app for a network, nobody can connect an account on it.
+   Bluesky, Mastodon and Telegram need none. For every other network, make an app at its developer site, register the
+   redirect address shown on its card in the Admin console (Settings, Social apps), paste the app's id and secret on
+   that card and press Save. Most networks need a public https address first (see below). The
+   [Network apps guide](https://socialreins.com/docs/self-hosted/apps) has each network's steps, test mode and review.
+6. Connect an account: open Accounts, choose Add account and pick a network. Then write your first post.
 
 Backups, restores, upgrades, logs, security and what an install sends out are in the [Operate guide](https://socialreins.com/docs/self-hosted/operate).
 
@@ -201,7 +212,7 @@ api.example.com {
 
 ### Platform apps
 
-Every platform is optional and shows as not configured until its app credentials are set in the Admin console (Settings, Social apps) or in `.env`. In the console you paste the app id and secret on the network's card and it works at once; a value saved there takes the place of `.env`.
+To connect an account on a network, you create an app with it: without an app for a network, nobody can connect an account on it, and the network shows as not configured until its app credentials are set in the Admin console (Settings, Social apps) or in `.env`. Every platform is optional, and Bluesky, Mastodon and Telegram need no app. In the console you paste the app id and secret on the network's card and it works at once; a value saved there takes the place of `.env`.
 Create your own app with each platform (the [Network apps guide](https://socialreins.com/docs/self-hosted/apps) walks through each one) and register these URLs, with your `BRAIN_URL` in place of
 `https://api.example.com`:
 
@@ -215,7 +226,7 @@ Create your own app with each platform (the [Network apps guide](https://socialr
 | YouTube (Google) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://api.example.com/connect/youtube/callback` |
 | Pinterest | `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` | `https://api.example.com/connect/pinterest/callback` |
 
-Bluesky needs no app: you connect it with an app password.
+Bluesky, Mastodon and Telegram need no app: Bluesky takes a handle and an app password, Mastodon takes your server (SocialReins registers itself there), and Telegram takes the token of a bot you make with @BotFather.
 
 ## Contributing
 
