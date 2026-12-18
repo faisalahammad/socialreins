@@ -59,7 +59,7 @@ test("the footer groups its links into Product, Resources and Legal, over a copy
   }
   // The title is a label, not a heading, so the page keeps one outline.
   await expect(footer.getByRole("heading")).toHaveCount(0);
-  await expect(footer).toContainText("\u00a9 2026 Binary Labs LLC. SocialReins is run by Binary Labs LLC and built with Bytech.");
+  await expect(footer).toContainText("\u00a9 2026 Binary Labs LLC. SocialReins is built and run by Binary Labs LLC.");
 });
 
 test("on a phone the footer fits and its groups stack in two columns", async ({ page }) => {

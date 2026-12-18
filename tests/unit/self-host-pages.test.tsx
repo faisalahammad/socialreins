@@ -61,7 +61,7 @@ describe("the header and the footer", () => {
     );
     const hrefs = links(container);
     for (const path of ["/pricing", "/compare", "/features", "/guides", "/tools", "/changelog", "/app-status", "/post-types"]) expect(hrefs, path).toContain(path);
-    expect(container.textContent).toContain("SocialReins is run by Binary Labs LLC and built with Bytech.");
+    expect(container.textContent).toContain("SocialReins is built and run by Binary Labs LLC.");
     expect(screen.getByRole("region", { name: "Featured on directory sites" })).toBeTruthy();
   });
 });

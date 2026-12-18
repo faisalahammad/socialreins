@@ -111,8 +111,8 @@ export async function SiteFooter({ className = "", badges = false }: { className
       </div>
       <p className="border-t border-ink/10 pt-5 text-sm">
         {own
-          ? `© ${YEAR} Binary Labs LLC. SocialReins is open-source software from Binary Labs LLC, built with Bytech. This server is run by its own operator.`
-          : `© ${YEAR} Binary Labs LLC. SocialReins is run by Binary Labs LLC and built with Bytech.`}
+          ? `© ${YEAR} Binary Labs LLC. SocialReins is open-source software from Binary Labs LLC. This server is run by its own operator.`
+          : `© ${YEAR} Binary Labs LLC. SocialReins is built and run by Binary Labs LLC.`}
       </p>
     </footer>
   );
