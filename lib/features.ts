@@ -241,6 +241,7 @@ export const groups: Group[] = [
       { name: "Carousels", text: "Post several photos and videos as one post to swipe through on Instagram and Threads." },
       { name: "Public post pages", text: "Give a post its own public page with its text, its media and a link to each live post." },
       { name: "Take down everywhere", text: "Take a published post down from every network it went out on, in one step. TikTok has no delete through an app, so that copy is removed in the TikTok app." },
+      { name: "Writing help", text: "Ask for caption ideas, a rewrite for each network or hashtags from your draft. Suggestions go into the post only when you pick them, and you edit them before posting." },
     ],
   },
   {
@@ -319,7 +320,6 @@ export const groups: Group[] = [
       { name: "MCP server", text: "Connect an AI assistant, which can then read your accounts and create and schedule posts." },
       { name: "Installable app", text: "Install SocialReins from your browser or add it to your phone's home screen. It opens in its own window." },
       { name: "Signed webhooks", text: "Get a signed call at your own address when a post is published or fails." },
-      { name: "No built-in AI writer", text: "SocialReins does not write posts for you. Your own AI agents can post through the API or the MCP server." },
     ],
   },
 ];

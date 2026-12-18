@@ -349,7 +349,8 @@ test("the features page groups every feature and marks what is in testing", asyn
   await expect(measure).toContainText("Bluesky, Facebook, Instagram and YouTube");
   await expect(measure).toContainText("no reach, audience or follower reports yet");
   await expect(page.getByRole("region", { name: "Plan and schedule" })).toContainText("Not for TikTok, YouTube or Pinterest");
-  await expect(page.getByRole("region", { name: "Build on it" })).toContainText("SocialReins does not write posts for you.");
+  await expect(page.getByRole("region", { name: "Publish" })).toContainText("Writing help");
+  await expect(page.getByRole("region", { name: "Build on it" })).toContainText("MCP server");
   // No price and no em dash anywhere on the page.
   await expect(page.getByRole("main")).not.toContainText(/[$€£]\s?\d|\u2014/);
   await page.setViewportSize({ width: 390, height: 844 });
