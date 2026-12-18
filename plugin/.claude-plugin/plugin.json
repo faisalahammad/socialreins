@@ -10,8 +10,13 @@
   "homepage": "https://socialreins.com/docs/mcp",
   "repository": "https://github.com/socialreins/socialreins",
   "license": "AGPL-3.0-only",
-  "keywords": ["social media", "scheduling", "approvals", "mcp"],
-  "icon": "./logo.png",
+  "keywords": [
+    "social media",
+    "scheduling",
+    "approvals",
+    "mcp"
+  ],
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://socialreins.com/docs/mcp",
   "supportUrl": "https://github.com/socialreins/socialreins/issues",
   "privacyPolicyUrl": "https://socialreins.com/privacy",

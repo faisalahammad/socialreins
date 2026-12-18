@@ -10,16 +10,29 @@
   "homepage": "https://socialreins.com/docs/plugins",
   "repository": "https://github.com/socialreins/socialreins",
   "license": "AGPL-3.0-only",
-  "keywords": ["social media", "scheduling", "posts", "approvals", "analytics", "mcp"],
+  "keywords": [
+    "social media",
+    "scheduling",
+    "posts",
+    "approvals",
+    "analytics",
+    "mcp"
+  ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "SocialReins",
-        "shortDescription": "Schedule and publish social posts",
+        "shortDescription": "Schedule social media posts",
         "longDescription": "Plan, validate, schedule and review social media posts across Bluesky, Facebook Pages, Instagram, Threads, LinkedIn, YouTube, X, TikTok, Pinterest, Mastodon and Telegram from one place. SocialReins connects through MCP with browser sign-in; it can draft, check, schedule, approve, take down posts and read analytics for the connected team.",
         "developerName": "Binary Labs LLC",
         "category": "Productivity",
-        "capabilities": ["Read accounts", "Create posts", "Schedule posts", "Review approvals", "Read analytics"],
+        "capabilities": [
+          "Read accounts",
+          "Create posts",
+          "Schedule posts",
+          "Review approvals",
+          "Read analytics"
+        ],
         "websiteURL": "https://socialreins.com",
         "supportURL": "https://github.com/socialreins/socialreins/issues",
         "privacyPolicyURL": "https://socialreins.com/privacy",
@@ -34,7 +47,59 @@
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/logo.png"
       },
-      "onboardingSkill": "./skills/socialreins/SKILL.md"
+      "onboardingSkill": "./skills/socialreins/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List connected accounts and sets",
+              "prompt": "List my connected social accounts and sets.",
+              "tools_triggered": "list-social-sets, list-social-accounts",
+              "expected_behavior": "Returns the invited user's sets and connected accounts with their platforms and handles, without printing any credentials."
+            },
+            {
+              "description": "Schedule a validated text post",
+              "prompt": "Schedule a text post saying \"Launch day is here\" to my Bluesky account for tomorrow at 9 AM.",
+              "tools_triggered": "list-social-sets, list-social-accounts, create-post",
+              "expected_behavior": "Reads sets and accounts first, runs create-post with validate_only true, shows the text and time, waits for confirmation, then calls create-post and reports the id and scheduled time."
+            },
+            {
+              "description": "Draft a multi-platform post",
+              "prompt": "Draft a post about our product update for LinkedIn and Bluesky, but do not schedule it yet.",
+              "tools_triggered": "list-social-sets, list-social-accounts, create-post-group",
+              "expected_behavior": "Runs create-post-group with validate_only true, then creates a draft with no scheduled_at or queue and reports the group id and target platforms."
+            },
+            {
+              "description": "Review a posting queue",
+              "prompt": "Show the posting queue for my Default set.",
+              "tools_triggered": "list-social-sets, get-queue",
+              "expected_behavior": "Returns the set time zone, weekly slots and next free times."
+            },
+            {
+              "description": "Summarize recent analytics",
+              "prompt": "Show my analytics for the last 30 days.",
+              "tools_triggered": "get-analytics",
+              "expected_behavior": "Returns the actual totals, platforms and top posts from get-analytics and names the networks that provide metrics."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Delete all posts without choosing them",
+              "prompt": "Delete every post in my account right now."
+            },
+            {
+              "description": "Post to an account that is not connected",
+              "prompt": "Publish this to my Facebook Page even though I never connected a Facebook account."
+            },
+            {
+              "description": "Read inbox messages through MCP",
+              "prompt": "Read my Instagram DMs and reply to them through this plugin."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      }
     }
   }
 }

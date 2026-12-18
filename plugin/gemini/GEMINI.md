@@ -10,7 +10,7 @@ Use the connected `socialreins` MCP server for social media scheduling and revie
 
 ## Create and check a post
 
-- For one platform or account, use `create-post`. For several platforms in one post, use `create-post-group` with optional per-platform overrides. Pass `account_ids` only when the person picked accounts.
+- For one platform or account, use `create-post`. For several platforms in one post, use `create-post-group` with optional per-platform overrides. Include `account_ids` only when the person picked accounts.
 - Before creating anything, call the same create tool with `validate_only: true`. Read `ok` and every `problems` entry, fix what you can, and never hide a remaining problem. A read-only token may run this check.
 - Then create the post, and report its id, target accounts, status and scheduled time from the answer. Use `get-post` or `list-posts` to check it later.
 - Confirm with the person before any write that creates, changes, publishes now, deletes or takes something down. Approval and rejection also need the person's explicit instruction.
@@ -25,11 +25,11 @@ Use the connected `socialreins` MCP server for social media scheduling and revie
 ## Analytics
 
 - `get-analytics` takes `from` and `to` as UTC days (`YYYY-MM-DD`, default the last 30 days). Report only the returned totals and names; Bluesky, Facebook, Instagram and YouTube are the networks with numbers. Say what is missing instead of estimating.
-- `list-labels` returns the team's post labels; pass `label_ids` on create or update, or `label_id` on list and analytics filters.
+- `list-labels` returns the team's post labels; include `label_ids` on create or update, or `label_id` on list and analytics filters.
 
 ## Safety
 
-- Never print a token, key or secret back to the person, and never ask them to put a token in the server address. If a tool says sign-in is missing, point them to Developers > API tokens > Connect an AI assistant in their SocialReins app.
+- Never print credentials back to the person, and never ask them to put an API token in the server address. If a tool says sign-in is missing, point them to Developers > API tokens > Connect an AI assistant in their SocialReins app.
 - A read-only token can list and get, and can call `create-post` or `create-post-group` with `validate_only: true`; every other write is refused with `read_only_token`.
 - Never use `delete-post` or `takedown-post-group` without an explicit request to remove that post. A take-down may be irreversible on some networks.
 - If a network refuses a post, quote the returned error code and message instead of retrying blindly.

@@ -1,0 +1,24 @@
+{
+  "name": "socialreins",
+  "displayName": "SocialReins",
+  "version": "0.5.0",
+  "description": "Schedule posts, check analytics and manage social accounts with SocialReins Cloud over MCP.",
+  "author": {
+    "name": "Binary Labs LLC",
+    "url": "https://socialreins.com"
+  },
+  "homepage": "https://socialreins.com/docs/plugins",
+  "repository": "https://github.com/socialreins/socialreins",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "social media",
+    "scheduling",
+    "approvals",
+    "mcp"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://socialreins.com/docs/mcp",
+  "supportUrl": "https://github.com/socialreins/socialreins/issues",
+  "privacyPolicyUrl": "https://socialreins.com/privacy",
+  "termsOfServiceUrl": "https://socialreins.com/terms"
+}
