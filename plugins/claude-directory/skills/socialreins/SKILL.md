@@ -34,7 +34,7 @@ Use the connected `socialreins` MCP server for social media scheduling and revie
 
 ## Safety
 
-- Never print credentials back to the person, and never ask them to put an API token in the server address. If a tool says sign-in is missing, point them to Developers > API tokens > Connect an AI assistant in their SocialReins app.
+- Never print an API token back to the person, and never ask them to put one in the server address. If a tool says sign-in is missing, point them to Developers > API tokens > Connect an AI assistant in their SocialReins app.
 - A read-only token can list and get, and can call `create-post` or `create-post-group` with `validate_only: true`; every other write is refused with `read_only_token`.
 - Never use `delete-post` or `takedown-post-group` without an explicit request to remove that post. A take-down may be irreversible on some networks.
 - If a network refuses a post, quote the returned error code and message instead of retrying blindly.

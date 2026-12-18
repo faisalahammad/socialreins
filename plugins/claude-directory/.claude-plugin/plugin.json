@@ -1,7 +1,7 @@
 {
   "name": "socialreins",
   "displayName": "SocialReins",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Schedule posts, check analytics and manage social accounts with SocialReins Cloud over MCP.",
   "author": {
     "name": "Binary Labs LLC",
