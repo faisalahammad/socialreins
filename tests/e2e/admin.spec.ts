@@ -658,6 +658,8 @@ test("the sidebar's own Admin console and Back to the app links sit under Instal
 test("the Home page link in the sidebar opens the landing page in the same tab", async ({ page }) => {
   await brain(page, false);
   await page.goto("/home");
+  // Wait for the team code in the address to be replaced by its slug, or the click can race that replace.
+  await expect(page).toHaveURL("/t/acme22/home");
   await page.locator("aside:visible").getByRole("link", { name: "Home page" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
