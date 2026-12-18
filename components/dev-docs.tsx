@@ -266,11 +266,14 @@ export function PluginsDocs() {
       </p>
       <h2>Claude Code</h2>
       <p>
-        The official Claude Code plugin is in <C>plugin/</C>. It bundles the MCP connection, a skill and commands for posting, queues, approvals and analytics.
+        The Claude Code plugin is in <C>plugin/</C>. It bundles the MCP connection, a skill and commands for posting, queues, approvals and analytics.
       </p>
       <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
       <p>
         When enabled it asks for the SocialReins MCP address: leave the default for Cloud or enter your own <C>BRAIN_URL/mcp</C> for a self-hosted install. Claude Code then signs in through the browser.
+      </p>
+      <p>
+        The fixed-address package in <C>plugins/claude-directory/</C> is submitted to the Claude plugin directory and waiting on Anthropic&apos;s security scan and review. It uses <C>https://brain.socialreins.com/mcp</C> because the directory does not accept a variable MCP URL from an unverified organization. Validation passed all 7 checks.
       </p>
       <h2>ChatGPT and Codex (OpenAI)</h2>
       <p>
@@ -278,11 +281,14 @@ export function PluginsDocs() {
       </p>
       <Code>{`codex plugin marketplace add socialreins/socialreins`}</Code>
       <p>
-        In ChatGPT, add a custom connector with <C>https://brain.socialreins.com/mcp</C> to connect today. The public ChatGPT directory submission is prepared as a ZIP from that folder but not yet submitted: it needs an OpenAI organization with Apps Management write access, identity verification, the domain challenge token at <C>/.well-known/openai-apps-challenge</C>, a reviewer test account, test cases and a demo recording.
+        In ChatGPT, add a custom connector with <C>https://brain.socialreins.com/mcp</C> to connect today. The public ChatGPT directory draft was uploaded to the OpenAI plugin portal on 2026-12-18 with version 0.5.0, its five positive and three negative test cases, and its listing metadata. The brain serves the domain challenge at <C>https://brain.socialreins.com/.well-known/openai-apps-challenge</C>. Submitting for review still needs a reviewer demo account with sample data, a demo recording and OpenAI review.
       </p>
       <h2>Grok Build and Grok bots</h2>
       <p>
-        The Grok Build plugin is in <C>plugins/grok/</C>: a <C>.cursor-plugin/plugin.json</C> manifest, rules, skill and <C>mcp.json</C> with a configurable <C>SOCIALREINS_MCP_URL</C> variable (default Cloud, set it for a self-hosted server). Copy the folder to <C>~/.cursor/plugins/local/socialreins</C>, reload Grok Build and enable it under Customize. Marketplace submission is not done yet.
+        The Grok Build plugin is in <C>plugins/grok/</C>: a <C>.cursor-plugin/plugin.json</C> manifest, rules, skill and <C>mcp.json</C> with a configurable <C>SOCIALREINS_MCP_URL</C> variable (default Cloud, set it for a self-hosted server). Copy the folder to <C>~/.cursor/plugins/local/socialreins</C>, reload Grok Build and enable it under Customize.
+      </p>
+      <p>
+        The Grok Build Marketplace is at <C>cursor.com/marketplace</C>. Its publisher application for SocialReins was submitted at <C>cursor.com/marketplace/publish</C> on 2026-12-18; review is pending.
       </p>
       <p>
         For a Grok Build Agent SDK bot, the example connector is in <C>plugins/grok/bot/mcp-connections/socialreins.ts</C>; it points at the same MCP server with OAuth. For a Grok API bot, add Remote MCP tools in the request:{" "}
@@ -294,7 +300,7 @@ export function PluginsDocs() {
       </p>
       <Code>{`gemini extensions install https://github.com/socialreins/socialreins`}</Code>
       <p>
-        It adds <C>/socialreins:post</C>, <C>/socialreins:queue</C>, <C>/socialreins:approvals</C> and <C>/socialreins:analytics</C>. Gemini CLI signs in through OAuth automatically. For a self-hosted server, override the URL in <C>~/.gemini/settings.json</C>; local settings override the extension server with the same name.
+        It adds <C>/socialreins:post</C>, <C>/socialreins:queue</C>, <C>/socialreins:approvals</C> and <C>/socialreins:analytics</C>. Gemini CLI signs in through OAuth automatically. For a self-hosted server, override the URL in <C>~/.gemini/settings.json</C>; local settings override the extension server with the same name. The repository carries the <C>gemini-cli-extension</C> topic for the gallery, which crawls qualifying public repositories daily.
       </p>
       <Code>{`{\n  "mcpServers": {\n    "socialreins": {\n      "httpUrl": "https://your-brain-host/mcp"\n    }\n  }\n}`}</Code>
       <h2>Other common assistants</h2>
@@ -314,10 +320,10 @@ export function PluginsDocs() {
       </ul>
       <h2>What is published and what waits</h2>
       <ul>
-        <li>Claude Code plugin: available from this repository now.</li>
-        <li>Gemini CLI extension: installable from this repository after release.</li>
-        <li>Grok Build plugin and bot connector: files are ready in this repository; Grok Build Marketplace listing needs its review.</li>
-        <li>OpenAI ChatGPT and Codex plugin: package is prepared and locally testable; the directory submission waits on an OpenAI organization, domain verification, reviewer account and recording, and OpenAI review.</li>
+        <li>Claude Code plugin: available from this repository now; the Claude plugin directory submission was sent on 2026-12-18 and is waiting on Anthropic&apos;s security scan and review.</li>
+        <li>Gemini CLI extension: installable from this repository now; gallery discovery waits on the daily crawl.</li>
+        <li>Grok Build plugin and bot connector: files are ready in this repository; a Marketplace publisher application was submitted on 2026-12-18 and review is pending.</li>
+        <li>OpenAI ChatGPT and Codex plugin: a directory draft is uploaded; submission waits on a reviewer demo account with sample data, a demo recording and OpenAI review.</li>
       </ul>
     </Shell>
   );
