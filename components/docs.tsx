@@ -921,6 +921,9 @@ function Ai({ mode }: { mode: Mode }) {
         SocialReins in your browser: pick the team, choose Full access or Read only, and allow. You need to be an owner or admin of the team. The assistant gets an
         API token named after it, listed under Settings, API tokens, where you can revoke it. If your assistant does not offer sign-in, use a token as below.
       </p>
+      <p>
+        Claude Code users can install the official plugin instead: add this repo as a marketplace and install <C>socialreins@socialreins</C>. It asks for the SocialReins MCP address, so the same plugin works with SocialReins Cloud or with your own self-hosted server (your <C>BRAIN_URL</C> plus <C>/mcp</C>).
+      </p>
       <h2>1. Create an API token</h2>
       <p>
         In the app at <C>{web}</C>, open Settings and create an API token. Choose the whole team or a single set, and tick Read only if the assistant should only look. The token is shown once, so copy it then. Creating a token needs a sign-in from the last 10 minutes.

@@ -1,0 +1,28 @@
+{
+  "name": "socialreins",
+  "displayName": "SocialReins",
+  "version": "0.5.0",
+  "description": "Schedule posts, check analytics and manage social accounts with SocialReins, on SocialReins Cloud or your own self-hosted server.",
+  "author": {
+    "name": "Binary Labs LLC",
+    "url": "https://socialreins.com"
+  },
+  "homepage": "https://socialreins.com/docs/mcp",
+  "repository": "https://github.com/socialreins/socialreins",
+  "license": "AGPL-3.0-only",
+  "keywords": ["social media", "scheduling", "approvals", "mcp"],
+  "icon": "./logo.png",
+  "documentationUrl": "https://socialreins.com/docs/mcp",
+  "supportUrl": "https://github.com/socialreins/socialreins/issues",
+  "privacyPolicyUrl": "https://socialreins.com/privacy",
+  "termsOfServiceUrl": "https://socialreins.com/terms",
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "SocialReins MCP address",
+      "description": "https://brain.socialreins.com/mcp for SocialReins Cloud, or https://<your-brain-host>/mcp for your own self-hosted install. A connection address with the key inside it (https://<host>/mcp/<token>) also works when the client cannot sign in through the browser.",
+      "required": true,
+      "default": "https://brain.socialreins.com/mcp"
+    }
+  }
+}

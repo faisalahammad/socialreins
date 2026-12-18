@@ -1,0 +1,15 @@
+{
+  "name": "socialreins",
+  "description": "The official SocialReins plugin for Claude Code.",
+  "owner": {
+    "name": "Binary Labs LLC"
+  },
+  "plugins": [
+    {
+      "name": "socialreins",
+      "source": "./plugin",
+      "description": "Schedule posts, check analytics and manage social accounts with SocialReins, Cloud or self-hosted.",
+      "version": "0.5.0"
+    }
+  ]
+}

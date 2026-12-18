@@ -51,6 +51,19 @@ Prefer a hosted deploy? [Deploy](#deploy) starts the same three services from th
 - Take down published posts, group accounts into sets and posts into ordered lists.
 - Drive it all from a REST API or an MCP server, so an AI assistant can use it.
 
+## Use it from Claude or ChatGPT
+
+SocialReins has a built-in MCP server. On SocialReins Cloud it is at `https://brain.socialreins.com/mcp`; on a self-hosted install it is your `BRAIN_URL` followed by `/mcp`. Claude, ChatGPT and other assistants sign in when you add that address as a connector.
+
+The official Claude Code plugin works with both: it asks for the SocialReins MCP address on install, defaulting to Cloud, and accepts your own server for a self-hosted install or a connection address with the key inside it. Add the marketplace and install the plugin:
+
+```sh
+claude plugin marketplace add socialreins/socialreins
+claude plugin install socialreins@socialreins
+```
+
+In the app, Developers > API tokens > Connect an AI assistant makes a keyed connection address and a prompt your agent can use instead. See the [MCP docs](https://socialreins.com/docs/mcp) for Claude, ChatGPT, Cursor and VS Code.
+
 ## This repo and brain
 
 This repo is the website and the app, built with Next.js, and the starting point: one clone gets everything. `brain/` is the API server, written in Rust, included as a git submodule of [socialreins/brain](https://github.com/socialreins/brain), pinned to the commit this repo was released with.

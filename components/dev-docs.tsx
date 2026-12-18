@@ -268,6 +268,11 @@ export function McpDocs() {
       <p>
         On SocialReins Cloud: <C>{API}/mcp</C>. On your own install: your <C>BRAIN_URL</C> followed by <C>/mcp</C>. It speaks streamable HTTP and needs no extra process.
       </p>
+      <h2>Claude Code plugin</h2>
+      <p>
+        The official plugin bundles the MCP connection and a short skill. It asks for the SocialReins MCP address when you enable it: leave the default for SocialReins Cloud, or enter your own server&apos;s address (your <C>BRAIN_URL</C> followed by <C>/mcp</C>) for a self-hosted install. A connection address with the key inside it also works. Add this repo as a marketplace and install the plugin:
+      </p>
+      <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
       <h2>Connect with a sign-in (recommended)</h2>
       <p>
         Assistants that support MCP sign-in need only the address. Add it as a connector or custom MCP server, and the assistant opens SocialReins in your browser. Pick the team, choose Full access or Read only, and allow. You must be an owner or admin. The assistant receives an API token named after it, which you can see and revoke on the API tokens tab of Team.
