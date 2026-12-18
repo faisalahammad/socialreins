@@ -273,7 +273,7 @@ export function PluginsDocs() {
         When enabled it asks for the SocialReins MCP address: leave the default for Cloud or enter your own <C>BRAIN_URL/mcp</C> for a self-hosted install. Claude Code then signs in through the browser.
       </p>
       <p>
-        The fixed-address package in <C>plugins/claude-directory/</C> is submitted to the Claude plugin directory and waiting on Anthropic&apos;s security scan and review. It uses <C>https://brain.socialreins.com/mcp</C> because the directory does not accept a variable MCP URL from an unverified organization. Validation passed all 7 checks.
+        The fixed-address package in <C>plugins/claude-directory/</C> is live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps. It uses <C>https://brain.socialreins.com/mcp</C> because the directory does not accept a variable MCP URL from an unverified organization. A separate MCP connector listing has not been submitted yet.
       </p>
       <h2>ChatGPT and Codex (OpenAI)</h2>
       <p>
@@ -281,7 +281,7 @@ export function PluginsDocs() {
       </p>
       <Code>{`codex plugin marketplace add socialreins/socialreins`}</Code>
       <p>
-        In ChatGPT, add a custom connector with <C>https://brain.socialreins.com/mcp</C> to connect today. The public ChatGPT directory draft was uploaded to the OpenAI plugin portal on 2026-12-18 with version 0.5.0, its five positive and three negative test cases, and its listing metadata. The brain serves the domain challenge at <C>https://brain.socialreins.com/.well-known/openai-apps-challenge</C>. Submitting for review still needs a reviewer demo account with sample data, a demo recording and OpenAI review.
+        In ChatGPT, add a custom connector with <C>https://brain.socialreins.com/mcp</C> to connect today. The public ChatGPT directory draft was uploaded to the OpenAI plugin portal on 2026-12-18 with version 0.5.0, its five positive and three negative test cases, and its listing metadata. OpenAI domain verification for brain.socialreins.com passed on 2026-12-18 through the challenge served at <C>https://brain.socialreins.com/.well-known/openai-apps-challenge</C>. Submitting for review still needs a reviewer demo account with sample data, a demo recording and OpenAI review.
       </p>
       <h2>Grok Build and Grok bots</h2>
       <p>
@@ -320,7 +320,7 @@ export function PluginsDocs() {
       </ul>
       <h2>What is published and what waits</h2>
       <ul>
-        <li>Claude Code plugin: available from this repository now; the Claude plugin directory submission was sent on 2026-12-18 and is waiting on Anthropic&apos;s security scan and review.</li>
+        <li>Claude Code plugin: live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps, and available from this repository now.</li>
         <li>Gemini CLI extension: installable from this repository now; gallery discovery waits on the daily crawl.</li>
         <li>Grok Build plugin and bot connector: files are ready in this repository; a Marketplace publisher application was submitted on 2026-12-18 and review is pending.</li>
         <li>OpenAI ChatGPT and Codex plugin: a directory draft is uploaded; submission waits on a reviewer demo account with sample data, a demo recording and OpenAI review.</li>
