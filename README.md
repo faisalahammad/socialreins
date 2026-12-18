@@ -6,7 +6,6 @@
   <p>
     <a href="https://socialreins.com">Website</a> ·
     <a href="https://socialreins.com/docs">Docs</a> ·
-    <a href="#deploy-to-railway">Deploy</a> ·
     <a href="#self-host">Self-host</a> ·
     <a href="CONTRIBUTING.md">Contributing</a>
   </p>
@@ -16,16 +15,6 @@
     </a>
   </p>
 </div>
-
-## Deploy to Railway
-
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins)
-
-One click starts Postgres, brain (the API) and web from the release images and asks for your email. The sign-in link is in the `brain` service's deploy log.
-
-Web is the only public address and passes brain's paths on over Railway's private network, so sign-in works on the default Railway address. A custom domain is optional. Railway domains are routing changes and do not update service variables, so set `BRAIN_URL` and `WEB_URL` on brain, and `BRAIN_URL` on web, to the custom address and restart brain. Brain puts `BRAIN_URL` in emailed sign-in links and `WEB_URL` in the redirect after sign-in. Do this before you remove the default address: a stale `BRAIN_URL` keeps sending new links to a host you deleted.
-
-<!-- Add more hosting badges in a row here as templates become available. -->
 
 ## Run it in 5 minutes
 
@@ -50,7 +39,7 @@ You are in, as admin of your own server. Two things are left before it is useful
 
 Then connect an account from Accounts and write your first post. Stop and delete everything, data included: `docker compose down -v`.
 
-Prefer a hosted deploy? [Deploy to Railway](#deploy-to-railway) starts the same three services from the release images. The [Self-host](#self-host) section below covers a public address with HTTPS, upgrades and backups, and the full guide is in the [docs](https://socialreins.com/docs/self-hosted).
+Prefer a hosted deploy? [Deploy](#deploy) starts the same three services from the release images. The [Self-host](#self-host) section below covers a public address with HTTPS, upgrades and backups, and the full guide is in the [docs](https://socialreins.com/docs/self-hosted).
 
 ## What it does today
 
@@ -72,7 +61,7 @@ Update both together with `git pull && git submodule update --init`: that moves 
 
 SocialReins runs as three containers: Postgres, brain (the API) and web. You need Docker with Compose. Images: `ghcr.io/socialreins/brain` and `ghcr.io/socialreins/web`, for `linux/amd64` and `linux/arm64`.
 
-For a one-click hosted deployment instead, see [Deploy to Railway](#deploy-to-railway).
+For a hosted deployment instead, see [Deploy](#deploy).
 
 ### Quick start
 
@@ -229,6 +218,19 @@ npm run build && npm run test:e2e                  # Playwright against the prod
 - **`SOCIALREINS_EDITION`** (optional, `cloud` or `self-hosted`): overrides how the install chooses its edition. Normally any hostname other than `socialreins.com` is self-hosted: `/` redirects to sign-in and the Cloud marketing pages answer 404. Set `cloud` only for website work on localhost or a preview deploy.
 
 Every response carries `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`): browsers ignore it over plain http, and once they see it over https they use https for that hostname, on every port, for a year.
+
+## Deploy
+
+Hosted deployment options for the same three services from the release images. More than one badge can sit here as templates become available.
+
+<p>
+  <a href="https://railway.com/new/template/socialreins"><img src="https://railway.com/button.svg" alt="Deploy on Railway" height="32"></a>
+  <!-- Add more hosting badges in a row here as templates become available. -->
+</p>
+
+**Railway:** one click starts Postgres, brain (the API) and web from the release images and asks for your email. The sign-in link is in the `brain` service's deploy log.
+
+Web is the only public address and passes brain's paths on over Railway's private network, so sign-in works on the default Railway address. A custom domain is optional. Railway domains are routing changes and do not update service variables, so set `BRAIN_URL` and `WEB_URL` on brain, and `BRAIN_URL` on web, to the custom address and restart brain. Brain puts `BRAIN_URL` in emailed sign-in links and `WEB_URL` in the redirect after sign-in. Do this before you remove the default address: a stale `BRAIN_URL` keeps sending new links to a host you deleted.
 
 ## Sponsor
 

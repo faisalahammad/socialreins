@@ -222,13 +222,14 @@ test("the header centres the menus, with the logo and star on the left and Sign 
   await expect(nav.getByRole("link", { name: /^Docs/ })).toBeHidden();
 });
 
-test("the header has Pricing as a link, and Docs and Contact inside the More menu", async ({ page }) => {
+test("the header has Pricing as a link, and Docs, App status and Contact inside the More menu", async ({ page }) => {
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Site" });
   await expect(nav.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
   await nav.locator("summary", { hasText: "More" }).click();
   await expect(nav.getByRole("link", { name: /^Docs/ })).toHaveAttribute("href", "/docs");
+  await expect(nav.getByRole("link", { name: /^App status/ })).toHaveAttribute("href", "/app-status");
   await expect(nav.getByRole("link", { name: /^Contact/ })).toHaveAttribute("href", "/contact");
   // A choice closes the menu.
   await nav.getByRole("link", { name: /^Contact/ }).click();
@@ -282,7 +283,7 @@ test("on a phone the header is the mark, GitHub, Get started and a menu button t
     await header.getByLabel("Menu").click();
     const pages = page.getByRole("navigation", { name: "Pages" });
     await expect(pages).toBeVisible();
-    for (const [name, href] of [["Pricing", "/pricing"], ["Docs", "/docs"], ["Contact", "/contact"], ["Sign in", "/login"]]) {
+    for (const [name, href] of [["Pricing", "/pricing"], ["Docs", "/docs"], ["App status", "/app-status"], ["Contact", "/contact"], ["Sign in", "/login"]]) {
       await expect(pages.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
     }
     // Features and Social media open in place.

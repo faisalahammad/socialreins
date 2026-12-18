@@ -34,6 +34,7 @@ function PhoneItems() {
       </PhoneGroup>
       <PhoneLink href="/pricing">Pricing</PhoneLink>
       <PhoneLink href="/docs">Docs</PhoneLink>
+      <PhoneLink href="/app-status">App status</PhoneLink>
       <PhoneLink href="/contact">Contact</PhoneLink>
     </>
   );

@@ -3,6 +3,7 @@ import { Menu } from "@/components/menu";
 
 const items = [
   { href: "/docs", name: "Docs", short: "Guides, self-hosting and the API" },
+  { href: "/app-status", name: "App status", short: "What each network has approved" },
   { href: "/contact", name: "Contact", short: "Ask us anything" },
 ];
 
