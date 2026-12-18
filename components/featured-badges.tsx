@@ -2,7 +2,7 @@ import { type Badge, FeaturedBadgeLink } from "@/components/featured-badge-link"
 
 // Directory badges the listings ask for, hotlinked so each site can verify them. Keep the img src and href as the directory gave them.
 // A badge whose image the directory refuses to serve to other sites hides itself (featured-badge-link.tsx).
-const badges: Badge[] = [
+export const badges: Badge[] = [
   { href: "https://twelve.tools", src: "https://twelve.tools/badge0-white.svg", alt: "Featured on Twelve Tools", w: 148, h: 40 },
   {
     href: "https://startupfa.me/s/socialreins?utm_source=socialreins.com",

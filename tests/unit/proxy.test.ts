@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { badges } from "@/components/featured-badges";
 import { permissionsPolicy } from "@/lib/security";
 import { forgetWalls } from "@/lib/wall-address";
 import { proxy } from "@/proxy";
@@ -40,6 +41,12 @@ describe("proxy CSP", () => {
     expect(res.headers.get("location")).toBe("http://localhost:3000/connections?connected=x");
     for (const key of ["Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy", "Strict-Transport-Security"]) expect(res.headers.get(key), key).toBeTruthy();
     expect(res.headers.get("Content-Security-Policy")).toMatch(/frame-ancestors 'none'/);
+  });
+
+  it("allows every footer directory badge image host in img-src", async () => {
+    const csp = (await run()).headers.get("Content-Security-Policy")!;
+    const img = csp.split("; ").find((d) => d.startsWith("img-src "))!;
+    for (const badge of badges) expect(img, badge.src).toContain(new URL(badge.src).origin);
   });
 
   it("turns off the features the app does not use and keeps passkeys and the clipboard", async () => {

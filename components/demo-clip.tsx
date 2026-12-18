@@ -3,7 +3,7 @@
 // One screen recording of Comments and the Inbox, shown on the landing page and on /features/inboxes.
 // The clip is made by tests/demo/record.mjs and trimmed by tests/demo/clip.sh; the poster is a still
 // from it, so the box is never empty and the page does not move when the browser loads the video.
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 
 const MP4 = "/demo/comments-inbox.mp4";
 const WEBM = "/demo/comments-inbox.webm";
@@ -19,15 +19,8 @@ const points = [
 
 export function DemoClip({ heading }: { heading: string }) {
   const id = useId();
-  // A person who asked for less motion gets the poster and the controls, and nothing loads until they press play.
-  const [still, setStill] = useState(false);
-  useEffect(() => {
-    const query = matchMedia("(prefers-reduced-motion: reduce)");
-    const read = () => setStill(query.matches);
-    read();
-    query.addEventListener("change", read);
-    return () => query.removeEventListener("change", read);
-  }, []);
+  // The poster fills the box at once and the clip is fetched only when play is pressed: no metadata request on load,
+  // so a browser cannot report a cancelled media request as failed.
 
   return (
     <section aria-labelledby={`${id}-title`} className="grid gap-6 rounded-3xl border border-ink/10 bg-paper p-4 sm:p-6 md:grid-cols-[1.9fr_1fr] md:items-center md:gap-8 md:p-8">
@@ -40,7 +33,7 @@ export function DemoClip({ heading }: { heading: string }) {
             controls
             muted
             playsInline
-            preload={still ? "none" : "metadata"}
+            preload="none"
             poster={POSTER}
             aria-label="A screen recording of SocialReins: Comments and the Inbox"
             aria-describedby={`${id}-points`}

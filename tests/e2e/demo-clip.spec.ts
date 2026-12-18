@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // The demo clip sits on the landing page and on /features/inboxes: one video element with a still of
 // its own, controls, no autoplay, and the same four lines beside it so the section reads without watching.
+// The clip is not fetched on load (preload="none"), so opening the page requests neither video file.
 const where = [
   { path: "/", name: "the landing page" },
   { path: "/features/inboxes", name: "the Inboxes feature page" },
@@ -16,7 +17,7 @@ for (const page of where) {
     // A still from the clip is the poster, so the box is filled before any video is fetched.
     await expect(video).toHaveAttribute("poster", "/demo/comments-inbox-poster.jpg");
     await expect(video).toHaveAttribute("controls", "");
-    await expect(video).toHaveAttribute("preload", "metadata");
+    await expect(video).toHaveAttribute("preload", "none");
     await expect(video).toHaveAttribute("playsinline", "");
     expect(await video.evaluate((v) => (v as HTMLVideoElement).autoplay)).toBe(false);
     expect(await video.evaluate((v) => (v as HTMLVideoElement).muted)).toBe(true);
@@ -62,4 +63,15 @@ test("reduced motion shows the poster and the controls, and fetches no video unt
   await expect(video).toHaveAttribute("poster", "/demo/comments-inbox-poster.jpg");
   await expect(video).toHaveAttribute("controls", "");
   await expect(video.locator('source[type="video/mp4"]')).toHaveAttribute("src", "/demo/comments-inbox.mp4");
+});
+
+test("the video files are not fetched until the clip is played", async ({ page }) => {
+  const clips: string[] = [];
+  page.on("request", (r) => {
+    if (/\/demo\/comments-inbox\.(webm|mp4)$/.test(new URL(r.url()).pathname)) clips.push(new URL(r.url()).pathname);
+  });
+  await page.goto("/");
+  await page.locator("video").waitFor();
+  await page.waitForTimeout(500);
+  expect(clips).toEqual([]);
 });
