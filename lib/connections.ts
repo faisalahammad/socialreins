@@ -116,10 +116,16 @@ export const pickMeta = (facebook: string[], instagram: string[]) =>
 export const cancelMetaPick = () => api("/v1/connections/meta/pick", "DELETE");
 
 // brain checks the session and the role, and connects to the team this tab is on (a page
-// navigation cannot send the X-Team header, so the code rides in the query).
-export const connectUrl = (platform: string) => {
+// navigation cannot send the X-Team header, so the code rides in the query). `inbox` asks X for
+// the inbox scopes too: used on reconnect, so a reply error never replaces the account's DMs,
+// likes and hiding with a publishing-only grant.
+export const connectUrl = (platform: string, inbox = false) => {
   const team = getTabTeam();
-  return `${apiUrl}/connections/${encodeURIComponent(providerKey(platform))}/redirect${team ? `?team=${encodeURIComponent(team)}` : ""}`;
+  const q = new URLSearchParams();
+  if (team) q.set("team", team);
+  if (inbox && providerKey(platform) === "x") q.set("inbox", "1");
+  const query = q.toString();
+  return `${apiUrl}/connections/${encodeURIComponent(providerKey(platform))}/redirect${query ? `?${query}` : ""}`;
 };
 
 // Mastodon's connect starts with the server the person types (`mastodon.social`, a profile link or `@name@mastodon.social`); brain

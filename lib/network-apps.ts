@@ -265,7 +265,7 @@ export const networkApps: NetworkApp[] = [
       "Open the X developer console, sign in, accept the Developer Agreement and describe your use.",
       "Create an app: a name, a description and the use case. If the console asks you to create a project first, do that.",
       "Open the app's User authentication settings and choose Set up.",
-      "Choose OAuth 2.0. For the type choose Web App, Automated App or Bot: these are confidential clients, and they get a client secret. For the permissions choose Read, write and Direct message.",
+      "Choose OAuth 2.0. For the type choose Web App, Automated App or Bot: these are confidential clients, and they get a Client ID and Client Secret. New OAuth 2.0 apps have no permission menu: SocialReins asks for the scopes below when you connect, and a person may untick the inbox four and still publish.",
       "Add the redirect address below as the callback URI, and any address you own as the website URL. X compares the callback exactly.",
       "Open Keys and tokens. Copy the OAuth 2.0 Client ID and Client Secret. X shows the secret once, so store it at once. These are not the API Key and Secret.",
       "Buy credits in the console and set a spending limit.",
@@ -273,16 +273,16 @@ export const networkApps: NetworkApp[] = [
     ],
     redirect: [{ path: "/connect/x/callback", use: "User authentication settings, Callback URI" }],
     webhooks: [],
-    scopes: ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write", "dm.read", "dm.write", "like.write", "tweet.moderate.write"],
+    scopes: ["tweet.read", "tweet.write", "users.read", "offline.access", "media", "dm.read", "dm.write", "like.write", "tweet.moderate.write"],
     env: ["X_CLIENT_ID", "X_CLIENT_SECRET"],
     time:
       "Setup is the steps above and takes no waiting: X does not review apps. What it costs depends on how much you post and read. When the credits run out X refuses the calls, and SocialReins says the app is out of credits.",
     modes: [
       "There is no test mode and no approval to wait for. The app works for any account that connects, as soon as it has credits.",
-      "The last four scopes are for the inbox (direct messages, likes, hiding a reply). A person may untick them when X asks, and still publish. An account connected without them is asked to reconnect once before it can read DMs, like and hide.",
+      "The last four scopes are for the inbox (direct messages, likes, hiding a reply). A person may untick them when X asks, and still publish. An account connected without them is asked to reconnect once before it can read DMs, like and hide. Reconnecting from the reply screens asks for all of them again.",
       "The inbox is off for each account until a team turns it on and sets its monthly budget, because X bills every post, user and message it returns.",
       "X limits calls. Its documentation lists 100 posts per 15 minutes for each user and 10,000 posts a day for each app, and 15 direct messages per 15 minutes for each user.",
-      "X's pages say the Read, write and Direct message setting applies to the older OAuth 1.0a keys, and that for OAuth 2.0 the permissions you ask for decide the access. We still set it, as brain's card says, and could not confirm that this is required.",
+      "X's permission menus are OAuth 1.0a only and are disabled for newly created apps, with OAuth 1.0a retiring on 31 March 2027. SocialReins uses OAuth 2.0 Authorization Code with PKCE and asks for scopes at connect. X replaced the media.write scope with media; tokens granted the old alias keep working.",
     ],
     prepare: [],
     mistakes: [

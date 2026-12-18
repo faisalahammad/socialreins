@@ -476,7 +476,7 @@ test("a connected X account shows its name and handle, and asks for a reconnect 
   await expect(page.getByText(/X, @ann_lee\. Connected /)).toBeVisible();
   await openSettings(page, "Bob");
   await expect(page.getByText("Reconnect needed.")).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Reconnect Bob" })).toHaveAttribute("href", "http://localhost:8080/connections/x/redirect?team=acme22");
+  await expect(page.getByRole("link", { name: "Reconnect Bob" })).toHaveAttribute("href", "http://localhost:8080/connections/x/redirect?team=acme22&inbox=1");
 });
 
 test("an account that ends soon or needs a reconnect shows a badge and a Reconnect button", async ({ page }) => {

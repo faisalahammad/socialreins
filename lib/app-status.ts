@@ -139,13 +139,13 @@ export const appStatus: AppStatusEntry[] = [
       {
         name: "Comments",
         state: "built",
-        note: "Mentions and replies are built and off by default. They have not been tried on real X yet: the app needs the Read, write and Direct message permission and credits first.",
+        note: "Mentions and replies are built and off by default. They have not been tried on real X yet: the app needs credits first and an account connected with the inbox scopes.",
       },
       { name: "Messages (DMs)", state: "built", note: "Built behind the same switch and the same wait." },
       { name: "Likes and reactions", state: "built", note: "Liking and hiding a reply is built behind the same switch and the same wait." },
     ],
-    waitingFor: "Nothing from X. On our side, the app's permission still has to be set to Read, write and Direct message and credits added, before the inbox can be tried live.",
-    checked: "2026-12-10",
+    waitingFor: "Nothing from X. On our side, credits and a live pass with an account that allowed the inbox scopes are still to do before the inbox can be tried live.",
+    checked: "2026-12-18",
   },
   {
     slug: "tiktok",

@@ -7,8 +7,8 @@ import { connectUrl } from "@/lib/connections";
 import type { Item } from "@/lib/inbox";
 import { everyText, getXInbox, isRefusal, POLL_CHOICES, resumeXInbox, setXInbox, usd, xAction, xMessages, type XAction, type XInbox } from "@/lib/x-inbox";
 
-// Connecting X again, asking for the inbox's permissions too (the plain connect leaves them out, so an X app that does not allow DMs still connects).
-const inboxConnect = () => `${connectUrl("x")}${connectUrl("x").includes("?") ? "&" : "?"}inbox=1`;
+// Connecting X again, asking for the inbox's scopes too (the plain connect leaves them out, so an X app that does not allow DMs still connects).
+const inboxConnect = () => connectUrl("x", true);
 const said = (r: unknown): ReactNode => (isRefusal(r) ? (r.message ?? xMessages[r.code] ?? "X refused it.") : problemText(r as never));
 
 // An X account's inbox settings, inside its settings dialog. Off by default: X bills every post, user and DM it returns,

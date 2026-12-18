@@ -114,6 +114,9 @@ describe("provider state", () => {
     expect(connectUrl("linkedin")).toBe(`${apiUrl}/connections/linkedin/redirect`);
     expect(connectUrl("youtube")).toBe(`${apiUrl}/connections/youtube/redirect`);
     expect(connectUrl("x")).toBe(`${apiUrl}/connections/x/redirect`);
+    // Reconnecting X from a reply or Accounts asks for the inbox scopes too, so DMs, likes and hiding keep working.
+    expect(connectUrl("x", true)).toBe(`${apiUrl}/connections/x/redirect?inbox=1`);
+    expect(connectUrl("threads", true)).toBe(`${apiUrl}/connections/threads/redirect`);
     expect(connectUrl("tiktok")).toBe(`${apiUrl}/connections/tiktok/redirect`);
     expect(connectUrl("pinterest")).toBe(`${apiUrl}/connections/pinterest/redirect`);
   });

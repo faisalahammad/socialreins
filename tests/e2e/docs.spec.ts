@@ -145,7 +145,9 @@ test("the Network apps guide lists every network with its redirect address and k
   }
   // What the network's own console must be set to, and what the first-time reader would otherwise get wrong.
   const x = article.locator("section").filter({ has: page.getByRole("heading", { name: "X", level: 2, exact: true }) });
-  await expect(x).toContainText("For the permissions choose Read, write and Direct message");
+  await expect(x).toContainText("Choose OAuth 2.0");
+  await expect(x).toContainText("New OAuth 2.0 apps have no permission menu");
+  await expect(x).toContainText("media");
   const meta = article.locator("section").filter({ has: page.getByRole("heading", { name: "Facebook and Instagram", level: 2, exact: true }) });
   await expect(meta).toContainText("press Generate beside Webhook verify token");
   await expect(meta).toContainText("Skipping the webhook. Publishing works, but comments and messages never reach the Inbox");

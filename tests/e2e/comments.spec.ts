@@ -1538,6 +1538,25 @@ test("an account that needs reconnecting is one banner above the filters, a shor
   await expect(page.getByText("Reconnect to reply")).toHaveCount(0);
 });
 
+test("reconnecting X from the reply banner asks for the inbox scopes", { tag: "@cross-browser" }, async ({ page, context, baseURL }) => {
+  const x = { ...account("x1", "x", "Harun R.", ["sA", "sB"]), status: "reconnect" };
+  await brain(page, { accounts: [...accounts, x] as unknown as typeof accounts });
+  let asked = "";
+  await context.route("**/connections/x/redirect*", (route) => {
+    asked = route.request().url();
+    // A page that moves on, as WebKit takes no fulfilled redirect.
+    return route.fulfill({ contentType: "text/html", body: `<script>location.replace(${JSON.stringify(new URL("/connections?connected=x", baseURL).href)})</script>` });
+  });
+  await page.goto("/comments");
+  const banner = page.getByRole("status").filter({ hasText: "Harun R." });
+  await expect(banner).toContainText("Reconnect to reply");
+  const popup = page.waitForEvent("popup");
+  await banner.getByRole("button", { name: "Reconnect Harun R." }).click();
+  await popup;
+  await expect.poll(() => asked).toContain("/connections/x/redirect");
+  expect(asked).toContain("inbox=1");
+});
+
 test("a member sees the reconnect banner without a button, and says who can", { tag: "@cross-browser" }, async ({ page }) => {
   await brain(page, { role: "member", accounts: accounts.map((a) => (a.id === "bsky1" ? { ...a, status: "reconnect" } : a)) as unknown as typeof accounts });
   await page.goto("/comments");

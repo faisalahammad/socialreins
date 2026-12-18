@@ -53,11 +53,15 @@ describe("where a network's keys go", () => {
 });
 
 describe("the Network apps guide", () => {
-  it("asks for the X permission the inbox needs, as the app status page says", () => {
-    expect(app("x")).toContain("choose Read, write and Direct message");
-    expect(app("x")).not.toContain("permissions Read and write");
-    const x = appStatus.find((n) => n.name === "X");
-    expect(JSON.stringify(x)).toContain("Read, write and Direct message");
+  it("asks for X's OAuth 2.0 scopes, including media, and does not send a new app to an OAuth 1.0a permission menu", () => {
+    const x = app("x");
+    expect(x).toContain("Choose OAuth 2.0");
+    expect(x).toContain('"media"');
+    expect(x).not.toContain('"media.write"');
+    expect(x).not.toContain("permissions choose Read, write and Direct message");
+    const status = appStatus.find((n) => n.name === "X");
+    expect(JSON.stringify(status)).toContain("inbox scopes");
+    expect(JSON.stringify(status)).not.toContain("Read, write and Direct message");
   });
 
   it("does not call the Meta verify token optional, and says where it goes", () => {

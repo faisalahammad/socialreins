@@ -108,7 +108,7 @@ export function NetworkAccount({ connection: c }: { connection: Connection }) {
 // How to sign the account in again: its network's sign-in page, the bot token form for Telegram, or Connections for the rest.
 export function ReconnectAction({ connection: c }: { connection: Connection }) {
   return oauthProviders.has(c.provider) ? (
-    <a href={connectUrl(c.provider)} className="btn btn-secondary btn-sm">
+    <a href={connectUrl(c.provider, c.provider === "x")} className="btn btn-secondary btn-sm">
       Reconnect {accountName(c)}
     </a>
   ) : c.provider === "mastodon" ? (
@@ -812,7 +812,7 @@ function AccountSettings({
         {!canManage ? (
           (state || c.replies_denied) && <p className="text-sm text-ink-soft">Ask a team owner or admin to reconnect it.</p>
         ) : oauth ? (
-          <a href={connectUrl(c.provider)} className={`btn btn-sm justify-self-start ${state || c.replies_denied ? "btn-primary" : "btn-secondary"}`}>
+          <a href={connectUrl(c.provider, c.provider === "x")} className={`btn btn-sm justify-self-start ${state || c.replies_denied ? "btn-primary" : "btn-secondary"}`}>
             Reconnect {name}
           </a>
         ) : c.provider === "mastodon" ? (
