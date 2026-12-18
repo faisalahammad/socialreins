@@ -231,7 +231,7 @@ export const groups: Group[] = [
   {
     id: "publish",
     name: "Publish",
-    summary: "One post to nine networks, with a separate caption and media for each, a first comment, threads and carousels. Take it down everywhere in one step.",
+    summary: "One post to nine networks, with a separate caption and media for each, a first comment, threads and carousels. Take it down everywhere in one step, except TikTok.",
     href: "/socials",
     items: [
       { name: "Nine networks", text: "Post to Facebook Pages, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube and Pinterest from one place." },
@@ -240,7 +240,7 @@ export const groups: Group[] = [
       { name: "Threads", text: "Write a chain of follow-up posts for Bluesky, Threads and X." },
       { name: "Carousels", text: "Post several photos and videos as one post to swipe through on Instagram and Threads." },
       { name: "Public post pages", text: "Give a post its own public page with its text, its media and a link to each live post." },
-      { name: "Take down everywhere", text: "Take a published post down from every network it went out on, in one step." },
+      { name: "Take down everywhere", text: "Take a published post down from every network it went out on, in one step. TikTok has no delete through an app, so that copy is removed in the TikTok app." },
     ],
   },
   {

@@ -31,7 +31,7 @@ const us = {
   analytics: "Likes, comments, shares and views for each post on Bluesky, Facebook, Instagram and YouTube. No reach, audience or follower reports yet.",
   ai: "No built-in AI writer. Your own AI agents can post through the API or MCP server.",
   team: "Teams with owner, admin and member roles. A member's posts can need approval from an owner or admin.",
-  takeDown: "Yes. A published post comes down from every network in one step.",
+  takeDown: "Yes. A published post comes down from every network in one step, except TikTok, which has no delete through an app.",
   posts: "First comment, threads, carousels, a separate caption and media for each network, and a public page for each post.",
   queue: "A posting queue with weekly time slots, a calendar where you move a post to another day, duplicating a post, and bulk upload from a CSV file.",
   recurring: "Recurring posts (daily, weekly or monthly). RSS and Atom feeds turn new items into drafts, queued posts or posts.",
@@ -89,7 +89,7 @@ export const rivals: Rival[] = [
       { topic: "Take a published post down", us: us.takeDown, them: "Its API deletes a post. Removing it from the network is not mentioned." },
     ],
     pickThem: ["You post to Telegram, Mastodon or Google Business Profile.", "You want deeper analytics and AI writing in the same tool.", "You want a free hosted plan today."],
-    pickUs: ["You want open source that you can run yourself.", "You want DMs in your inbox, with keyword automations and flows (on Bluesky today).", "You want to pull a published post back from every network at once."],
+    pickUs: ["You want open source that you can run yourself.", "You want DMs in your inbox, with keyword automations and flows (on Bluesky today).", "You want to pull a published post back from every network at once, except TikTok."],
     sources: ["https://postsyncer.com", "https://postsyncer.com/pricing", "https://postsyncer.com/social-media-api", "https://postsyncer.com/comparison/postiz"],
   },
   {
@@ -137,7 +137,7 @@ export const rivals: Rival[] = [
       { topic: "Take a published post down", us: us.takeDown, them: "No. Its help says it cannot delete a post once it is published through Buffer." },
     ],
     pickThem: ["You want a free hosted plan today.", "You post to Mastodon or Google Business Profile.", "You want deeper analytics and an AI assistant."],
-    pickUs: ["You want open source that you can run yourself.", "You want DMs in your inbox, with keyword automations and flows (on Bluesky today).", "You want to pull a published post back from every network at once."],
+    pickUs: ["You want open source that you can run yourself.", "You want DMs in your inbox, with keyword automations and flows (on Bluesky today).", "You want to pull a published post back from every network at once, except TikTok."],
     sources: ["https://buffer.com/pricing", "https://developers.buffer.com/guides/integrations/mcp.md", "https://developers.buffer.com/guides/efficient-api-usage.html", "https://support.buffer.com/article/921-engaging-with-community-comments-in-buffer", "https://support.buffer.com/article/642-scheduling-posts"],
   },
   {
@@ -210,7 +210,7 @@ export const rivals: Rival[] = [
       { topic: "Take a published post down", us: us.takeDown, them: "Delete exists. Whether it removes the live post from the network is not stated." },
     ],
     pickThem: ["You post to many more networks, such as Reddit or Mastodon.", "You want deeper analytics and AI generation built in.", "You want a cloud plan you can pay for today."],
-    pickUs: ["You want an inbox with keyword automations and flows (on Bluesky today).", "You want to pull a published post back from every network at once.", "You want one caption per network and sets for each brand or language."],
+    pickUs: ["You want an inbox with keyword automations and flows (on Bluesky today).", "You want to pull a published post back from every network at once, except TikTok.", "You want one caption per network and sets for each brand or language."],
     sources: ["https://postiz.com/", "https://postiz.com/pricing", "https://github.com/gitroomhq/postiz-app", "https://docs.postiz.com/public-api/introduction", "https://docs.postiz.com/general/platforms/overview.md"],
   },
   {
@@ -260,7 +260,7 @@ export const rivals: Rival[] = [
       { topic: "Take a published post down", us: us.takeDown, them: "Its site does not say that it removes a published post from the network. A post can expire inside SocialBee." },
     ],
     pickThem: ["You post to Google Business Profile.", "You want to recycle evergreen posts by category.", "You want deeper analytics and AI writing in the same tool."],
-    pickUs: ["You want open source that you can run yourself.", "You want to pull a published post back from every network at once.", "You want keyword automations and flows (on Bluesky today)."],
+    pickUs: ["You want open source that you can run yourself.", "You want to pull a published post back from every network at once, except TikTok.", "You want keyword automations and flows (on Bluesky today)."],
     sources: ["https://socialbee.com/pricing/", "https://socialbee.com/features/", "https://socialbee.com/integrations/", "https://changelog.socialbee.com/linkedin-carousels-now-available-in-socialbee-326326"],
   },
   {
@@ -285,7 +285,7 @@ export const rivals: Rival[] = [
       { topic: "Take a published post down", us: us.takeDown, them: "No. Its help says a published post has to be deleted on the social network." },
     ],
     pickThem: ["Analytics and competitor tracking are the main thing you need.", "You want a free hosted plan today.", "You want Instagram or TikTok automations today."],
-    pickUs: ["You want open source that you can run yourself.", "You want Bluesky comments and DMs in your inbox, with automations.", "You want to pull a published post back from every network at once."],
+    pickUs: ["You want open source that you can run yourself.", "You want Bluesky comments and DMs in your inbox, with automations.", "You want to pull a published post back from every network at once, except TikTok."],
     sources: ["https://metricool.com/pricing/", "https://help.metricool.com/scheduling-and-posting-options-by-social-network-cwmb3", "https://help.metricool.com/en/article/content-planning-full-guide-faqs-cs7alr/", "https://help.metricool.com/en/article/inbox-manager-how-to-manage-messages-and-comments-from-metricool-18u2vcy/", "https://metricool.com/metricool-flows-dm-automation-tool/", "https://metricool.com/import-csv-for-scheduling/", "https://help.metricool.com/en/article/how-to-schedule-a-first-comment-on-your-posts-1m3wo19/"],
   },
   {
@@ -335,7 +335,7 @@ export const rivals: Rival[] = [
       ["Take a published post down", "No. Its API and MCP server delete scheduled or draft posts only; its docs say published posts cannot be deleted."],
     ]),
     pickThem: ["You post to Google Business Profile.", "You want a hosted plan you can start today, with a 7-day trial.", "You want analytics that include TikTok."],
-    pickUs: ["You want open source that you can run yourself.", "You want comments and DMs in one inbox, with keyword automations (on Bluesky today).", "You want to pull a published post back from every network at once."],
+    pickUs: ["You want open source that you can run yourself.", "You want comments and DMs in one inbox, with keyword automations (on Bluesky today).", "You want to pull a published post back from every network at once, except TikTok."],
     sources: ["https://www.post-bridge.com", "https://www.post-bridge.com/pricing", "https://www.post-bridge.com/social-media-scheduler", "https://www.post-bridge.com/best-social-media-scheduling-api", "https://www.post-bridge.com/postiz-alternative", "https://www.post-bridge.com/publer-alternative", "https://www.post-bridge.com/mcp", "https://www.post-bridge.com/mcp/docs", "https://api.post-bridge.com/openapi.json"],
   },
   {
@@ -410,7 +410,7 @@ export const rivals: Rival[] = [
       ["Take a published post down", "Not mentioned on its site. Its help centre could not be read."],
     ]),
     pickThem: ["You post to Google Business Profile.", "You want competitor reports, 2 years of history and AI writing in the same tool.", "You want an inbox with auto-replies on Facebook, Instagram and LinkedIn today."],
-    pickUs: ["You want open source that you can run yourself.", "You want a REST API and signed webhooks without an Enterprise plan.", "You want to pull a published post back from every network at once."],
+    pickUs: ["You want open source that you can run yourself.", "You want a REST API and signed webhooks without an Enterprise plan.", "You want to pull a published post back from every network at once, except TikTok."],
     sources: ["https://www.socialpilot.co/pricing", "https://www.socialpilot.co/features", "https://www.socialpilot.co/social-media-inbox", "https://www.socialpilot.co/social-media-publishing", "https://www.socialpilot.co/social-media-analytics", "https://www.socialpilot.co/features/ai-pilot", "https://www.socialpilot.co/integrations"],
   },
   {
@@ -485,7 +485,7 @@ export const rivals: Rival[] = [
       ["Take a published post down", "Its API can delete a draft in any status, including published. Whether that removes the post from the network is not stated."],
     ]),
     pickThem: ["You post to Mastodon or Substack Notes.", "You want an AI writing assistant built in.", "You want X tools such as auto-retweets, auto-plugs and auto-DMs."],
-    pickUs: ["You post to Facebook Pages, TikTok or YouTube.", "You want open source that you can run yourself.", "You want to pull a published post back from every network at once."],
+    pickUs: ["You post to Facebook Pages, TikTok or YouTube.", "You want open source that you can run yourself.", "You want to pull a published post back from every network at once, except TikTok."],
     sources: ["https://typefully.com", "https://typefully.com/docs/api.md", "https://typefully.com/changelog", "https://support.typefully.com", "https://support.typefully.com/en/articles/8728077-what-and-where-can-i-publish-with-typefully", "https://support.typefully.com/en/articles/9210135-scheduling-and-calendar", "https://support.typefully.com/en/articles/16213506-planned-posts", "https://support.typefully.com/en/articles/8717333-collaborating-in-teams", "https://support.typefully.com/en/articles/8718239-engagement-tools-for-x-twitter", "https://support.typefully.com/en/articles/8718257-auto-dm-campaigns", "https://support.typefully.com/en/articles/9882161-auto-plugs", "https://support.typefully.com/en/articles/9881981-auto-retweets-for-x-posts", "https://support.typefully.com/en/articles/8718148-analytics-page-metrics", "https://support.typefully.com/en/articles/8718287-typefully-api", "https://support.typefully.com/en/articles/14756434-writing-assistant", "https://support.typefully.com/en/articles/8717738-ai-quick-edits", "https://support.typefully.com/en/articles/11970191-create-and-schedule-linkedin-pdf-carousels", "https://support.typefully.com/en/articles/8717716-manage-billing-invoices", "https://support.typefully.com/en/articles/9531239-cancel-your-subscription"],
   },
   {
@@ -532,7 +532,7 @@ export const rivals: Rival[] = [
       ["Take a published post down", "Not mentioned on the pages we could read."],
     ]),
     pickThem: ["You want one API for video uploads to Reddit, Mastodon, Telegram or Discord as well.", "You want a free plan with API access to try an upload today.", "You are building a product and want a white-label publishing layer."],
-    pickUs: ["You want open source that you can run yourself, with no per-profile price.", "You want comments and DMs in one inbox, with keyword automations (on Bluesky today).", "You want to pull a published post back from every network at once."],
+    pickUs: ["You want open source that you can run yourself, with no per-profile price.", "You want comments and DMs in one inbox, with keyword automations (on Bluesky today).", "You want to pull a published post back from every network at once, except TikTok."],
     sources: ["https://www.upload-post.com/", "https://www.upload-post.com/pricing", "https://www.upload-post.com/social-media-scheduler/", "https://www.upload-post.com/pricing-comparison/", "https://www.upload-post.com/social-media-api/", "https://www.upload-post.com/platforms/"],
   },
   {

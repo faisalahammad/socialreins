@@ -26,8 +26,9 @@ export function ScheduleSeveral() {
       </p>
       <p>
         A post sent to several accounts in a set stays one post. Posts lists it once, the calendar draws it once,
-        analytics counts it once, and <strong>Take down all</strong> removes it from every network in one step. Accounts
-        on different networks can share a post; accounts in different sets cannot.
+        analytics counts it once, and <strong>Take down all</strong> removes it from every network in one step. TikTok is
+        the exception: it has no delete through another app, so that copy is deleted in the TikTok app. Accounts on
+        different networks can share a post; accounts in different sets cannot.
       </p>
 
       <h2>The flow, step by step</h2>
