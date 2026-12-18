@@ -75,7 +75,8 @@ export function ShortcutSettings() {
     <div className="grid gap-6">
       <p className="text-ink-soft">
         Change the single-key shortcuts here, or turn one off. They are saved in this browser, like the theme. Keys with Ctrl or Cmd,
-        and Enter, Escape, Space and the arrow keys, stay fixed. G starts a Go to shortcut, and 1 to 9 pick saved views in the Inbox.
+        and Enter, Escape, Space and the arrow keys, stay fixed. The Go to prefix starts a Go to shortcut, and 1 to 9 pick saved views
+        in the Inbox.
       </p>
       {problem && (
         <p role="alert" className="waitlist-error">

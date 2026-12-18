@@ -7,6 +7,7 @@ export type ShortcutRow = { keys: string; what: string };
 export type ShortcutGroup = { title: string; rows: ShortcutRow[] };
 
 export const shortcutActions = [
+  { id: "go-prefix", group: "Go to", label: "Go to prefix", fallback: "g" },
   { id: "go-home", group: "Go to", label: "Home", fallback: "h" },
   { id: "go-posts", group: "Go to", label: "Posts", fallback: "p" },
   { id: "go-calendar", group: "Go to", label: "Calendar", fallback: "d" },
@@ -40,7 +41,7 @@ export type ShortcutKeys = Record<ShortcutId, string | null>;
 
 export const defaultShortcuts = Object.fromEntries(shortcutActions.map((a) => [a.id, a.fallback])) as ShortcutKeys;
 
-// G, then a letter, goes to a page. The letters follow the page names where they can.
+// The Go to prefix (G by default), then a letter, goes to a page. The letters follow the page names where they can.
 export const GO_TO: { id: ShortcutId; key: string; href: string; what: string }[] = [
   { id: "go-home", key: "h", href: "/home", what: "Home" },
   { id: "go-posts", key: "p", href: "/posts", what: "Posts" },
@@ -58,12 +59,11 @@ export const GO_TO: { id: ShortcutId; key: string; href: string; what: string }[
 
 export const actionLabel = (id: ShortcutId): string => shortcutActions.find((a) => a.id === id)?.label ?? id;
 
-// A key is one printable character. G starts the Go to sequence and digits 1 to 9 pick saved views in the Inbox.
+// A key is one printable character, except digits 1 to 9 pick saved views in the Inbox. The Go to prefix and the
+// other keys are compared with each other by shortcutConflict.
 export function shortcutKeyProblem(key: string): string | null {
   if (key.length !== 1 || /\s/.test(key) || /[\x00-\x1f]/.test(key)) return "Use one letter or symbol.";
-  const lower = key.toLowerCase();
-  if (lower === "g") return "G starts a Go to shortcut. Choose another key.";
-  if (/[1-9]/.test(lower)) return "Keys 1 to 9 are kept for saved views.";
+  if (/[1-9]/.test(key)) return "Keys 1 to 9 are kept for saved views.";
   return null;
 }
 
@@ -102,23 +102,32 @@ const CONFLICT_GROUPS: ShortcutId[][] = [
   GO_IDS,
 ];
 
-// The action already using `key` on the same pages, if any, when `id` would take it.
+const ALL_IDS = shortcutActions.map((a) => a.id);
+// The action already using `key` on the same pages, if any, when `id` would take it. The Go to prefix is the first
+// key of every Go to sequence, so it has to differ from every other action; any other action also has to differ from it.
 export function shortcutConflict(id: ShortcutId, key: string, overrides: ShortcutOverrides = {}): ShortcutId | null {
   const keys = resolveShortcuts({ ...overrides, [id]: key });
   const wanted = normalizeShortcutKey(key);
+  const same = (other: ShortcutId) => {
+    const used = keys[other];
+    return used !== null && normalizeShortcutKey(used) === wanted;
+  };
+  if (id === "go-prefix") {
+    for (const other of ALL_IDS) if (other !== id && same(other)) return other;
+    return null;
+  }
+  if (same("go-prefix")) return "go-prefix";
   for (const group of CONFLICT_GROUPS) {
     if (!group.includes(id)) continue;
     for (const other of group) {
-      if (other === id) continue;
-      const used = keys[other];
-      if (used !== null && used.toLowerCase() === wanted) return other;
+      if (other !== id && same(other)) return other;
     }
   }
   return null;
 }
 
 export const shortcutSettingsGroups: { title: string; hint?: string; actions: ShortcutId[] }[] = [
-  { title: "Go to a page", hint: "Press G, then the key.", actions: GO_IDS },
+  { title: "Go to a page", hint: "The first shortcut is the prefix; press it, then a page key.", actions: ["go-prefix", ...GO_IDS] },
   { title: "Everywhere", actions: ["new-post", "help"] },
   {
     title: "Lists, Inbox and Comments",
@@ -129,9 +138,10 @@ export const shortcutSettingsGroups: { title: string; hint?: string; actions: Sh
 ];
 
 export function globalGroups(keys: ShortcutKeys = defaultShortcuts): ShortcutGroup[] {
-  const goRows = GO_TO.flatMap((g) => {
+  const prefix = keys["go-prefix"];
+  const goRows = prefix === null ? [] : GO_TO.flatMap((g) => {
     const key = keys[g.id];
-    return key === null ? [] : [{ keys: `G then ${shortcutKeyLabel(key)}`, what: g.what }];
+    return key === null ? [] : [{ keys: `${shortcutKeyLabel(prefix)} then ${shortcutKeyLabel(key)}`, what: g.what }];
   });
   const everywhere: ShortcutRow[] = [
     ...(keys["new-post"] === null ? [] : [{ keys: shortcutKeyLabel(keys["new-post"]), what: "Write a new post" }]),
@@ -174,8 +184,8 @@ export function actOnKey(e: KeyLike, armed: boolean, keys: ShortcutKeys = defaul
     const to = GO_TO.find((g) => keys[g.id] !== null && keys[g.id]!.toLowerCase() === key);
     return to ? { type: "go", href: to.href } : null;
   }
-  if (e.key === "g") return { type: "arm" };
   const hits = (id: ShortcutId) => keys[id] !== null && keys[id]!.toLowerCase() === key;
+  if (hits("go-prefix")) return { type: "arm" };
   if (hits("new-post")) return { type: "go", href: "/posts/new" };
   if (hits("help")) return { type: "help" };
   if (hits("next")) return { type: "step", by: 1 };

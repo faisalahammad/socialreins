@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { Icon } from "@/components/ui";
 import type { ShortcutGroup } from "@/lib/shortcuts";
 
-// "G then P", "J or K", "Ctrl or Cmd + K" as keycaps with the joining words between them as plain text, so the row still
+// "G then P" (the chosen prefix, then a page key), "J or K", "Ctrl or Cmd + K" as keycaps with the joining words between them as plain text, so the row still
 // reads (and is read aloud) as it is written. The Command key is shown as its symbol on a Mac and as Ctrl elsewhere.
 function Keys({ keys, mac }: { keys: string; mac: boolean }) {
   const text = keys.replace("Ctrl or Cmd", mac ? "⌘" : "Ctrl");
@@ -67,7 +67,7 @@ export function ShortcutsDialog({ groups, onClose }: { groups: ShortcutGroup[]; 
             <h2 id="shortcuts-title" className="font-display text-2xl font-extrabold tracking-tight">
               Keyboard shortcuts
             </h2>
-            <p className="text-sm text-ink-soft">Press G, then a letter, to jump to a page. Shortcuts wait while you type in a box.</p>
+            <p className="text-sm text-ink-soft">Press the Go to prefix, then a letter, to jump to a page. Change the prefix and keys in Profile. Shortcuts wait while you type in a box.</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Link href="/profile/shortcuts" onClick={onClose} className="text-sm font-bold underline decoration-2 underline-offset-4 hover:text-signal-deep">

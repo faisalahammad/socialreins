@@ -11,7 +11,7 @@ const none: Shortcuts = { show: () => {}, set: () => {}, keys: defaultShortcuts 
 const ShortcutsContext = createContext<Shortcuts>(none);
 
 // One keyboard help for the whole app: the keyboard button in the top bar and the ? key open it on every page. It lists
-// what the page registered (useShortcutGroups), then the keys that work everywhere. G then a letter goes to a page,
+// what the page registered (useShortcutGroups), then the keys that work everywhere. The Go to prefix, then a letter, goes to a page,
 // N writes a new post. It listens before the page does, so a page's own letters (the Inbox's A) never fire after a G.
 export function ShortcutsProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);

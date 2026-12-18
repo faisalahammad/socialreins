@@ -155,3 +155,28 @@ test("a person can change or turn off a shortcut in Profile, and the keys and he
   await page.keyboard.press("n");
   await expect(page).toHaveURL(/\/t\/acme22\/home$/);
 });
+
+test("the Go to prefix itself can be changed, and the help and keys follow", async ({ page }) => {
+  await brain(page);
+  await page.goto("/profile/shortcuts");
+  await page.getByRole("button", { name: "Change shortcut for Go to prefix" }).click();
+  await page.keyboard.press("q");
+  await expect(page.getByRole("status").filter({ hasText: "Go to prefix is now Q" })).toBeVisible();
+
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await button(page).click();
+  await expect(help(page).getByText("Q then P")).toBeVisible();
+  await expect(help(page).getByText("G then P")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // Q then P goes to Posts; G then P does nothing any more.
+  await page.keyboard.press("q");
+  await page.keyboard.press("p");
+  await expect(page).toHaveURL(/\/posts$/);
+  await page.goto("/t/acme22/home");
+  await expect(button(page)).toBeVisible();
+  await page.keyboard.press("g");
+  await page.keyboard.press("p");
+  await expect(page).toHaveURL(/\/t\/acme22\/home$/);
+});

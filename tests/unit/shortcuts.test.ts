@@ -96,7 +96,6 @@ describe("configurable single-key shortcuts", () => {
   });
 
   it("keeps the defaults when a stored override is not a usable single key", () => {
-    expect(resolveShortcuts({ "go-posts": "g" })["go-posts"]).toBe("p");
     expect(resolveShortcuts({ "go-posts": "1" })["go-posts"]).toBe("p");
     expect(resolveShortcuts({ "go-posts": " " })["go-posts"]).toBe("p");
     expect(resolveShortcuts({ "go-posts": "Q" })["go-posts"]).toBe("q");
@@ -108,10 +107,15 @@ describe("configurable single-key shortcuts", () => {
     expect(shortcutKeyProblem("q")).toBeNull();
     expect(shortcutKeyProblem("?")).toBeNull();
     expect(shortcutKeyProblem("0")).toBeNull();
-    for (const bad of ["g", "G", "1", "9", " ", "", "ab", "Enter"]) expect(shortcutKeyProblem(bad), bad).not.toBeNull();
+    expect(shortcutKeyProblem("g")).toBeNull();
+    for (const bad of ["1", "9", " ", "", "ab", "Enter"]) expect(shortcutKeyProblem(bad), bad).not.toBeNull();
   });
 
   it("finds keys that clash on the same pages and allows the ones that do not", () => {
+    expect(shortcutConflict("new-post", "g")).toBe("go-prefix");
+    expect(shortcutConflict("go-prefix", "p")).toBe("go-posts");
+    expect(shortcutConflict("go-prefix", "x")).toBeNull();
+    expect(shortcutConflict("new-post", "g", { "go-prefix": "q" })).toBeNull();
     expect(shortcutConflict("new-post", "e")).toBe("inbox-done");
     expect(shortcutConflict("inbox-done", "n")).toBe("new-post");
     expect(shortcutConflict("help", "e")).toBe("inbox-done");
@@ -138,6 +142,20 @@ describe("configurable single-key shortcuts", () => {
     expect(new Set(listed).size).toBe(listed.length);
     for (const id of listed) expect(actionLabel(id).length).toBeGreaterThan(0);
     expect(defaultShortcuts.next).toBe("j");
+  });
+
+  it("changes the Go to prefix and shows it in the help", () => {
+    const keys = resolveShortcuts({ "go-prefix": "q" });
+    expect(actOnKey(key("g"), false, keys)).toBeNull();
+    expect(actOnKey(key("q"), false, keys)).toEqual({ type: "arm" });
+    expect(actOnKey(key("p"), true, keys)).toEqual({ type: "go", href: "/posts" });
+    const rows = globalGroups(keys).flatMap((g) => g.rows.map((r) => r.keys));
+    expect(rows).toContain("Q then P");
+    expect(rows).not.toContain("G then P");
+    // The prefix can be turned off; then Go to is left out of the help.
+    const off = resolveShortcuts({ "go-prefix": null });
+    expect(actOnKey(key("g"), false, off)).toBeNull();
+    expect(globalGroups(off).some((g) => g.title === "Go to")).toBe(false);
   });
 
   it("rewrites list help when the keys change or turn off", () => {
