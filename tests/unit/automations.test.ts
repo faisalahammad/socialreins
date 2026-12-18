@@ -183,6 +183,7 @@ const full: Draft = {
   fallback: "Check your DMs",
   tags: [],
   also: [],
+  assign: null,
   hasLink: "any",
   sentiment: [],
   active: true,
@@ -474,12 +475,12 @@ describe("flows", () => {
       { type: "send_dm", text: "Hi {name}, see {page}" },
       { type: "reply_publicly", text: "Sent you a DM" },
     ]);
-    expect(toSimple(flow.steps)).toEqual({ dm: "Hi {name}, see {page}", publicReply: "Sent you a DM", aiDraft: "", tags: [], also: [], dropped: [] });
+    expect(toSimple(flow.steps)).toEqual({ dm: "Hi {name}, see {page}", publicReply: "Sent you a DM", aiDraft: "", tags: [], also: [], assign: null, dropped: [] });
     // The fallback has no place in a flow, a public reply none under a DM trigger, and an empty reply starts with one DM.
     expect(toFlow(full).dropped).toEqual(["the fallback reply"]);
     expect(stepsBody(toFlow({ ...one, trigger: "dm_received" }).steps)).toEqual([{ type: "send_dm", text: "Hi {name}, see {page}" }]);
     expect(stepsBody(toFlow({ ...one, dm: "", publicReply: "" }).steps)).toEqual([{ type: "send_dm", text: "" }]);
-    expect(toSimple([newStep("reply_publicly", "Thanks!")])).toEqual({ dm: "", publicReply: "Thanks!", aiDraft: "", tags: [], also: [], dropped: [] });
+    expect(toSimple([newStep("reply_publicly", "Thanks!")])).toEqual({ dm: "", publicReply: "Thanks!", aiDraft: "", tags: [], also: [], assign: null, dropped: [] });
     // What one reply can't hold is named, and the first DM and public reply stay.
     expect(toSimple([dm("First", "Yes", "No"), wait("1", "days"), dm("Second"), wait("5"), dm("Third", "Ok"), newStep("reply_publicly", "A"), newStep("reply_publicly", "B")])).toEqual({
       dm: "First",
@@ -487,6 +488,7 @@ describe("flows", () => {
       aiDraft: "",
       tags: [],
       also: [],
+      assign: null,
       dropped: ["2 waits", "3 buttons", "2 more DMs", "1 more public reply"],
     });
     expect(toSimple([dm("Hi", "Yes"), wait("5"), dm("Bye")]).dropped).toEqual(["1 wait", "1 button", "1 more DM"]);
@@ -634,6 +636,45 @@ describe("tag the contact", () => {
     expect(toSimple(flow.steps)).toMatchObject({ tags: ["vip", "lead"], dropped: [] });
     const many = [newStep("send_dm", "Hi"), ...["a", "b", "c", "d", "a"].map((t) => newStep("tag_contact", t))];
     expect(toSimple(many)).toMatchObject({ tags: ["a", "b", "c"], dropped: ["1 more tag"] });
+  });
+});
+
+describe("assigning to a teammate", () => {
+  const dm = (text = "Hi") => newStep("send_dm", text);
+
+  it("saves an assignment beside the reply or as a flow step, and reads it back", () => {
+    const one = { ...full, fallbackOn: false, fallback: "", dm: "Hi", publicReply: "", assign: "u-1" };
+    const actions = automationInput(one, scope, uris).actions;
+    expect(actions).toEqual([{ type: "send_dm", text: "Hi" }, { type: "assign", user_id: "u-1" }]);
+    const saved = { id: "a", number: 1, name: "Assign", active: true, activated_at: "", trigger: "dm_received", conditions: { account_ids: [] }, actions, fallback_public_reply: null, created_by: null, created_at: "", updated_at: "" } as Automation;
+    expect(canEdit(saved)).toBe(true);
+    expect(draftOf(saved)).toMatchObject({ flow: false, assign: "u-1" });
+    expect(automationInput({ ...one, assign: "" }, scope, uris).actions).toEqual([{ type: "send_dm", text: "Hi" }]);
+    expect(automationInput({ ...one, assign: null }, scope, uris).actions).toEqual([{ type: "send_dm", text: "Hi" }]);
+    // Assign or tag the contact alone still does something.
+    expect(automationInput({ ...one, dm: "", tags: ["vip"] }, scope, uris).actions).toEqual([{ type: "tag_contact", tag: "vip" }, { type: "assign", user_id: "u-1" }]);
+
+    const flow = toFlow(one);
+    expect(flow.steps.at(-1)).toMatchObject({ type: "assign", userId: "u-1" });
+    expect(stepsBody(flow.steps)).toEqual([{ type: "send_dm", text: "Hi" }, { type: "assign", user_id: "u-1" }]);
+    expect(toSimple(flow.steps)).toMatchObject({ dm: "Hi", assign: "u-1" });
+    const flowSaved = { ...saved, actions: [], steps: stepsBody(flow.steps), fallback_public_reply: null };
+    expect(canEdit(flowSaved)).toBe(true);
+    expect(draftOf(flowSaved)).toMatchObject({ flow: true, assign: "u-1", steps: [{ type: "send_dm" }, { type: "assign", userId: "u-1" }] });
+  });
+
+  it("checks the teammate is picked and still on the team", () => {
+    const step = (userId: string) => ({ ...newStep("assign", userId) });
+    expect(flowProblems([dm(), step("u-1")], "dm_received", [], ["u-1"])).toEqual([]);
+    expect(flowProblems([dm(), step("")], "dm_received", [], ["u-1"]).map((p) => p.text)).toContain("Pick a teammate to assign it to.");
+    expect(flowProblems([dm(), step("gone")], "dm_received", [], ["u-1"]).map((p) => p.text)).toContain("That teammate is no longer on the team. Pick another.");
+    expect(flowProblems([dm(), step("u-1"), step("u-1")], "dm_received", [], ["u-1"]).map((p) => p.text)).toContain("Assign it can be in a flow once.");
+    // A flow still needs a step that does something: an assignment alone is not one.
+    expect(flowProblems([step("u-1")], "dm_received", [], ["u-1"]).map((p) => p.text)).toContain("A flow needs at least one step that sends something. Add a DM, or a mail to your team or a moderation step.");
+    // A like or repost has nobody to message, but with a mail beside it a teammate can still be assigned.
+    expect(flowProblems([newStep("notify_team"), step("u-1")], "like_received", [], ["u-1"])).toEqual([]);
+    // Switching to one reply keeps the assignment and names a second one as dropped.
+    expect(toSimple([dm(), step("u-1"), step("u-2")])).toMatchObject({ dm: "Hi", assign: "u-1", dropped: ["1 assignment"] });
   });
 });
 
@@ -831,7 +872,10 @@ describe("waiting for a reply and the steps that send nothing", () => {
     expect(stepsBody(steps)).toEqual([{ type: "send_dm", text: "Hi" }, { type: "wait_for_reply", minutes: 120 }, { type: "notify_team" }, { type: "like_comment" }]);
     const a = (steps: unknown[]) => ({ trigger: "comment_received", conditions: { account_ids: [] }, actions: [], steps }) as unknown as Parameters<typeof canEdit>[0];
     expect(canEdit(a([{ type: "send_dm", text: "x" }, { type: "wait_for_reply", minutes: 5 }, { type: "hide_comment" }]))).toBe(true);
-    expect(canEdit(a([{ type: "send_dm", text: "x" }, { type: "assign", user_id: "u1" }]))).toBe(false);
+    expect(canEdit(a([{ type: "send_dm", text: "x" }, { type: "assign", user_id: "u1" }]))).toBe(true);
+    expect(canEdit(a([{ type: "send_dm", text: "x" }, { type: "assign" }]))).toBe(false);
+    expect(canEdit(a([{ type: "send_dm", text: "x" }, { type: "assign", user_id: "" }]))).toBe(false);
+    expect(canEdit(a([{ type: "send_dm", text: "x" }, { type: "assign", user_id: "u1", extra: "x" }]))).toBe(false);
     // A condition the builder has no field for would be lost on a save.
     const withCondition = (conditions: object) => ({ trigger: "comment_received", conditions: { account_ids: [], ...conditions }, actions: [{ type: "send_dm", text: "x" }] }) as unknown as Parameters<typeof canEdit>[0];
     expect(canEdit(withCondition({ has_link: true, sentiment: ["negative"] }))).toBe(true);

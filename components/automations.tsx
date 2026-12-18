@@ -44,7 +44,7 @@ import { authorName, getItem, relativeTime, type Author } from "@/lib/inbox";
 import { listConnections, type Connection } from "@/lib/connections";
 import { address, addressOf, moveToNumber } from "@/lib/ref";
 import { listSets, type SocialSet } from "@/lib/sets";
-import { manages } from "@/lib/teams";
+import { listMembers, manages, type Member } from "@/lib/teams";
 import { useSession } from "@/components/app-shell";
 import { useListKeys } from "@/components/shortcuts";
 import { FlowTimeline } from "@/components/automation-flow";
@@ -69,6 +69,15 @@ function useScopeData() {
     listSets().then((r) => Array.isArray(r) && setSets(r));
   }, []);
   return { accounts: accounts ?? [], ready: accounts !== null, sets };
+}
+
+// The team's members, for naming and picking who an assignment goes to.
+function useTeamMembers() {
+  const [members, setMembers] = useState<Member[]>([]);
+  useEffect(() => {
+    listMembers().then((r) => setMembers(Array.isArray(r) ? r : []));
+  }, []);
+  return members;
 }
 
 // A row of toggle chips, with how many each one holds.
@@ -600,7 +609,7 @@ function PausedNotice() {
 const asSteps = (a: Automation): Step[] => a.steps ?? a.actions;
 
 // One automation read-only: its name and switch, what it does as a timeline, then its numbers.
-function Overview({ automation: a, canManage, accounts, sets, onChange, actions, children }: { automation: Automation; canManage: boolean; accounts: Connection[]; sets: SocialSet[]; onChange: (a: Automation) => void; actions: ReactNode; children: ReactNode }) {
+function Overview({ automation: a, canManage, accounts, sets, members, onChange, actions, children }: { automation: Automation; canManage: boolean; accounts: Connection[]; sets: SocialSet[]; members: Member[]; onChange: (a: Automation) => void; actions: ReactNode; children: ReactNode }) {
   const state = useSwitch(a, onChange);
   return (
     <section aria-labelledby="summary-heading" className="card grid gap-5 p-5">
@@ -617,7 +626,7 @@ function Overview({ automation: a, canManage, accounts, sets, onChange, actions,
       <SwitchStatus state={state} />
       {canEdit(a) ? (
         <div className="rounded-lg bg-canvas p-4">
-          <FlowTimeline icon={triggerIcon[a.trigger]} trigger={triggers[a.trigger].label} steps={asSteps(a)} fallback={a.fallback_public_reply} />
+          <FlowTimeline icon={triggerIcon[a.trigger]} trigger={triggers[a.trigger].label} steps={asSteps(a)} fallback={a.fallback_public_reply} members={members} />
         </div>
       ) : (
         <p role="note" className="rounded-xl bg-canvas p-3 text-sm">
@@ -649,6 +658,7 @@ export function AutomationDetail({ id }: { id: string }) {
   const [people, setPeople] = useState<Record<string, Author | null>>({});
   const asked = useRef(new Set<string>());
   const { accounts, ready, sets } = useScopeData();
+  const members = useTeamMembers();
   const del = useAction();
   const more = useAction();
   const retrying = useAction();
@@ -723,6 +733,7 @@ export function AutomationDetail({ id }: { id: string }) {
           accounts={accounts}
           ready={ready}
           sets={sets}
+          members={members}
           onCancel={close}
           onSaved={(saved) => {
             // brain stops the runs that wait when the steps change, so nobody waits after such a save.
@@ -740,6 +751,7 @@ export function AutomationDetail({ id }: { id: string }) {
           canManage={canManage && !a.managed}
           accounts={accounts}
           sets={sets}
+          members={members}
           onChange={(x) => setA({ ...x, runs: a.runs })}
           actions={
             a.managed ? (
@@ -1007,13 +1019,14 @@ export function NewAutomation() {
   const [loaded, setLoaded] = useState<{ from: string; source: Automation | Failure } | null>(null);
   const source = loaded?.from === from ? loaded.source : null;
   const { accounts, ready, sets } = useScopeData();
+  const members = useTeamMembers();
   const canManage = manages(user.current_team.role);
   useEffect(() => {
     if (from && canManage) getAutomation(from).then((source) => setLoaded({ from, source }));
   }, [from, canManage]);
 
   if (!canManage) return <p className="text-ink-soft">Only team owners and admins can create automations.</p>;
-  const form = { accounts, ready, sets, onSaved: (a: Automation) => router.push(`/automations/${address(a)}`), onCancel: () => router.push("/automations") };
+  const form = { accounts, ready, sets, members, onSaved: (a: Automation) => router.push(`/automations/${address(a)}`), onCancel: () => router.push("/automations") };
   if (from) {
     if (source === null)
       return (

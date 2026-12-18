@@ -44,7 +44,7 @@ export type AiType = "ai_send_dm" | "ai_reply_publicly";
 export type AiSend = { type: "ai_send_dm"; prompt: string } | { type: "ai_reply_publicly"; prompt: string };
 export const MAX_PROMPT = 2000;
 // What an automation does besides sending: mail the owners, hide or like the comment (Facebook and
-// Instagram), keep newer automations off the item. `assign` is API only: the builder leaves it alone.
+// Instagram), keep newer automations off the item. `assign` is its own action, with a teammate to pick.
 export type EffectType = "notify_team" | "hide_comment" | "like_comment" | "repost_comment" | "follow_back" | "stop_automations";
 export type Effect = { type: EffectType };
 export const EFFECTS: EffectType[] = ["notify_team", "hide_comment", "like_comment", "repost_comment", "follow_back", "stop_automations"];
@@ -364,11 +364,12 @@ export const isEffectType = (type: unknown): type is EffectType => EFFECTS.inclu
 export const isEffect = <T extends { type: string }>(x: T): x is Extract<T, { type: EffectType }> => isEffectType(x.type);
 // A step exactly as this page builds them, so saving it again loses nothing.
 function knownStep(s: unknown) {
-  const x = (s ?? {}) as { type?: unknown; text?: unknown; buttons?: unknown; minutes?: unknown; tag?: unknown };
+  const x = (s ?? {}) as { type?: unknown; text?: unknown; buttons?: unknown; minutes?: unknown; tag?: unknown; user_id?: unknown };
   const keys = Object.keys(x).filter((k) => k !== "type");
   const only = (...names: string[]) => keys.every((k) => names.includes(k));
   if (x.type === "wait" || x.type === "wait_for_reply") return only("minutes") && Number.isInteger(x.minutes);
   if (isEffectType(x.type)) return only();
+  if (x.type === "assign") return only("user_id") && isText(x.user_id) && x.user_id.length > 0;
   if (x.type === "reply_publicly") return only("text") && isText(x.text);
   if (x.type === "tag_contact") return only("tag") && isText(x.tag);
   if (x.type === "ai_send_dm" || x.type === "ai_reply_publicly" || x.type === "ai_draft_reply") return only("prompt") && isText((x as { prompt?: unknown }).prompt);
@@ -383,9 +384,10 @@ function knownStep(s: unknown) {
 }
 
 const knownAction = (a: unknown) => {
-  const x = (a ?? {}) as { type?: unknown; text?: unknown; tag?: unknown; prompt?: unknown };
+  const x = (a ?? {}) as { type?: unknown; text?: unknown; tag?: unknown; prompt?: unknown; user_id?: unknown };
   if (isEffectType(x.type)) return Object.keys(x).length === 1;
   if (x.type === "ai_draft_reply") return Object.keys(x).length === 2 && isText(x.prompt);
+  if (x.type === "assign") return Object.keys(x).length === 2 && isText(x.user_id) && x.user_id.length > 0;
   return x.type === "tag_contact" ? isText(x.tag) : (x.type === "send_dm" || x.type === "reply_publicly") && isText(x.text);
 };
 
@@ -460,6 +462,7 @@ export type StepDraft = { id: number } & (
   // Waits for the person's next DM, up to this long.
   | { type: "wait_for_reply"; amount: string; unit: WaitUnit }
   | { type: "tag_contact"; tag: string }
+  | { type: "assign"; userId: string }
   | { type: EffectType }
 );
 export const isWait = <T extends { type: string }>(x: T): x is Extract<T, { type: "wait" | "wait_for_reply" }> => x.type === "wait" || x.type === "wait_for_reply";
@@ -474,13 +477,13 @@ export function newStep(type: StepDraft["type"], text = ""): StepDraft {
   if (type === "wait") return { id, type, amount: "1", unit: "days" };
   if (type === "wait_for_reply") return { id, type, amount: "1", unit: "days" };
   if (type === "tag_contact") return { id, type, tag: text };
+  if (type === "assign") return { id, type, userId: text };
   if (isEffectType(type)) return { id, type };
   return type === "send_dm" ? { id, type, text, buttons: [] } : { id, type, text };
 }
 const stepDraft = (s: Step): StepDraft => {
-  // An assignment is API only: `canEdit` keeps an automation with one out of the builder.
-  if (s.type === "assign") throw new Error("assign is not editable here");
   const id = ++lastStepId;
+  if (s.type === "assign") return { id, type: s.type, userId: s.user_id };
   if (isWait(s)) return { id, type: s.type, ...waitParts(s.minutes) };
   if (s.type === "tag_contact") return { id, type: s.type, tag: s.tag };
   if (isEffect(s)) return { id, type: s.type };
@@ -492,6 +495,7 @@ const stepDraft = (s: Step): StepDraft => {
 export const stepsBody = (steps: StepDraft[]): Step[] =>
   steps.map((s) => {
     if (isWait(s)) return { type: s.type, minutes: waitMinutes(s.amount, s.unit) ?? 0 };
+    if (s.type === "assign") return { type: s.type, user_id: s.userId };
     if (isEffect(s)) return { type: s.type };
     if (s.type === "reply_publicly") return { type: s.type, text: s.text };
     if (s.type === "ai_send_dm" || s.type === "ai_reply_publicly" || s.type === "ai_draft_reply") return { type: s.type, prompt: s.text };
@@ -508,7 +512,7 @@ export type FlowProblem = { step: number | null; text: string };
 // or null for the flow as a whole. Empty when the flow can be saved.
 // `providers`: the networks of the accounts the automation is limited to by name (empty: a set or
 // all accounts). Only when every one is Facebook or Instagram are Meta's rules checked, as brain does.
-export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: string[] = []): FlowProblem[] {
+export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: string[] = [], memberIds?: string[]): FlowProblem[] {
   const out: FlowProblem[] = [];
   const pub = triggers[trigger].publicReply;
   const acts = (s: StepDraft) => isSend(s) || isDraft(s) || (isEffect(s) && s.type !== "stop_automations");
@@ -520,6 +524,7 @@ export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: st
   }
   for (const type of EFFECTS)
     if (steps.filter((s) => s.type === type).length > 1) out.push({ step: null, text: `${stepName[type]} can be in a flow once.` });
+  if (steps.filter((s) => s.type === "assign").length > 1) out.push({ step: null, text: `${stepName.assign} can be in a flow once.` });
   const drafts = steps.filter(isDraft).length;
   if (drafts > 1) out.push({ step: null, text: `${stepName.ai_draft_reply} can be in a flow once.` });
   // A reply that goes out and a draft for a member to send would answer the comment twice.
@@ -539,6 +544,11 @@ export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: st
       return;
     }
     if (isEffect(s)) return;
+    if (s.type === "assign") {
+      if (!s.userId) say("Pick a teammate to assign it to.");
+      else if (memberIds && !memberIds.includes(s.userId)) say("That teammate is no longer on the team. Pick another.");
+      return;
+    }
     if (s.type === "tag_contact") {
       if (!cleanTag(s.tag)) say("Write the tag: 1 to 30 characters, no commas.");
       return;
@@ -613,23 +623,25 @@ export function toFlow(d: Draft): { steps: StepDraft[]; dropped: string[] } {
     // A DM to fill in only when nothing else in the reply does something.
     steps: [
       // A DM to fill in only when nothing else in the reply does something (and a like has nobody to message).
-      ...(steps.length || draft.length || d.tags.length || d.also.some((e) => e !== "stop_automations") || isActivity(d.trigger) ? steps : [newStep("send_dm")]),
+      ...(steps.length || draft.length || d.tags.length || d.assign !== null || d.also.some((e) => e !== "stop_automations") || isActivity(d.trigger) ? steps : [newStep("send_dm")]),
       ...draft,
       ...d.tags.map((t) => newStep("tag_contact", t)),
       ...EFFECTS.filter((e) => d.also.includes(e)).map((e) => newStep(e)),
+      ...(d.assign !== null ? [newStep("assign", d.assign)] : []),
     ],
     dropped: [...(pub && d.fallbackOn && d.dm.trim() && d.fallback.trim() ? ["the fallback reply"] : []), ...(pub && d.aiDraft.trim() && !draft.length ? ["the AI draft"] : [])],
   };
 }
 // A flow as one reply: its first DM and first public reply stay, and what One reply can't hold is named.
-export function toSimple(steps: StepDraft[]): { dm: string; publicReply: string; aiDraft: string; tags: string[]; also: EffectType[]; dropped: string[] } {
+export function toSimple(steps: StepDraft[]): { dm: string; publicReply: string; aiDraft: string; tags: string[]; also: EffectType[]; assign: string | null; dropped: string[] } {
   const of = <T extends StepDraft["type"]>(type: T) => steps.filter((s): s is Extract<StepDraft, { type: T }> => s.type === type);
-  const [dms, replies, drafts, waits] = [of("send_dm"), of("reply_publicly"), of("ai_draft_reply"), [...of("wait"), ...of("wait_for_reply")]];
+  const [dms, replies, drafts, waits, assigns] = [of("send_dm"), of("reply_publicly"), of("ai_draft_reply"), [...of("wait"), ...of("wait_for_reply")], of("assign")];
   const also = EFFECTS.filter((e) => steps.some((s) => s.type === e));
   const ai = steps.filter((s) => isAi(s.type)).length;
   const buttons = dms.reduce((n, s) => n + s.buttons.length, 0);
   const tags = [...new Set(of("tag_contact").map((s) => cleanTag(s.tag)).filter(Boolean))];
   const lost: [number, string, string][] = [
+    [assigns.length - 1, "1 assignment", "more assignments"],
     [waits.length, "1 wait", "waits"],
     [ai, "1 AI step", "AI steps"],
     [drafts.length - 1, "1 more AI draft", "more AI drafts"],
@@ -641,6 +653,7 @@ export function toSimple(steps: StepDraft[]): { dm: string; publicReply: string;
   return {
     tags: tags.slice(0, MAX_TAG_ACTIONS),
     also,
+    assign: assigns[0]?.userId ?? null,
     dm: dms[0]?.text ?? "",
     publicReply: replies[0]?.text ?? "",
     // A reply that goes out and a draft would answer twice, as brain refuses.
@@ -681,6 +694,8 @@ export type Draft = {
   tags: string[];
   // One reply: what it does besides sending (mail the team, hide, like, stop newer automations).
   also: EffectType[];
+  // One reply: the teammate to assign the item to, or null when it does not assign. Empty is chosen but nobody picked yet.
+  assign: string | null;
   // Spam rule: any text, only text with a link, only text without one; and the moods it takes.
   hasLink: "any" | "yes" | "no";
   sentiment: Sentiment[];
@@ -728,6 +743,7 @@ const empty: Draft = {
   fallback: "",
   tags: [],
   also: [],
+  assign: null,
   hasLink: "any",
   sentiment: [],
   active: true,
@@ -836,6 +852,7 @@ export function draftOf(a?: Automation, templateId?: string | null, payload?: st
     fallback: a.fallback_public_reply ?? "",
     tags: a.actions.flatMap((x) => (x.type === "tag_contact" ? [x.tag] : [])),
     also: a.actions.flatMap((x) => (isEffect(x) ? [x.type] : [])),
+    assign: [...a.actions, ...(a.steps ?? [])].find((x) => x.type === "assign")?.user_id ?? null,
     hasLink: c.has_link === undefined ? "any" : c.has_link ? "yes" : "no",
     sentiment: c.sentiment ?? [],
     active: a.active,
@@ -985,6 +1002,7 @@ export function automationInput(d: Draft, scope: ScopeBody, uris: string[]): Aut
       ...(t.publicReply && d.aiDraft.trim() ? [{ type: "ai_draft_reply" as const, prompt: d.aiDraft.trim() }] : []),
       ...(isActivity(d.trigger) ? [] : d.tags.slice(0, MAX_TAG_ACTIONS).map((tag) => ({ type: "tag_contact" as const, tag }))),
       ...EFFECTS.filter((e) => d.also.includes(e) && effectFits(e, d.trigger)).map((type) => ({ type })),
+      ...(d.assign ? [{ type: "assign" as const, user_id: d.assign }] : []),
     ],
     active: d.active,
     fallback_public_reply: fallback || null,

@@ -37,6 +37,7 @@ import {
   type WaitUnit,
 } from "@/lib/automations";
 import { cleanTag, MAX_TAG } from "@/lib/contacts";
+import type { Member } from "@/lib/teams";
 import { MAX_DM } from "@/lib/inbox";
 import { TeamLink as Link } from "@/components/team-link";
 import { ActionMenu, menuItem } from "@/components/menu";
@@ -144,13 +145,16 @@ export const stepIcon: Record<Step["type"], IconName> = {
 // What a step that sends nothing does, in a line.
 export const effectHint: Record<EffectType | "assign", string> = {
   notify_team: "Emails the owners and admins of the team the text and a link to the inbox, nothing else about the person. At most 20 notifications a day.",
-  assign: "Assigns it to a teammate. Set through the API; the builder keeps it as it is.",
+  assign: "Assigns the item to a teammate unless someone is already assigned. Sends nothing.",
   hide_comment: "Hides the comment on Facebook, Instagram, Threads or X: only its author and your account see it. On Threads only a reply directly under your own post can be hidden. Good for spam: pair it with the link rule.",
   like_comment: "Likes the comment or mention: as your Page on Facebook, from the account on Instagram and Bluesky. Nothing happens on other networks (Threads has no like for an app). An Instagram account connected before the like permission was added must be connected again.",
   repost_comment: "Reposts the comment or mention from the account. Only Bluesky accounts can.",
   follow_back: "Follows the person from the account, unless it follows them already. Only Bluesky accounts can.",
   stop_automations: "Newer automations do not run on this item once this one has.",
 };
+// A teammate's name for an assign step; when the team list has not loaded, a plain word instead of blaming a removal.
+const assigneeName = (members: Member[], id: string) => members.find((m) => m.id === id)?.name ?? (members.length ? "a teammate who is no longer on the team" : "a teammate");
+
 // One line on who pays for an AI send, under its prompt.
 export const AI_HINT = "The AI writes it from this prompt, their message and their name, with no links or @handles but yours. Your own AI key (Billing) has no limit; without one, your plan's 200 AI replies a month come first, then AI credits.";
 
@@ -164,7 +168,7 @@ function settle(id: number, fromTop?: number) {
 
 // A saved automation as the same timeline, read-only: the trigger, then each step, a wait as a pill on the line.
 // `fallback` is One reply's public reply for a DM that can't go, shown under the DM.
-export function FlowTimeline({ icon, trigger, steps, fallback }: { icon: IconName; trigger: string; steps: Step[]; fallback?: string | null }) {
+export function FlowTimeline({ icon, trigger, steps, fallback, members = [] }: { icon: IconName; trigger: string; steps: Step[]; fallback?: string | null; members?: Member[] }) {
   return (
     <div>
       <p className={`${rail} items-center pb-4`}>
@@ -189,7 +193,15 @@ export function FlowTimeline({ icon, trigger, steps, fallback }: { icon: IconNam
                 <div className="grid min-w-0 gap-1 pt-1">
                   <strong className="text-sm">{stepName[s.type]}</strong>
                   <span className="whitespace-pre-wrap break-words">
-                    {s.type === "tag_contact" ? s.tag : "prompt" in s ? `Prompt: ${s.prompt}` : "text" in s ? s.text : effectHint[s.type]}
+                    {s.type === "tag_contact"
+                      ? s.tag
+                      : s.type === "assign"
+                        ? `Assigned to ${assigneeName(members, s.user_id)}`
+                        : "prompt" in s
+                          ? `Prompt: ${s.prompt}`
+                          : "text" in s
+                            ? s.text
+                            : effectHint[s.type]}
                   </span>
                   {s.type === "send_dm" && s.buttons && s.buttons.length > 0 && (
                     <ul aria-label="Buttons" className="flex flex-wrap gap-1.5">
@@ -221,6 +233,7 @@ export function FlowEditor({
   onChange,
   trigger,
   providers = [],
+  members = [],
   problems,
   followUp,
 }: {
@@ -229,6 +242,8 @@ export function FlowEditor({
   trigger: Trigger;
   // The networks of the accounts the automation is limited to by name: Threads-only ones take 500 characters, counted by bytes.
   providers?: string[];
+  // The teammates an assign step can pick.
+  members?: Member[];
   // What to show of `flowProblems`: empty until a save was tried.
   problems: FlowProblem[];
   // The new-automation address for a button's follow-up.
@@ -270,8 +285,8 @@ export function FlowEditor({
   const effects = EFFECTS.filter((e) => effectFits(e, trigger));
   // A like or repost has nobody to message or tag, nobody to wait for: only what is done on the account or in the team.
   const types = isActivity(trigger)
-    ? (["wait", ...effects] as const)
-    : (["send_dm", ...(t.publicReply ? (["reply_publicly"] as const) : []), "ai_send_dm", ...(t.publicReply ? (["ai_reply_publicly", "ai_draft_reply"] as const) : []), "wait", "wait_for_reply", "tag_contact", "notify_team", ...effects.filter((e) => e !== "notify_team")] as const);
+    ? (["wait", ...effects, "assign"] as const)
+    : (["send_dm", ...(t.publicReply ? (["reply_publicly"] as const) : []), "ai_send_dm", ...(t.publicReply ? (["ai_reply_publicly", "ai_draft_reply"] as const) : []), "wait", "wait_for_reply", "tag_contact", "notify_team", ...effects.filter((e) => e !== "notify_team"), "assign"] as const);
   const whole = problems.filter((p) => p.step === null);
   const inSteps = problems.filter((p) => p.step !== null && steps[p.step]);
   return (
@@ -337,6 +352,24 @@ export function FlowEditor({
 
                       {isEffect(s) ? (
                         <p className="hint">{effectHint[s.type]}</p>
+                      ) : s.type === "assign" ? (
+                        <div className="grid gap-1.5">
+                          <label htmlFor={field} className="label">
+                            Teammate
+                          </label>
+                          <select id={field} className="field" value={s.userId} onChange={(e) => patch(i, { userId: e.target.value })} aria-describedby={`${field}-hint`}>
+                            <option value="">Pick a teammate</option>
+                            {members.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
+                            {s.userId && !members.some((m) => m.id === s.userId) && <option value={s.userId}>A teammate who is no longer on the team</option>}
+                          </select>
+                          <p id={`${field}-hint`} className="hint">
+                            {effectHint.assign}
+                          </p>
+                        </div>
                       ) : s.type === "tag_contact" ? (
                         <div className="grid gap-1.5">
                           <label htmlFor={field} className="label">
@@ -536,8 +569,8 @@ export function FlowEditor({
 export const TagLine = ({ tags }: { tags: string[] }) => <p className="text-center text-xs font-bold text-ink-soft">Sam gets the tag {tags.join(", ")}</p>;
 
 // The flow as a chat for someone called Sam: bubbles, buttons as chips and a divider at each wait.
-export function FlowPreview({ steps }: { steps: StepDraft[] }) {
-  const shown = steps.filter((s) => isWait(s) || isEffect(s) || (s.type === "tag_contact" ? cleanTag(s.tag) : s.text.trim()));
+export function FlowPreview({ steps, members = [] }: { steps: StepDraft[]; members?: Member[] }) {
+  const shown = steps.filter((s) => isWait(s) || isEffect(s) || (s.type === "tag_contact" ? cleanTag(s.tag) : s.type === "assign" ? s.userId !== "" : s.text.trim()));
   if (!shown.some(isSend)) return <p className="text-sm text-ink-soft">Your flow shows here as you write, for someone called Sam.</p>;
   return (
     <>
@@ -552,6 +585,12 @@ export function FlowPreview({ steps }: { steps: StepDraft[] }) {
           );
         }
         if (isEffect(s)) return <p key={s.id} className="text-center text-xs font-bold text-ink-soft">{stepName[s.type]}</p>;
+        if (s.type === "assign")
+          return (
+            <p key={s.id} className="text-center text-xs font-bold text-ink-soft">
+              Assigned to {assigneeName(members, s.userId)}
+            </p>
+          );
         if (s.type === "tag_contact") return <TagLine key={s.id} tags={[cleanTag(s.tag)]} />;
         const buttons = s.type === "send_dm" ? s.buttons.filter((b) => b.label.trim()) : [];
         if (isAi(s.type))

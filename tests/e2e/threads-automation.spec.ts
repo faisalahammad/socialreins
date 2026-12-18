@@ -29,6 +29,7 @@ const post = (id: string, body: string) => ({
 async function brain(page: Page) {
   const saved: unknown[] = [];
   await page.route("**/auth/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/v1/team/members", (route) => route.fulfill({ json: [{ id: "u-me", email: "me@example.com", name: "Me", role: "owner", joined_at: "2026-10-01T10:00:00Z" }] }));
   await page.route("**/v1/connections", (route) => route.fulfill({ json: [threads] }));
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [{ id: "d", name: "All sets", is_default: true, account_ids: ["th1"], account_count: 1, created_at: "", deleted_at: null }] }));
   await page.route(/\/v1\/posts\?.*status=published/, (route) =>

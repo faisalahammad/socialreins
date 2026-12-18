@@ -75,6 +75,14 @@ async function brain(page: Page, role: Role, extra: unknown[] = []) {
   const people = [alice, ...extra];
   await page.route(/\/v1\/automations\/estimate$/, (route) => route.fulfill({ json: state.estimate }));
   await page.route("**/auth/me", (route) => route.fulfill({ json: me(role) }));
+  await page.route("**/v1/team/members", (route) =>
+    route.fulfill({
+      json: [
+        { id: "u-me", email: "me@example.com", name: "Me", role: "owner", joined_at: "2026-10-01T10:00:00Z" },
+        { id: "u-max", email: "max@example.com", name: "Max", role: "member", joined_at: "2026-10-02T10:00:00Z" },
+      ],
+    }),
+  );
   await page.route("**/v1/connections", (route) => route.fulfill({ json: people }));
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [{ id: "d", name: "All sets", is_default: true, account_ids: people.map((p) => (p as { id: string }).id), account_count: people.length, created_at: "", deleted_at: null }] }));
   // The post picker asks for the team's published posts; none by default.
@@ -432,6 +440,48 @@ test("a flow can hold a step that drafts a reply with AI for a member to send", 
       { type: "send_dm", text: "Hi {name}, thanks for your comment! Here is the link: " },
       { type: "ai_draft_reply", prompt: "Thank them and offer the guide" },
     ],
+  });
+});
+
+test("assigns the item to a teammate in one reply and as a flow step", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/automations/new?template=comment-to-dm");
+  const doThis = page.getByRole("group", { name: "Do this" });
+  // One reply: tick it, pick a teammate, and it goes beside the DM.
+  await doThis.getByRole("checkbox", { name: /Assign it/ }).check();
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(doThis.getByRole("alert").filter({ hasText: "Pick a teammate to assign it to." })).toBeVisible();
+  expect(state.bodies).toHaveLength(0);
+  await doThis.getByLabel("Teammate", { exact: true }).selectOption("u-max");
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(page).toHaveURL("/t/acme22/automations/a2");
+  expect(state.bodies[0]).toMatchObject({
+    actions: [{ type: "send_dm", text: "Hi {name}, thanks for your comment! Here is the link: " }, { type: "assign", user_id: "u-max" }],
+  });
+  await expect(page.getByRole("region", { name: "Comment to DM" }).getByRole("list", { name: "Steps" })).toContainText("Assigned to Max");
+  // Opened from the API with an assignment, it edits and saves with the teammate kept.
+  state.list[0] = automation("a1", "Price to DM", { actions: [{ type: "send_dm", text: "Hi {name}" }, { type: "assign", user_id: "u-max" }], fallback_public_reply: null, runs: stats });
+  await page.goto("/automations/a1");
+  await expect(page.getByRole("region", { name: "Price to DM" }).getByRole("list", { name: "Steps" })).toContainText("Assigned to Max");
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByLabel("Teammate", { exact: true })).toHaveValue("u-max");
+  await page.getByRole("button", { name: "Save automation" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Automation saved." })).toBeVisible();
+  expect(state.bodies[1]).toMatchObject({ actions: [{ type: "send_dm", text: "Hi {name}" }, { type: "assign", user_id: "u-max" }] });
+
+  // A flow: add the step, pick the teammate, see it in the preview, and save it among the steps.
+  await page.goto("/automations/new?template=dm-keyword");
+  await doThis.getByRole("radio", { name: "A flow of steps" }).check();
+  await doThis.getByRole("button", { name: "Assign it", exact: true }).click();
+  await expect(step(page, 2).getByLabel("Teammate", { exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(step(page, 2).getByRole("alert")).toContainText("Pick a teammate to assign it to.");
+  await step(page, 2).getByLabel("Teammate", { exact: true }).selectOption("u-max");
+  await expect(page.getByRole("region", { name: "Preview" })).toContainText("Assigned to Max");
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(page).toHaveURL("/t/acme22/automations/a2");
+  expect(state.bodies.at(-1)).toMatchObject({
+    steps: [{ type: "send_dm", text: "Hi {name}, thanks for asking! Here are our prices: " }, { type: "assign", user_id: "u-max" }],
   });
 });
 

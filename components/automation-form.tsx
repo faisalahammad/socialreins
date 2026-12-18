@@ -51,6 +51,7 @@ import type { Connection } from "@/lib/connections";
 import { cleanTag } from "@/lib/contacts";
 import { MAX_DM } from "@/lib/inbox";
 import type { SocialSet } from "@/lib/sets";
+import type { Member } from "@/lib/teams";
 import { effectHint, FlowEditor, FlowPreview, TagLine, TextField } from "@/components/automation-flow";
 import { AutomationTest } from "@/components/automation-test";
 import { KeywordsField, ScopeField, scopeBody, scopeOf } from "@/components/scope-fields";
@@ -145,6 +146,7 @@ export function AutomationForm({
   accounts,
   ready,
   sets,
+  members = [],
   onSaved,
   onCancel,
 }: {
@@ -162,6 +164,8 @@ export function AutomationForm({
   // The accounts have loaded, so post links by handle can be resolved.
   ready: boolean;
   sets: SocialSet[];
+  // The teammates an assign action or step can pick.
+  members?: Member[];
   onSaved: (a: Automation) => void;
   onCancel?: () => void;
 }) {
@@ -223,14 +227,15 @@ export function AutomationForm({
   // An AI reply held for review is something done: a person sends it later.
   const drafting = t.publicReply && Boolean(d.aiDraft.trim());
   // brain refuses tags with nothing sent beside them (422 invalid_actions).
-  const acts = d.also.some((e) => e !== "stop_automations");
+  const acts = d.also.some((e) => e !== "stop_automations") || d.assign !== null;
   const tagsAlone = !d.flow && (d.tags.length > 0 || d.also.length > 0) && !hasDm && !(t.publicReply && d.publicReply.trim()) && !drafting && !acts;
   const sam = incoming[d.trigger];
   const picked = scope.mode === "accounts" ? accounts.filter((x) => scope.accountIds.includes(x.id)) : [];
   const providers = picked.map((x) => x.provider);
   // Accounts saved before automations were limited to these networks stay listed so they can be unticked.
   const stuck = picked.filter((x) => !AUTOMATED.includes(x.provider)).map((x) => x.handle ?? x.display_name ?? x.provider);
-  const problems = d.flow ? flowProblems(d.steps, d.trigger, providers) : [];
+  const memberIds = members.map((m) => m.id);
+  const problems = d.flow ? flowProblems(d.steps, d.trigger, providers, memberIds) : [];
   const limit = replyLimit(providers);
   const waiting = a?.runs?.waiting ?? 0;
   // Everything that stops a save, with the field to fix it in, for the bar's count.
@@ -244,6 +249,9 @@ export function AutomationForm({
     ...(d.flow
       ? problems.map((p) => ({ text: p.step === null ? p.text : `Step ${p.step + 1}: ${p.text}`, field: p.step === null ? "automation-flow-add" : `step-${d.steps[p.step]!.id}-field` }))
       : [
+          ...(d.assign !== null && !memberIds.includes(d.assign)
+            ? [{ text: d.assign ? "The teammate to assign is no longer on the team. Pick another." : "Pick a teammate to assign it to.", field: "automation-assign" }]
+            : []),
           ...(drafting && d.publicReply.trim() ? [{ text: "Use a public reply or an AI draft, not both.", field: "automation-ai-draft" }] : []),
           ...(drafting && d.aiDraft.trim().length > MAX_PROMPT ? [{ text: `The AI instructions are too long (${MAX_PROMPT} characters at most).`, field: "automation-ai-draft" }] : []),
           ...(hasDm || (t.publicReply && d.publicReply.trim()) || drafting || acts ? [] : [{ text: nobody ? "Tick something to do under Also." : t.publicReply ? "Write a DM text or a public reply." : "Write the DM text.", field: nobody ? "automation-also" : "automation-dm" }]),
@@ -313,7 +321,7 @@ export function AutomationForm({
       dropped = next.dropped;
     } else {
       const next = toSimple(d.steps);
-      Object.assign(patch, { dm: next.dm, publicReply: next.publicReply, aiDraft: next.aiDraft, tags: next.tags, also: next.also });
+      Object.assign(patch, { dm: next.dm, publicReply: next.publicReply, aiDraft: next.aiDraft, tags: next.tags, also: next.also, assign: next.assign });
       dropped = next.dropped;
     }
     if (dropped.length) setPending({ patch, dropped });
@@ -410,6 +418,11 @@ export function AutomationForm({
     if (timeProblems(d).length) {
       setTried(true);
       document.getElementById("automation-from-hour")?.focus();
+      return;
+    }
+    if (!d.flow && d.assign !== null && !memberIds.includes(d.assign)) {
+      setTried(true);
+      document.getElementById("automation-assign")?.focus();
       return;
     }
     if (problems.length) {
@@ -728,6 +741,7 @@ export function AutomationForm({
               }}
               trigger={d.trigger}
               providers={providers}
+              members={members}
               problems={tried ? problems : []}
               followUp={followUp}
             />
@@ -743,7 +757,7 @@ export function AutomationForm({
                 tokens={tokens}
                 // A comment or mention may get a public reply alone.
                 // With tags the form says what is missing itself, in its own words.
-                required={(!t.publicReply || !d.publicReply.trim()) && !drafting && !d.tags.length && !d.also.length}
+                required={(!t.publicReply || !d.publicReply.trim()) && !drafting && !d.tags.length && !d.also.length && d.assign === null}
                 placeholder="Hi {name}, here is the link you asked for: ..."
                 hint={
                   t.publicReply
@@ -827,6 +841,31 @@ export function AutomationForm({
                     </span>
                   </label>
                 ))}
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-1" checked={d.assign !== null} onChange={(ev) => set({ assign: ev.target.checked ? "" : null })} aria-describedby="automation-assign-hint" />
+                  <span>
+                    {stepName.assign}
+                    <span id="automation-assign-hint" className="hint block">
+                      {effectHint.assign}
+                    </span>
+                  </span>
+                </label>
+                {d.assign !== null && (
+                  <div className="grid gap-1.5 pl-6">
+                    <label htmlFor="automation-assign" className="label">
+                      Teammate
+                    </label>
+                    <select id="automation-assign" className="field" value={d.assign} onChange={(ev) => set({ assign: ev.target.value })} aria-invalid={tried && !memberIds.includes(d.assign) ? true : undefined}>
+                      <option value="">Pick a teammate</option>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                      {d.assign && !memberIds.includes(d.assign) && <option value={d.assign}>A teammate who is no longer on the team</option>}
+                    </select>
+                  </div>
+                )}
               </fieldset>
               {tried && tagsAlone && (
                 <p role="alert" className="waitlist-error">
@@ -835,6 +874,11 @@ export function AutomationForm({
                     : d.also.length === 0
                     ? `A tag needs something sent with it. Write ${t.publicReply ? "a DM text or a public reply" : "a DM text"}, or remove the tags.`
                     : `A tag or a stop needs something done with it. Write ${t.publicReply ? "a DM text or a public reply" : "a DM text"}, tick a mail or a moderation action, or remove them.`}
+                </p>
+              )}
+              {tried && d.assign !== null && !memberIds.includes(d.assign) && (
+                <p role="alert" className="waitlist-error">
+                  {d.assign ? "The teammate to assign is no longer on the team. Pick another." : "Pick a teammate to assign it to."}
                 </p>
               )}
             </>
@@ -967,7 +1011,7 @@ export function AutomationForm({
           {sam.text && <p className="justify-self-start whitespace-pre-wrap break-words rounded-2xl rounded-tl-md bg-canvas px-3.5 py-2.5 text-[0.95rem] leading-snug">{d.keywords[0] ? `Can I get the ${d.keywords[0]}?` : sam.text}</p>}
           {d.flow ? (
             <div className="grid gap-3 border-t border-ink/10 pt-3">
-              <FlowPreview steps={d.steps} />
+              <FlowPreview steps={d.steps} members={members} />
             </div>
           ) : (
             <>
