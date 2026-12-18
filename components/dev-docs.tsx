@@ -20,6 +20,7 @@ const API = "https://brain.socialreins.com";
 const pages = [
   { href: "/docs/api", label: "REST API" },
   { href: "/docs/mcp", label: "MCP server" },
+  { href: "/docs/plugins", label: "Plugins" },
 ];
 
 function Shell({ path, name, title, intro, children }: { path: string; name: string; title: string; intro: string; children: React.ReactNode }) {
@@ -243,6 +244,85 @@ const TOOLS: [string, string[]][] = [
   ["Analytics", ["get-analytics"]],
 ];
 
+export function PluginsDocs() {
+  return (
+    <Shell
+      path="/docs/plugins"
+      name="Plugins"
+      title="Plugins for AI agents"
+      intro="Ready-made plugins and extensions connect Claude, ChatGPT, Codex, Grok Build and Gemini CLI to SocialReins over MCP, with workflows and safety built in. Every package uses the plain MCP address and browser sign-in; a token never goes in the URL."
+    >
+      <CopyPrompt
+        title="Let your AI agent install its own connection"
+        prompt={agentPrompt("/docs/plugins")}
+        hint="Paste this into the agent you use. It reads this page and sets up its own plugin or connector."
+      />
+      <h2>One connection, every assistant</h2>
+      <p>
+        Every package uses the same streamable HTTP MCP server: <C>https://brain.socialreins.com/mcp</C> on SocialReins Cloud, or your own <C>BRAIN_URL</C> followed by <C>/mcp</C> on a self-hosted install. The assistant signs in through OAuth in your browser, where you pick the team and choose Full access or Read only. No key goes in the address.
+      </p>
+      <p>
+        The packages add skills, commands and rules that give the assistant more control over the work: read sets and accounts first, call <C>create-post</C> or <C>create-post-group</C> with <C>validate_only: true</C> before creating, confirm before any write that changes or removes a post, and report only what the tools return. A client that cannot sign in can send an API token as an <C>Authorization: Bearer</C> header, never in the address.
+      </p>
+      <h2>Claude Code</h2>
+      <p>
+        The official Claude Code plugin is in <C>plugin/</C>. It bundles the MCP connection, a skill and commands for posting, queues, approvals and analytics.
+      </p>
+      <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
+      <p>
+        When enabled it asks for the SocialReins MCP address: leave the default for Cloud or enter your own <C>BRAIN_URL/mcp</C> for a self-hosted install. Claude Code then signs in through the browser.
+      </p>
+      <h2>ChatGPT and Codex (OpenAI)</h2>
+      <p>
+        The portable Agent Plugin is in <C>plugins/agent/</C> (manifest <C>plugin.json</C>, <C>mcp.json</C>, skill and listing metadata). Codex CLI can add this repository as a local marketplace:
+      </p>
+      <Code>{`codex plugin marketplace add socialreins/socialreins`}</Code>
+      <p>
+        In ChatGPT, add a custom connector with <C>https://brain.socialreins.com/mcp</C> to connect today. The public ChatGPT directory submission is prepared as a ZIP from that folder but not yet submitted: it needs an OpenAI organization with Apps Management write access, identity verification, the domain challenge token at <C>/.well-known/openai-apps-challenge</C>, a reviewer test account, test cases and a demo recording.
+      </p>
+      <h2>Grok Build and Grok bots</h2>
+      <p>
+        The Grok Build plugin is in <C>plugins/grok/</C>: a <C>.cursor-plugin/plugin.json</C> manifest, rules, skill and <C>mcp.json</C> with a configurable <C>SOCIALREINS_MCP_URL</C> variable (default Cloud, set it for a self-hosted server). Copy the folder to <C>~/.cursor/plugins/local/socialreins</C>, reload Grok Build and enable it under Customize. Marketplace submission is not done yet.
+      </p>
+      <p>
+        For a Grok Build Agent SDK bot, the example connector is in <C>plugins/grok/bot/mcp-connections/socialreins.ts</C>; it points at the same MCP server with OAuth. For a Grok API bot, add Remote MCP tools in the request:{" "}
+        <C>{`{"type":"mcp","server_url":"https://brain.socialreins.com/mcp","server_label":"socialreins"}`}</C>. An API token, when the client needs one, goes only in the <C>authorization</C> header, never in the URL.
+      </p>
+      <h2>Gemini CLI</h2>
+      <p>
+        The extension manifest is at the repository root (<C>gemini-extension.json</C>), with context, commands and an MCP server at the Cloud address. Install it from this repository:
+      </p>
+      <Code>{`gemini extensions install https://github.com/socialreins/socialreins`}</Code>
+      <p>
+        It adds <C>/socialreins:post</C>, <C>/socialreins:queue</C>, <C>/socialreins:approvals</C> and <C>/socialreins:analytics</C>. Gemini CLI signs in through OAuth automatically. For a self-hosted server, override the URL in <C>~/.gemini/settings.json</C>; local settings override the extension server with the same name.
+      </p>
+      <Code>{`{\n  "mcpServers": {\n    "socialreins": {\n      "httpUrl": "https://your-brain-host/mcp"\n    }\n  }\n}`}</Code>
+      <h2>Other common assistants</h2>
+      <p>
+        Claude (claude.ai and the desktop app), ChatGPT, Cursor, VS Code, Windsurf and any other MCP client can connect to the plain address as a custom connector. The{" "}
+        <Link href="/docs/mcp" className={link}>
+          MCP server page
+        </Link>{" "}
+        has the steps for each and the Authorization header fallback for clients that cannot sign in.
+      </p>
+      <h2>Self-hosted servers</h2>
+      <ul>
+        <li>Claude Code: enter your own <C>BRAIN_URL/mcp</C> when the plugin is enabled.</li>
+        <li>Grok Build: set <C>SOCIALREINS_MCP_URL</C> to your <C>BRAIN_URL/mcp</C> in the plugin variables.</li>
+        <li>Gemini CLI: override <C>mcpServers.socialreins.httpUrl</C> in <C>~/.gemini/settings.json</C>.</li>
+        <li>ChatGPT, Codex, Cursor and the rest: use your own <C>BRAIN_URL/mcp</C> as the connector address. The OpenAI directory package points at SocialReins Cloud; for a local self-hosted package, copy <C>plugins/agent/</C> and change the URL in <C>mcp.json</C>.</li>
+      </ul>
+      <h2>What is published and what waits</h2>
+      <ul>
+        <li>Claude Code plugin: available from this repository now.</li>
+        <li>Gemini CLI extension: installable from this repository after release.</li>
+        <li>Grok Build plugin and bot connector: files are ready in this repository; Grok Build Marketplace listing needs its review.</li>
+        <li>OpenAI ChatGPT and Codex plugin: package is prepared and locally testable; the directory submission waits on an OpenAI organization, domain verification, reviewer account and recording, and OpenAI review.</li>
+      </ul>
+    </Shell>
+  );
+}
+
 export function McpDocs() {
   return (
     <Shell
@@ -268,6 +348,13 @@ export function McpDocs() {
       <h2>Claude Code plugin</h2>
       <p>
         The official plugin bundles the MCP connection and a short skill. It asks for the SocialReins MCP address when you enable it: leave the default for SocialReins Cloud, or enter your own server&apos;s address (your <C>BRAIN_URL</C> followed by <C>/mcp</C>) for a self-hosted install. Claude Code then signs in through your browser. Add this repo as a marketplace and install the plugin:
+      </p>
+      <p>
+        Plugins for ChatGPT, Codex, Grok Build and Gemini CLI, with skills, rules and commands, are on the{" "}
+        <Link href="/docs/plugins" className={link}>
+          Plugins page
+        </Link>
+        .
       </p>
       <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
       <h2>Connect with a sign-in (recommended)</h2>

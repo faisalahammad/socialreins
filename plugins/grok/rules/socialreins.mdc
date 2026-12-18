@@ -1,0 +1,6 @@
+---
+description: Use SocialReins MCP tools for social media posting and review
+alwaysApply: true
+---
+
+When the person asks to draft, schedule, check, approve, reject, take down or review social media posts, use the connected `socialreins` MCP server. Start with `list-social-sets` and `list-social-accounts`; never invent set, account or platform ids. Call `create-post` or `create-post-group` with `validate_only: true` before creating, report remaining problems, and confirm with the person before any write that creates, changes, publishes now, deletes or takes a post down. Never put a token in the server address and never print a token or secret back. Report only what the tools return, including which networks have analytics.

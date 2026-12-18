@@ -924,6 +924,13 @@ function Ai({ mode }: { mode: Mode }) {
       <p>
         Claude Code users can install the official plugin instead: add this repo as a marketplace and install <C>socialreins@socialreins</C>. It asks for the SocialReins MCP address, so the same plugin works with SocialReins Cloud or with your own self-hosted server (your <C>BRAIN_URL</C> plus <C>/mcp</C>). Claude Code then signs in through the browser.
       </p>
+      <p>
+        Ready-made plugins and extensions for Claude Code, ChatGPT, Codex, Grok Build and Gemini CLI are on the{" "}
+        <Link href="/docs/plugins" className={link}>
+          Plugins page
+        </Link>
+        . Each one uses the plain MCP address with browser sign-in and adds workflows for posting, checking, approvals and analytics.
+      </p>
       <h2>If your assistant cannot sign in: use a token header</h2>
       <p>
         In the app at <C>{web}</C>, open Developers, API tokens, and create a token. Choose the whole team or a single set, and tick Read only if the assistant should only look. The token is shown once, so copy it then. Creating a token needs a sign-in from the last 10 minutes. Send the token only as a bearer authorization header; never in the address. In Claude Code:

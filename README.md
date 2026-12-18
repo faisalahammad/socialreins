@@ -62,7 +62,7 @@ claude plugin marketplace add socialreins/socialreins
 claude plugin install socialreins@socialreins
 ```
 
-In the app, Developers > API tokens > Connect an AI assistant shows the plain MCP address and a prompt your agent can use; the assistant signs in through your browser. A client that cannot sign in can use a token in the Authorization header instead, never in the address. See the [MCP docs](https://socialreins.com/docs/mcp) for Claude, ChatGPT, Cursor and VS Code.
+In the app, Developers > API tokens > Connect an AI assistant shows the plain MCP address and a prompt your agent can use; the assistant signs in through your browser. A client that cannot sign in can use a token in the Authorization header instead, never in the address. Ready-made plugins and extensions are in this repository for Claude Code (`plugin/`), ChatGPT and Codex (`plugins/agent/`), Grok Build (`plugins/grok/`) and Gemini CLI (`gemini-extension.json`, `commands/socialreins/`). See the [plugins docs](https://socialreins.com/docs/plugins) and [MCP docs](https://socialreins.com/docs/mcp) for every setup.
 
 ## This repo and brain
 

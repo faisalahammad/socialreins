@@ -1,0 +1,6 @@
+description = "Review posts waiting for approval in SocialReins"
+prompt = """
+Review posts waiting for approval in SocialReins: {{args}}
+
+Find the set with list-social-sets if one is named, then call list-posts with approval: "pending". Show each post with account, platform, scheduled time and a short text excerpt. Only approve or reject posts the person explicitly chooses, using approve-post or reject-post with any note they give.
+"""

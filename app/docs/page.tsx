@@ -67,6 +67,11 @@ export default async function Docs() {
                 MCP server
               </Link>
             </li>
+            <li>
+              <Link href="/docs/plugins" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+                Plugins for AI agents
+              </Link>
+            </li>
           </ul>
         </section>
         {!own && (

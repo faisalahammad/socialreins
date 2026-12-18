@@ -30,3 +30,16 @@ test("the docs index and the AI guide point to both developer pages", async ({ p
   await page.goto("/docs/cloud/ai");
   await expect(page.getByRole("link", { name: "MCP server page" })).toHaveAttribute("href", "/docs/mcp");
 });
+
+test("the plugins page lists each assistant and its package", async ({ page }) => {
+  await page.goto("/docs/plugins");
+  await expect(page.getByRole("heading", { level: 1, name: "Plugins for AI agents" })).toBeVisible();
+  for (const heading of ["Claude Code", "ChatGPT and Codex (OpenAI)", "Grok Build and Grok bots", "Gemini CLI", "Self-hosted servers"]) {
+    await expect(page.getByRole("heading", { level: 2, name: heading })).toBeVisible();
+  }
+  await expect(page.getByText("claude plugin marketplace add socialreins/socialreins").first()).toBeVisible();
+  await expect(page.getByText("codex plugin marketplace add socialreins/socialreins").first()).toBeVisible();
+  await expect(page.getByText("gemini extensions install https://github.com/socialreins/socialreins").first()).toBeVisible();
+  await page.goto("/docs");
+  await expect(page.getByRole("link", { name: "Plugins for AI agents" })).toHaveAttribute("href", "/docs/plugins");
+});

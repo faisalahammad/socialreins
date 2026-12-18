@@ -1,0 +1,12 @@
+{
+  "name": "socialreins",
+  "version": "0.5.0",
+  "description": "Schedule, check and review social media posts with SocialReins over MCP.",
+  "contextFileName": "plugin/gemini/GEMINI.md",
+  "mcpServers": {
+    "socialreins": {
+      "httpUrl": "https://brain.socialreins.com/mcp",
+      "timeout": 30000
+    }
+  }
+}

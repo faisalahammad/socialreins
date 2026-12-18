@@ -1,0 +1,9 @@
+description = "Draft, check and schedule a SocialReins post"
+prompt = """
+Prepare a social media post for the person's SocialReins account: {{args}}
+
+1. Call list-social-sets and list-social-accounts first. Ask for any missing set, accounts, text, media, time and time zone.
+2. Draft with create-post (one platform) or create-post-group (several). Call create-post or create-post-group with validate_only: true first and fix reported problems without hiding any that remain.
+3. Show the final text, networks, accounts and time. Only after the person confirms, create the post.
+4. Report the id, status, scheduled time and targets. Never print a token or ask for one in the address.
+"""

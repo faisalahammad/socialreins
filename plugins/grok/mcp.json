@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "socialreins": {
+      "url": "${SOCIALREINS_MCP_URL}"
+    }
+  }
+}

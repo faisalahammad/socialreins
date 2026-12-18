@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "socialreins": {
+      "type": "streamable-http",
+      "url": "https://brain.socialreins.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://socialreins.com/oauth/authorize",
+            "tokenUrl": "https://brain.socialreins.com/oauth/token",
+            "registrationUrl": "https://brain.socialreins.com/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

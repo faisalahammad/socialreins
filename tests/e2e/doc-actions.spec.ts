@@ -36,7 +36,7 @@ test("a docs page has a Copy page menu for people and for AI agents", async ({ p
   await expect(page.getByRole("button", { name: "More ways to share this page" })).toBeFocused();
 });
 
-for (const path of ["/docs", "/docs/cloud/inbox", "/docs/api", "/docs/mcp"]) {
+for (const path of ["/docs", "/docs/cloud/inbox", "/docs/api", "/docs/mcp", "/docs/plugins"]) {
   test(`${path} has the menu and names its Markdown twin in the head`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole("button", { name: "Copy page", exact: true })).toBeVisible();

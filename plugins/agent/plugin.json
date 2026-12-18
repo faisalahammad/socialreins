@@ -1,0 +1,40 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "socialreins",
+  "version": "0.5.0",
+  "description": "Schedule, check and review social media posts with SocialReins over MCP.",
+  "author": {
+    "name": "Binary Labs LLC",
+    "url": "https://socialreins.com"
+  },
+  "homepage": "https://socialreins.com/docs/plugins",
+  "repository": "https://github.com/socialreins/socialreins",
+  "license": "AGPL-3.0-only",
+  "keywords": ["social media", "scheduling", "posts", "approvals", "analytics", "mcp"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "SocialReins",
+        "shortDescription": "Schedule and publish social posts",
+        "longDescription": "Plan, validate, schedule and review social media posts across Bluesky, Facebook Pages, Instagram, Threads, LinkedIn, YouTube, X, TikTok, Pinterest, Mastodon and Telegram from one place. SocialReins connects through MCP with browser sign-in; it can draft, check, schedule, approve, take down posts and read analytics for the connected team.",
+        "developerName": "Binary Labs LLC",
+        "category": "Productivity",
+        "capabilities": ["Read accounts", "Create posts", "Schedule posts", "Review approvals", "Read analytics"],
+        "websiteURL": "https://socialreins.com",
+        "supportURL": "https://github.com/socialreins/socialreins/issues",
+        "privacyPolicyURL": "https://socialreins.com/privacy",
+        "termsOfServiceURL": "https://socialreins.com/terms",
+        "defaultPrompt": [
+          "Schedule a post to my social accounts for tomorrow at 9",
+          "Show my connected accounts and social sets",
+          "Show last month's social media analytics"
+        ],
+        "brandColor": "#FF5B22",
+        "brandColorDark": "#FF7A4A",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/socialreins/SKILL.md"
+    }
+  }
+}

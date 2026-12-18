@@ -1,0 +1,6 @@
+description = "Review or change a SocialReins posting queue"
+prompt = """
+Review the SocialReins queue for this request: {{args}}
+
+Call list-social-sets, then get-queue for the chosen set. Summarize its time zone, weekly slots and next free times. Only call set-queue if the person explicitly asks for a change, and confirm the full replacement before sending.
+"""

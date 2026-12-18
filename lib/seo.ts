@@ -310,6 +310,14 @@ export const seoPages: SeoPage[] = [
     changeFrequency: "monthly",
   },
   {
+    path: "/docs/plugins",
+    title: "Plugins for AI agents: SocialReins",
+    description: "Connect Claude, ChatGPT, Codex, Grok Build and Gemini CLI to SocialReins with official plugins and extensions that schedule and review social posts.",
+    keywords: ["social media plugin", "claude code plugin", "chatgpt plugin", "grok build plugin", "gemini cli extension", "mcp connector"],
+    priority: 0.6,
+    changeFrequency: "monthly",
+  },
+  {
     path: "/guides",
     title: "Guides: SocialReins",
     description: "Practical guides to scheduling, approvals, self-hosting, inboxes and automations for small teams, from the team that builds SocialReins.",
@@ -506,6 +514,7 @@ export function llmsTxt(origin: string = SITE_URL, listed: (path: string) => boo
     "/docs/self-hosted/ai",
     "/docs/api",
     "/docs/mcp",
+    "/docs/plugins",
     "/compare/postiz",
     "/guides/self-hosting-a-social-media-scheduler",
     "/tools/character-counter",

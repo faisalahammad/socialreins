@@ -1,0 +1,20 @@
+{
+  "name": "socialreins",
+  "interface": {
+    "displayName": "SocialReins"
+  },
+  "plugins": [
+    {
+      "name": "socialreins",
+      "source": {
+        "source": "local",
+        "path": "./plugins/agent"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

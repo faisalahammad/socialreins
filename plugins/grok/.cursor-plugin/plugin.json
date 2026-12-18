@@ -1,0 +1,26 @@
+{
+  "name": "socialreins",
+  "version": "0.5.0",
+  "description": "Schedule, check and review social media posts with SocialReins over MCP.",
+  "author": {
+    "name": "Binary Labs LLC",
+    "url": "https://socialreins.com"
+  },
+  "homepage": "https://socialreins.com/docs/plugins",
+  "repository": "https://github.com/socialreins/socialreins",
+  "license": "AGPL-3.0-only",
+  "keywords": ["social media", "scheduling", "posts", "approvals", "analytics", "mcp"],
+  "logo": "assets/logo.png",
+  "variables": {
+    "type": "object",
+    "properties": {
+      "SOCIALREINS_MCP_URL": {
+        "type": "string",
+        "title": "SocialReins MCP URL",
+        "description": "https://brain.socialreins.com/mcp for SocialReins Cloud, or https://<your-brain-host>/mcp for your own self-hosted install.",
+        "default": "https://brain.socialreins.com/mcp"
+      }
+    },
+    "required": ["SOCIALREINS_MCP_URL"]
+  }
+}
