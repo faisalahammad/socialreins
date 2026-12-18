@@ -33,18 +33,19 @@ jobs:
       - run: shellcheck scripts/*.sh .github/scripts/*.sh
       - run: npm test
 
-  # The Chromium suite (about 1,400 tests) is cut into four shards that run side by side, each on its own runner: on one
+  # The Chromium suite (about 1,400 tests) is cut into six shards that run side by side, each on its own runner: on one
   # runner it took 12 to 17 minutes, and a busy runner hit the limit, which made Railway skip the deploy of a red main.
-  # Playwright deals the test files out to the shards, so every test runs in exactly one of them.
-  # The shard names may change; the required check is the `e2e` job below.
+  # Four shards left the first one with 428 tests and about 5.5 minutes while the others finished in 2 to 3; six brings
+  # the largest shard to about 290 tests (under 4 minutes). Playwright deals the test files out to the shards, so every
+  # test runs in exactly one of them. The shard names may change; the required check is the `e2e` job below.
   e2e-shards:
-    name: e2e-shard (${{ matrix.shard }}/4)
+    name: e2e-shard (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -56,7 +57,7 @@ jobs:
       - name: Install Playwright browsers
         timeout-minutes: 9
         run: .github/scripts/playwright-install.sh chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -77,18 +78,18 @@ jobs:
           test "$RESULT" = success
 
   # WebKit and Firefox run only the tests tagged @cross-browser (playwright.config.ts), so this job adds
-  # Safari and Firefox coverage without doubling the main e2e time. Three shards run side by side: the whole run took 7 to 11
-  # minutes on one runner (setup included) and once hit the 15 minute limit on a busy one; two shards took 5 to 6 minutes, and the slower
-  # one decided how long the whole workflow took.
+  # Safari and Firefox coverage without doubling the main e2e time. Five shards run side by side: three left the first
+  # one with 130 tests and 4.6 minutes while the others took 2.3 to 2.4; five brings the largest shard to about 88 tests.
+  # The whole run once took 7 to 11 minutes on one runner (setup included) and hit the 15 minute limit on a busy one.
   # Not a required check, so the shard names may change.
   e2e-engines:
-    name: e2e-engines (${{ matrix.shard }}/3)
+    name: e2e-engines (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -100,7 +101,7 @@ jobs:
       - name: Install Playwright browsers
         timeout-minutes: 9
         run: .github/scripts/playwright-install.sh webkit firefox
-      - run: npm run test:e2e:engines -- --shard=${{ matrix.shard }}/3
+      - run: npm run test:e2e:engines -- --shard=${{ matrix.shard }}/5
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
