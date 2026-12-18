@@ -1587,7 +1587,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                   const badge = setIds && !active ? { n: 0, word: "" } : inboxBadge(i, current?.id, own);
                   // A comments-only inbox opens on Comments; what it listens to is in its name for a screen reader and on hover.
                   const toComments = inboxCommentsHref(i);
-                  const listens = `${i.is_all && setIds ? "DMs from every account in this set" : listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all })}${toComments ? " Opens Comments." : ""}`;
+                  const listens = `${i.is_all && setIds ? "DMs from every account in this set" : listeningSummary({ kinds: i.filters.kinds, accountIds: i.account_ids, accounts: accountList, all: i.is_all, follows: i.filters.follows })}${toComments ? " Opens Comments." : ""}`;
                   return (
                     <li key={i.id} className="flex items-center">
                       <Link
@@ -1682,13 +1682,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
         {!comments && current && (
           // What the open inbox listens to, the same one line as the switcher.
           <p className="-mt-2 text-sm text-ink-soft lg:mb-3" data-testid="inbox-summary">
-            {listeningSummary({ kinds: current.filters.kinds, accountIds: current.account_ids, accounts: accountList, all: current.is_all })}
+            {listeningSummary({ kinds: current.filters.kinds, accountIds: current.account_ids, accounts: accountList, all: current.is_all, follows: current.filters.follows })}
           </p>
         )}
         {comments && fromInbox && (
           // The inbox the list is filtered by keeps its name and its line here.
           <p className="-mt-2 text-sm text-ink-soft lg:mb-3" data-testid="inbox-summary">
-            In the inbox &quot;{inboxName(fromInbox)}&quot;: {listeningSummary({ kinds: fromInbox.filters.kinds, accountIds: fromInbox.account_ids, accounts: accountList })}
+            In the inbox &quot;{inboxName(fromInbox)}&quot;: {listeningSummary({ kinds: fromInbox.filters.kinds, accountIds: fromInbox.account_ids, accounts: accountList, follows: fromInbox.filters.follows })}
           </p>
         )}
         {goneInbox && (

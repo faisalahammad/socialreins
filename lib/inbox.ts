@@ -15,7 +15,8 @@ export type ListKind = Kind | "comments" | "activity";
 export type ItemState = "open" | "done";
 
 // What narrows an inbox beyond its accounts. Empty lists mean any.
-export type Filters = { kinds: Kind[]; keywords: string[]; unanswered: boolean };
+// `follows` also lists new followers (done, no reply) under Done in this inbox, outside Activity.
+export type Filters = { kinds: Kind[]; keywords: string[]; unanswered: boolean; follows?: boolean };
 // A custom inbox holds the items of its accounts; "All" (`is_all`) holds every item and no `account_ids`.
 // `open_count` (open items, follows left out) comes with the list only; a narrowed view asks
 // `countItems` for what it shows.
@@ -31,7 +32,7 @@ export const inboxName = (i: Inbox) => (i.is_all ? "All inboxes" : i.name);
 // full, so a badge beside it that counts comments too is not read as DMs only. The network is named
 // only when every account is on one; accounts not in the list (gone or still loading) are left out
 // of the network count but still counted.
-export type Listening = { kinds: Kind[]; accountIds: string[]; accounts: { id: string; provider: string }[]; all?: boolean };
+export type Listening = { kinds: Kind[]; accountIds: string[]; accounts: { id: string; provider: string }[]; all?: boolean; follows?: boolean };
 const listeningKinds = (kinds: Kind[]) => {
   const has = (k: Kind) => kinds.includes(k);
   const post = has("comment") && has("mention") ? "Comments and mentions" : has("comment") ? "Comments" : has("mention") ? "Mentions" : "";
@@ -42,7 +43,7 @@ const listeningKinds = (kinds: Kind[]) => {
   }
   return post || "DMs, comments and mentions";
 };
-export function listeningSummary({ kinds, accountIds, accounts, all }: Listening): string {
+export function listeningSummary({ kinds, accountIds, accounts, all, follows }: Listening): string {
   // "All inboxes" holds the DMs of every account with an inbox; the number says how many that is.
   if (all) {
     const n = inboxCapable(accounts).length;
@@ -52,7 +53,7 @@ export function listeningSummary({ kinds, accountIds, accounts, all }: Listening
   const held = accounts.filter((a) => accountIds.includes(a.id));
   const networks = [...new Set(held.map((a) => a.provider))];
   const count = `${accountIds.length} ${accountIds.length === 1 ? "account" : "accounts"}`;
-  return `${listeningKinds(kinds)} from ${count}${networks.length === 1 ? ` on ${platformName(networks[0]!)}` : ""}`;
+  return `${listeningKinds(kinds)} from ${count}${networks.length === 1 ? ` on ${platformName(networks[0]!)}` : ""}${follows ? ", and new followers" : ""}`;
 }
 // Inbox-capable accounts no custom inbox holds: their items show only in All inboxes.
 export function unboxed<A extends { id: string; provider: string }>(accounts: A[], inboxes: Inbox[]) {

@@ -177,7 +177,7 @@ export const features: Feature[] = [
         bullets: [
           "Pick the accounts each inbox holds, for example one inbox per brand. An account can be in more than one.",
           "Filter by kind: comments, mentions or DMs. An inbox of comments and mentions only is a comments inbox.",
-          "Filter by keyword, or show only what nobody has answered yet.",
+          "Filter by keyword, or show only what nobody has answered yet. Tick Show new followers to list follows in that inbox too; otherwise follows appear only under Activity.",
           "Everyone on the team sees the same inboxes.",
         ],
       },

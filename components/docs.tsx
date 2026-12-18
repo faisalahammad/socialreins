@@ -803,7 +803,7 @@ function Inbox({ mode }: { mode: Mode }) {
 
       <h2 id="custom">What a custom inbox listens to</h2>
       <p>
-        An inbox is a saved set of accounts plus what to listen to: comments, mentions, DMs, a keyword, or only what nobody has answered. It belongs to the team, so everyone sees the same inboxes, and an account can be in more than one.
+        An inbox is a saved set of accounts plus what to listen to: comments, mentions, DMs, a keyword, or only what nobody has answered. It belongs to the team, so everyone sees the same inboxes, and an account can be in more than one. A custom inbox can also tick Show new followers to list followers under Done; they have no reply to send, so otherwise they appear only under Activity.
       </p>
       <p>
         Under its name, an inbox says what it listens to in one line, such as Comments and mentions from 2 accounts on Instagram, or DMs from 3 accounts. With no kind ticked it reads Everything, and a new inbox needs at least one account.

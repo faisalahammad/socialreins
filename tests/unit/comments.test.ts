@@ -172,6 +172,7 @@ describe("what an inbox listens to", () => {
     expect(listeningSummary({ kinds: ["comment", "mention"], accountIds: ["i1", "i2"], accounts: held })).toBe("Comments and mentions from 2 accounts on Instagram");
     expect(listeningSummary({ kinds: ["dm"], accountIds: ["i1"], accounts: held })).toBe("DMs from 1 account on Instagram");
     expect(listeningSummary({ kinds: ["dm"], accountIds: ["i1", "i2", "b1"], accounts: held })).toBe("DMs from 3 accounts");
+    expect(listeningSummary({ kinds: ["dm"], accountIds: ["i1", "i2", "b1"], accounts: held, follows: true })).toBe("DMs from 3 accounts, and new followers");
     expect(listeningSummary({ kinds: ["comment", "dm"], accountIds: ["i1", "i2"], accounts: held })).toBe("DMs and comments from 2 accounts on Instagram");
   });
   it("names every kind for no kind and for all three, and nothing for no account", () => {
