@@ -415,7 +415,7 @@ export const guides: Guide[] = [
       {
         question: "Can SocialReins post to a LinkedIn Page today?",
         answer:
-          "No. A Page needs LinkedIn's Community Management API approval for the app, with a registered organization, a verified Page and a Page administrator. Until that approval, a Page cannot be connected.",
+          "No. A Page needs LinkedIn's Community Management API approval for the app, with a registered organization, a verified Page and a Page administrator. Until that approval, a Page cannot be connected. The connect for Pages, posting as a Page and its comment automations are built and switch on after that approval.",
       },
       {
         question: "Can a personal LinkedIn profile post?",

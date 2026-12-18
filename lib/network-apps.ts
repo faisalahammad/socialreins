@@ -197,10 +197,10 @@ export const networkApps: NetworkApp[] = [
     name: "LinkedIn",
     where: "LinkedIn Developers",
     url: "https://www.linkedin.com/developers/apps",
-    intro: "This connects a person's own profile: posts go out as the person who connects. It does not connect a Company Page.",
+    intro: "This connects a person's own profile: posts go out as the person who connects. Once LinkedIn approves the app for the Community Management API, the same sign-in also adds every Company Page that person administers, and posts and comments can go out as those Pages.",
     glance: {
       setup: "A LinkedIn app attached to a Company Page.",
-      review: "None for posting as a person. Reading a Page's comments needs LinkedIn's approval.",
+      review: "None for posting as a person. Connecting and posting as a Company Page and reading its comments need LinkedIn's Community Management API approval.",
       cost: "We know of no fee from LinkedIn.",
     },
     needs: [
@@ -218,16 +218,16 @@ export const networkApps: NetworkApp[] = [
     ],
     redirect: [{ path: "/connect/linkedin/callback", use: "Auth tab, Authorized redirect URLs" }],
     webhooks: [],
-    scopes: ["openid", "profile", "email", "w_member_social"],
+    scopes: ["openid", "profile", "email", "w_member_social", "rw_organization_admin", "r_organization_social_feed", "w_organization_social_feed", "w_organization_social"],
     env: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
     time:
       "No review for the two products. LinkedIn's access tokens last 60 days and only a limited set of partners get a refresh token, so each person reconnects about every two months: SocialReins shows the account as expiring. Share on LinkedIn allows 150 requests per member a day and 100,000 per app a day.",
     modes: [
       "Posting as a person has no test mode to leave: LinkedIn describes both products as self-service, so it works for anyone who connects.",
-      "There is no LinkedIn inbox and no LinkedIn automation yet. LinkedIn gives apps no messages, and lets an app read comments only on a Page's posts, after it approves the app for its Community Management API. A personal profile's comments are never readable.",
+      "There is no LinkedIn inbox and no LinkedIn automation yet. LinkedIn gives apps no messages, and lets an app read comments only on a Page's posts, after it approves the app for its Community Management API. A personal profile's comments are never readable. Until that approval the connect asks only for the profile scopes, so a personal profile still connects for publishing.",
       "The Community Management API is for a registered legal organization with a commercial use. LinkedIn asks for a business email (a personal address fails), the organization's legal name, address, website and privacy policy, and an app whose Page is verified. It begins with a development tier (500 calls per app and 100 per member a day, no webhooks, with 12 months to finish) and moves you to a standard tier after a screen recording and test logins. LinkedIn states no review time.",
       "LinkedIn says to ask for that development tier with a new app that holds no other product. That may not fit one app that also posts as a person. We could not find out, and at the time of writing we have not been through this approval ourselves.",
-      "The code for answering and liking comments on a Page is built and stays off. After LinkedIn approves, tick \"LinkedIn approved the Community Management API\" on the LinkedIn card (Settings, Social apps), or set LINKEDIN_COMMUNITY_API=true. It never works for a personal profile.",
+      "The code for connecting Company Pages, posting as a Page and answering and liking its comments is built and stays off. After LinkedIn approves, tick \"LinkedIn approved the Community Management API\" on the LinkedIn card (Settings, Social apps), or set LINKEDIN_COMMUNITY_API=true. The connect then asks for the Page permissions and adds every Page the signed-in member administers. It never works for a personal profile.",
     ],
     prepare: [
       "Nothing for the two products. For the Community Management API: the legal details above, a screen recording of the integration and test logins for the standard tier.",
@@ -236,7 +236,7 @@ export const networkApps: NetworkApp[] = [
       "A redirect address that does not match: LinkedIn answers 401 with \"Redirect_uri doesn't match\".",
       "Asking for a permission before its product is on the app: LinkedIn refuses the scope. Add both products first.",
       "Adding a product after people connected. A person who connected with fewer permissions has to connect again.",
-      "Expecting posts to a Company Page. This connects personal profiles.",
+      "Expecting posts to a Company Page without LinkedIn's approval. Until the Community Management API is approved this connects personal profiles only.",
     ],
     official: [
       { label: "Getting access", url: "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access" },

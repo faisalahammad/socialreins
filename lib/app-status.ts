@@ -117,11 +117,11 @@ export const appStatus: AppStatusEntry[] = [
     summary:
       "LinkedIn's standard products, Share on LinkedIn and Sign In with LinkedIn, are in place for posting as a person. Comments and Pages need the Community Management API, which LinkedIn has not approved.",
     features: [
-      { name: "Publishing", state: "built", note: "Text, images, a video or a PDF to a personal profile, with a first comment. A real post has not been checked since the latest releases." },
+      { name: "Publishing", state: "built", note: "Text, images, a video or a PDF to a personal profile, with a first comment. Once LinkedIn approves the Community Management API, the same connect also adds every Company Page the person administers and posts as those Pages. A real post has not been checked since the latest releases." },
       {
         name: "Comments",
         state: "waiting",
-        note: "LinkedIn lets an app read comments only on a Page's posts, after it approves the Community Management API. A personal profile's comments are never readable.",
+        note: "LinkedIn lets an app read comments only on a Page's posts, after it approves the Community Management API. A personal profile's comments are never readable. The Page connect, reader and reply are built and switched off until that approval.",
       },
       { name: "Messages (DMs)", state: "unavailable", note: "LinkedIn gives apps no messages." },
       { name: "Likes and reactions", state: "waiting", note: "Answering and liking a Page's comments is built and switched off until that approval." },
