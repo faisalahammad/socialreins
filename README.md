@@ -138,7 +138,7 @@ To upgrade, back up the database and `.env` first, then run `git pull && docker 
 
 **Uploaded media lives in the `media` volume** (`/var/lib/brain/media` in the brain container). Keep it between restarts and upgrades, and back it up with the database: a draft, scheduled or queued post that names an uploaded file needs it at publish time, and a post whose file is gone fails with a 404. Remove the volume only on purpose (`docker compose down -v` does). With a bucket (Admin console, Storage; Cloudflare R2, S3 or any S3-compatible service) nothing is kept on the server's disk.
 
-brain waits up to two minutes for posts in flight when it is stopped (`stop_grace_period: 150s`), so `docker compose up -d` can take that long to replace it. web has a health check; brain has none, because its image has neither `curl` nor `wget`, so `docker compose ps` shows brain as running, not as healthy.
+brain waits up to two minutes for posts in flight when it is stopped (`stop_grace_period: 150s`), so `docker compose up -d` can take that long to replace it. brain and web both have health checks (`brain-laravel --health` asks brain's own `/health`; web asks its home page), `web` waits for `brain` to be healthy and `brain` waits for Postgres, so `docker compose ps` shows each one as healthy once it is ready.
 
 Remove everything, data included: `docker compose down -v`.
 
@@ -225,6 +225,8 @@ npm run build && npm run test:e2e                  # Playwright against the prod
 - **`WEB_SERVER_KEY`** (optional, at least 32 characters, `openssl rand -hex 32`, the same value as brain's): sent as `X-Web-Key` on the server's own reads of a link in bio page and of a short link (`/l/<code>`), so a visitor's page view or click does not use up brain's per-IP limit (every read comes from this one address). Unset, those reads are limited like any other.
 - **`INDEXNOW_KEY`** (optional): serves `/indexnow.txt` for IndexNow pings (send `keyLocation=https://<your host>/indexnow.txt` with each ping). Unset, it returns 404.
 - **`GA_MEASUREMENT_ID`** (optional, a GA4 `G-` id): turns on Google Analytics for the public marketing pages only (never the signed-in app, `/p/` pages or addresses with a token); `proxy.ts` then allows Google's script and hits in the CSP.
+- **`STATUS_URL`** (optional, an `https` address): links to your status page from the Docs menu and the Cmd or Ctrl + K menu. Unset, no status link is shown.
+- **`SOCIALREINS_EDITION`** (optional, `cloud` or `self-hosted`): overrides how the install chooses its edition. Normally any hostname other than `socialreins.com` is self-hosted: `/` redirects to sign-in and the Cloud marketing pages answer 404. Set `cloud` only for website work on localhost or a preview deploy.
 
 Every response carries `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`): browsers ignore it over plain http, and once they see it over https they use https for that hostname, on every port, for a year.
 
