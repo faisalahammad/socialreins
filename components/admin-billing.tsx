@@ -7,7 +7,7 @@ export function AdminBilling() {
   return (
     <AdminSettingsGroup
       group="billing"
-      intro="Only for a server that charges for plans, as socialreins.com does. If this server is for your own team, leave everything here empty: nothing is limited or charged."
+      intro="Billing is off by default: this server is free, with no plan limits or charges, and leaving everything empty keeps it that way. Turn it on only if you want to charge teams on this server, as socialreins.com does: use your own Stripe account and prices below."
       badge={(g) => (g.configured ? { text: "Charging for plans", on: true } : { text: "Not charging: nothing is limited", on: false })}
       steps={[
         <>
