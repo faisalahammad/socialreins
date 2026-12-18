@@ -515,6 +515,12 @@ export function InboxAutomations() {
         <li>Mail your team, assign the conversation, or stop newer automations from acting on the same item.</li>
       </ul>
       <p>
+        A button under a flow&apos;s DM either sends a payload back (a quick reply, which can start a follow-up
+        automation) or opens an https link. With a link button Facebook shows Messenger&apos;s button template and
+        Instagram a generic template, so the DM text has to stay within 640 characters on Facebook and 80 on
+        Instagram. Bluesky shows the link as a numbered line after the text.
+      </p>
+      <p>
         The{" "}
         <Link href="/features/automations" className={link}>
           automations page

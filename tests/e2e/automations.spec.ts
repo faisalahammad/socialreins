@@ -485,6 +485,51 @@ test("assigns the item to a teammate in one reply and as a flow step", async ({ 
   });
 });
 
+test("a flow button can open a link instead of sending a payload", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/automations/new?template=dm-keyword");
+  await page.getByLabel("Name", { exact: true }).fill("Link flow");
+  const doThis = page.getByRole("group", { name: "Do this" });
+  await doThis.getByRole("radio", { name: "A flow of steps" }).check();
+  await step(page, 1).getByRole("button", { name: "Add a button" }).click();
+  await step(page, 1).getByLabel("Button 1 label").fill("Site");
+  await expect(step(page, 1).getByLabel("Button 1 when tapped")).toHaveValue("payload");
+  await step(page, 1).getByLabel("Button 1 when tapped").selectOption("link");
+  await expect(step(page, 1).getByLabel("Button 1 link")).toBeVisible();
+  await expect(step(page, 1).getByLabel("Payload")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(step(page, 1).getByRole("alert")).toContainText('The link "" doesn\'t work: use a full https:// address.');
+  expect(state.bodies).toHaveLength(0);
+  await step(page, 1).getByLabel("Button 1 link").fill("http://example.com");
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(step(page, 1).getByRole("alert")).toContainText("use a full https:// address.");
+  await step(page, 1).getByLabel("Button 1 link").fill("https://example.com/guide");
+
+  // A link and a payload button can mix under one template.
+  await step(page, 1).getByRole("button", { name: "Add a button" }).click();
+  await step(page, 1).getByLabel("Button 2 label").fill("Yes");
+  await expect(page.getByRole("region", { name: "Preview" })).toContainText("Site");
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(page).toHaveURL("/t/acme22/automations/a2");
+  expect(state.bodies[0]).toMatchObject({
+    steps: [
+      {
+        type: "send_dm",
+        text: "Hi {name}, thanks for asking! Here are our prices: ",
+        buttons: [
+          { label: "Site", url: "https://example.com/guide" },
+          { label: "Yes", payload: "yes" },
+        ],
+      },
+    ],
+  });
+  expect((state.bodies[0] as { steps: { buttons: object[] }[] }).steps[0]!.buttons[0]).not.toHaveProperty("payload");
+  const summary = page.getByRole("region", { name: "Link flow" });
+  await expect(summary.getByRole("list", { name: "Steps" })).toContainText("Site");
+  await expect(summary.getByRole("list", { name: "Steps" })).toContainText("Yes");
+});
+
 test("detail shows stats and the run history with who, readable reasons and Load more", async ({ page }) => {
   await brain(page, "owner");
   await page.goto("/automations/a1");

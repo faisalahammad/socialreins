@@ -39,6 +39,7 @@ import {
   effectFits,
   isActivity,
   isSend,
+  linkOk,
   whyNot,
   linkedinAutomation,
   blockText,
@@ -396,7 +397,18 @@ it("switches with enable and disable", async () => {
 
 describe("flows", () => {
   type Dm = Extract<StepDraft, { type: "send_dm" }>;
-  const dm = (text: string, ...labels: string[]): Dm => ({ id: newStep("send_dm").id, type: "send_dm", text, buttons: labels.map((label) => ({ label, payload: slug(label), own: false })) });
+  const dm = (text: string, ...labels: string[]): Dm => ({
+    id: newStep("send_dm").id,
+    type: "send_dm",
+    text,
+    buttons: labels.map((label) => ({ label, kind: "payload", payload: slug(label), url: "", own: false })),
+  });
+  const linked = (text: string, ...links: [string, string][]): Dm => ({
+    id: newStep("send_dm").id,
+    type: "send_dm",
+    text,
+    buttons: links.map(([label, url]) => ({ label, kind: "link", payload: "", url, own: true })),
+  });
   const wait = (amount: string, unit: "minutes" | "hours" | "days" = "minutes"): StepDraft => ({ id: newStep("wait").id, type: "wait", amount, unit });
   const texts = (steps: Parameters<typeof flowProblems>[0], trigger: Draft["trigger"] = "dm_received") => flowProblems(steps, trigger).map((p) => [p.step, p.text]);
 
@@ -458,13 +470,29 @@ describe("flows", () => {
     expect(texts([newStep("reply_publicly", "{name}".repeat(5))], "comment_received")).toEqual([[0, "Too long: at most 300 characters."]]);
     // Buttons: up to 3, a label of 1 to 20, a payload brain takes, each its own.
     expect(texts([dm("Hi", "A", "B", "C", "D")])).toEqual([[0, "A DM takes up to 3 buttons."]]);
-    expect(texts([{ ...dm("Hi"), buttons: [{ label: " ", payload: "button", own: false }] }])).toEqual([[0, "Give every button a label."]]);
-    expect(texts([{ ...dm("Hi"), buttons: [{ label: "x".repeat(21), payload: "x", own: false }] }])[0]![1]).toContain("too long: at most 20");
-    expect(texts([{ ...dm("Hi"), buttons: [{ label: "Yes", payload: "Yes!", own: true }] }])).toEqual([[0, 'The payload "Yes!" doesn\'t work: 1 to 64 lower-case letters, digits, - and _.']]);
+    expect(texts([{ ...dm("Hi"), buttons: [{ label: " ", kind: "payload", payload: "button", url: "", own: false }] }])).toEqual([[0, "Give every button a label."]]);
+    expect(texts([{ ...dm("Hi"), buttons: [{ label: "x".repeat(21), kind: "payload", payload: "x", url: "", own: false }] }])[0]![1]).toContain("too long: at most 20");
+    expect(texts([{ ...dm("Hi"), buttons: [{ label: "Yes", kind: "payload", payload: "Yes!", url: "", own: true }] }])).toEqual([[0, 'The payload "Yes!" doesn\'t work: 1 to 64 lower-case letters, digits, - and _.']]);
     expect(texts([dm("Hi", "Yes"), dm("Again", "Yes")])).toEqual([
       [0, 'Two buttons share the payload "yes". Give each its own under Advanced.'],
       [1, 'Two buttons share the payload "yes". Give each its own under Advanced.'],
     ]);
+    // Link buttons: an https address with a host, no credentials, up to 2000 bytes.
+    expect(linkOk("https://example.com/a?b=1")).toBe(true);
+    for (const bad of ["", "http://example.com", "https://", "https://user:pass@example.com", "https://example.com/a b", `https://example.com/${"a".repeat(2000)}`])
+      expect(linkOk(bad), bad).toBe(false);
+    expect(texts([linked("Hi", ["Site", "https://example.com"])])).toEqual([]);
+    expect(texts([linked("Hi", ["Site", "http://example.com"])])).toEqual([[0, 'The link "http://example.com" doesn\'t work: use a full https:// address.']]);
+    expect(texts([linked("Hi", ["Site", ""])])).toEqual([[0, 'The link "" doesn\'t work: use a full https:// address.']]);
+    // Meta's templates cap the text with a link button: 640 characters on Facebook, 80 on Instagram.
+    expect(texts([linked("a".repeat(640), ["Site", "https://example.com"])])).toEqual([]);
+    expect(texts([linked("a".repeat(641), ["Site", "https://example.com"])])).toEqual([[0, "A link button sends this DM as Meta's template, which takes up to 640 characters of text. Shorten it."]]);
+    expect(flowProblems([linked("a".repeat(80), ["Site", "https://example.com"])], "dm_received", ["instagram"])).toEqual([]);
+    expect(flowProblems([linked("a".repeat(81), ["Site", "https://example.com"])], "dm_received", ["instagram"]).map((p) => p.text)).toEqual([
+      "With a link button on Instagram, the DM text can be at most 80 characters. Shorten it, or limit this automation to Facebook.",
+    ]);
+    // A payload button is a quick reply, not a template, so Instagram's 80 does not apply.
+    expect(flowProblems([dm("a".repeat(81), "Yes")], "dm_received", ["instagram"])).toEqual([]);
   });
 
   it("turns one reply into a flow and back", () => {
@@ -527,7 +555,18 @@ describe("flows", () => {
   it("keeps a loaded payload when its label changes, and trims labels", () => {
     const [first] = draftOf(saved).steps;
     expect(first).toMatchObject({ buttons: [{ label: "Yes please", payload: "guide_yes", own: true }, { own: true }] });
-    expect(stepsBody([{ ...dm("Hi"), buttons: [{ label: "  Yes  ", payload: "yes", own: false }] }])).toEqual([{ type: "send_dm", text: "Hi", buttons: [{ label: "Yes", payload: "yes" }] }]);
+    expect(stepsBody([{ ...dm("Hi"), buttons: [{ label: "  Yes  ", kind: "payload", payload: "yes", url: "", own: false }] }])).toEqual([{ type: "send_dm", text: "Hi", buttons: [{ label: "Yes", payload: "yes" }] }]);
+    // A link button saves only its URL, trims both fields, and comes back as a link draft.
+    expect(stepsBody([linked("Hi", ["  Site  ", "  https://example.com/a  "])])).toEqual([
+      { type: "send_dm", text: "Hi", buttons: [{ label: "Site", url: "https://example.com/a" }] },
+    ]);
+    const linkSaved = { ...saved, steps: [{ type: "send_dm", text: "Hi", buttons: [{ label: "Site", url: "https://example.com" }] }] } as Automation;
+    expect(canEdit(linkSaved)).toBe(true);
+    expect(draftOf(linkSaved).steps[0]).toMatchObject({ buttons: [{ label: "Site", kind: "link", payload: "", url: "https://example.com" }] });
+    expect(canEdit({ ...saved, steps: [{ type: "send_dm", text: "Hi", buttons: [{ label: "Site", payload: "x", url: "https://example.com" }] }] } as Automation)).toBe(false);
+    expect(flowOutline([
+      { type: "send_dm", text: "Hi", buttons: [{ label: "Site", url: "https://example.com" }] },
+    ])).toBe("DM");
   });
 
   it("drops what a new trigger can't send from the steps", () => {
@@ -694,7 +733,7 @@ describe("duplicateDraft", () => {
     updated_at: "",
     ...extra,
   });
-  const payloads = (d: Draft) => d.steps.flatMap((s) => (s.type === "send_dm" ? s.buttons.map((b) => b.payload) : []));
+  const payloads = (d: Draft) => d.steps.flatMap((s) => (s.type === "send_dm" ? s.buttons.filter((b) => b.kind === "payload").map((b) => b.payload) : []));
 
   it("is switched off and named as a copy, within the 60 characters a name takes", () => {
     const d = duplicateDraft(source({ actions: [{ type: "send_dm", text: "Hi" }, { type: "tag_contact", tag: "vip" }], fallback_public_reply: "Check your DMs" }));
@@ -724,6 +763,17 @@ describe("duplicateDraft", () => {
       { type: "send_dm", text: "Sure?", buttons: ["No"] },
       { type: "tag_contact", tag: "asked" },
     ]);
+  });
+
+  it("keeps a link button as it is when copying", () => {
+    const steps = [
+      { type: "send_dm" as const, text: "See", buttons: [{ label: "Site", url: "https://example.com" }, { label: "Yes", payload: "yes" }] },
+    ];
+    const d = duplicateDraft(source({ steps }));
+    expect(stepsBody(d.steps)).toEqual([
+      { type: "send_dm", text: "See", buttons: [{ label: "Site", url: "https://example.com" }, { label: "Yes", payload: "yes-2" }] },
+    ]);
+    expect(sameSteps(stepsBody(d.steps), [{ type: "send_dm", text: "See", buttons: [{ label: "Site", url: "https://example.com/" }, { label: "Yes", payload: "yes-2" }] }])).toBe(false);
   });
 
   it("keeps the payloads a button automation listens for", () => {

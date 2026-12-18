@@ -91,7 +91,7 @@ export const automationMessages: Partial<Record<Failure, ReactNode>> = {
   meta_reply_window: "Facebook and Instagram take a DM only within 24 hours of the person's message. Shorten the waits.",
   invalid_conditions: "One of the accounts, the set or a post link is no longer valid, a keyword is too long, or a condition does not fit this trigger. Check them and try again.",
   invalid_actions: "Add a DM text or a public reply that this trigger can send.",
-  invalid_text: "A text is too long or holds {page} where it can't go. DMs take 1000 characters and public replies 300 (500 on Threads, with an emoji counted as its bytes), with {name} counted as 64 and {page} as 100. {page} works only for comments and mentions, and needs a space before it and a space or the end after it.",
+  invalid_text: "A text is too long or holds {page} where it can't go. DMs take 1000 characters and public replies 300 (500 on Threads, with an emoji counted as its bytes), with {name} counted as 64 and {page} as 100. A link button also holds the DM text to 640 characters on Facebook and 80 on Instagram. {page} works only for comments and mentions, and needs a space before it and a space or the end after it.",
   invalid_fallback: "The fallback reply does not work: it needs a DM text, at most 300 characters, with {name} counted as 64 and {page} as 100, and {page} needs a space before it and a space or the end after it.",
   invalid_steps: "A step does not work. A flow takes 1 to 10 steps, can't start or end with a wait (1 minute to 7 days), sends only what its trigger can send, and each DM takes up to 3 buttons with a label of 1 to 20 characters.",
   actions_and_steps: "An automation is one reply or a flow of steps, not both. Reload the page and try again.",

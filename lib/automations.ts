@@ -55,7 +55,9 @@ export type AssignAction = { type: "assign"; user_id: string };
 export type AiDraftAction = { type: "ai_draft_reply"; prompt: string };
 export type Action = { type: "send_dm" | "reply_publicly"; text: string } | AiSend | AiDraftAction | TagAction | Effect | AssignAction;
 export const MAX_TAG_ACTIONS = 3;
-export type Button = { label: string; payload: string };
+// A flow DM button: a payload quick reply (its click starts a `button_clicked` automation) or a
+// link button that opens an https address and sends nothing back.
+export type Button = { label: string; payload?: string; url?: string };
 // One step of a flow. brain leaves `buttons` out when a DM has none.
 export type Step = { type: "send_dm"; text: string; buttons?: Button[] } | { type: "reply_publicly"; text: string } | AiSend | { type: "wait"; minutes: number } | { type: "wait_for_reply"; minutes: number } | TagAction | Effect | AssignAction | AiDraftAction;
 // Why runs were skipped or failed, with how many each, most first.
@@ -374,12 +376,20 @@ function knownStep(s: unknown) {
   if (x.type === "tag_contact") return only("tag") && isText(x.tag);
   if (x.type === "ai_send_dm" || x.type === "ai_reply_publicly" || x.type === "ai_draft_reply") return only("prompt") && isText((x as { prompt?: unknown }).prompt);
   const buttons = x.buttons ?? [];
+  const button = (b: unknown) => {
+    if (!b || typeof b !== "object") return false;
+    const y = b as { label?: unknown; payload?: unknown; url?: unknown };
+    const keys = Object.keys(y);
+    if (!isText(y.label) || keys.length !== 2) return false;
+    if (keys.includes("payload")) return isText(y.payload);
+    return keys.includes("url") && isText(y.url);
+  };
   return (
     x.type === "send_dm" &&
     only("text", "buttons") &&
     isText(x.text) &&
     Array.isArray(buttons) &&
-    buttons.every((b) => b && Object.keys(b).length === 2 && isText(b.label) && isText(b.payload))
+    buttons.every(button)
   );
 }
 
@@ -448,8 +458,8 @@ export function uniquePayload(base: string, taken: string[]) {
 }
 
 // `own`: the payload was loaded or typed under Advanced, so a new label leaves it alone
-// (a follow-up automation may already listen for it).
-export type ButtonDraft = Button & { own: boolean };
+// (a follow-up automation may already listen for it). `kind` picks the field used on save.
+export type ButtonDraft = { label: string; own: boolean; kind: "payload" | "link"; payload: string; url: string };
 export type StepDraft = { id: number } & (
   | { type: "send_dm"; text: string; buttons: ButtonDraft[] }
   | { type: "reply_publicly"; text: string }
@@ -489,8 +499,15 @@ const stepDraft = (s: Step): StepDraft => {
   if (isEffect(s)) return { id, type: s.type };
   if (s.type === "ai_send_dm" || s.type === "ai_reply_publicly") return { id, type: s.type, text: s.prompt };
   if (s.type === "ai_draft_reply") return { id, type: s.type, text: s.prompt };
-  return s.type === "send_dm" ? { id, type: s.type, text: s.text, buttons: (s.buttons ?? []).map((b) => ({ ...b, own: true })) } : { id, type: s.type, text: s.text };
+  return s.type === "send_dm" ? { id, type: s.type, text: s.text, buttons: (s.buttons ?? []).map(buttonDraft) } : { id, type: s.type, text: s.text };
 };
+export const buttonDraft = (b: Button): ButtonDraft => ({
+  label: b.label,
+  own: true,
+  kind: b.url !== undefined ? "link" : "payload",
+  payload: b.payload ?? "",
+  url: b.url ?? "",
+});
 // The steps as brain takes them. A wait that is not a valid time goes as 0, which `flowProblems` catches first.
 export const stepsBody = (steps: StepDraft[]): Step[] =>
   steps.map((s) => {
@@ -500,12 +517,28 @@ export const stepsBody = (steps: StepDraft[]): Step[] =>
     if (s.type === "reply_publicly") return { type: s.type, text: s.text };
     if (s.type === "ai_send_dm" || s.type === "ai_reply_publicly" || s.type === "ai_draft_reply") return { type: s.type, prompt: s.text };
     if (s.type === "tag_contact") return { type: s.type, tag: cleanTag(s.tag) };
-    const buttons = s.buttons.map((b) => ({ label: b.label.trim(), payload: b.payload }));
+    const buttons = s.buttons.map((b) =>
+      b.kind === "link" ? { label: b.label.trim(), url: b.url.trim() } : { label: b.label.trim(), payload: b.payload },
+    );
     return { type: s.type, text: s.text, ...(buttons.length > 0 && { buttons }) };
   });
 
-// The text as it is checked and as Bluesky shows it: the labels as numbered lines under it.
-export const numbered = (text: string, buttons: Pick<Button, "label">[]) => text + buttons.map((b, i) => `\n${i + 1}. ${b.label.trim()}`).join("");
+// The text as it is checked and as Bluesky shows it: the labels as numbered lines under it, with a
+// link button's address after its label.
+export const numbered = (text: string, buttons: Pick<Button, "label" | "url">[]) =>
+  text + buttons.map((b, i) => `\n${i + 1}. ${b.label.trim()}${b.url?.trim() ? `: ${b.url.trim()}` : ""}`).join("");
+
+// A link button's address: https, a host, no credentials, at most 2000 UTF-8 bytes (as brain checks it).
+export function linkOk(raw: string) {
+  const u = raw.trim();
+  if (!u || /\s/.test(u) || new TextEncoder().encode(u).length > 2000) return false;
+  try {
+    const parsed = new URL(u);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
 
 export type FlowProblem = { step: number | null; text: string };
 // What brain would refuse (422 invalid_steps or invalid_text), in words, with the step's index
@@ -536,7 +569,11 @@ export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: st
   if (isActivity(trigger) && steps.some((s) => isSend(s) || s.type === "tag_contact" || s.type === "wait_for_reply"))
     out.push({ step: null, text: "A like or repost has nobody to message or tag. Remove the message, tag and reply steps." });
   if (steps.length > MAX_STEPS) out.push({ step: null, text: `A flow takes up to ${MAX_STEPS} steps.` });
-  const payloads = steps.flatMap((s) => (s.type === "send_dm" ? s.buttons.map((b) => b.payload) : []));
+  const payloads = steps.flatMap((s) =>
+    s.type === "send_dm" ? s.buttons.filter((b) => b.kind === "payload").map((b) => b.payload) : [],
+  );
+  const widest = (text: string) =>
+    [...text.replaceAll("{name}", "n".repeat(64)).replaceAll("{page}", "p".repeat(100))].length;
   steps.forEach((s, step) => {
     const say = (text: string) => out.push({ step, text });
     if (isWait(s)) {
@@ -565,14 +602,23 @@ export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: st
     const max = s.type === "send_dm" ? 1000 : 300;
     if (!s.text.trim()) say("Write the text.");
     else if (templateLength(numbered(s.text, buttons)) > max && !(threadsOnly(providers) && s.type === "reply_publicly"))
-      say(`Too long: at most ${max} characters${buttons.length ? ", the button labels included" : ""}.`);
+      say(`Too long: at most ${max} characters${buttons.length ? `, the button labels${buttons.some((b) => b.kind === "link") ? " and links" : ""} included` : ""}.`);
     if (!pub && s.text.includes("{page}")) say("{page} works only for comments and mentions.");
     if (buttons.length > MAX_BUTTONS) say(`A DM takes up to ${MAX_BUTTONS} buttons.`);
     for (const b of buttons) {
       const n = [...b.label.trim()].length;
       if (n < 1 || n > MAX_LABEL) say(n ? `The label "${b.label.trim()}" is too long: at most ${MAX_LABEL} characters.` : "Give every button a label.");
-      if (!payloadOk(b.payload)) say(`The payload "${b.payload}" doesn't work: 1 to 64 lower-case letters, digits, - and _.`);
-      else if (payloads.indexOf(b.payload) !== payloads.lastIndexOf(b.payload)) say(`Two buttons share the payload "${b.payload}". Give each its own under Advanced.`);
+      if (b.kind === "link") {
+        if (!linkOk(b.url)) say(`The link "${b.url.trim()}" doesn't work: use a full https:// address.`);
+      } else {
+        if (!payloadOk(b.payload)) say(`The payload "${b.payload}" doesn't work: 1 to 64 lower-case letters, digits, - and _.`);
+        else if (payloads.indexOf(b.payload) !== payloads.lastIndexOf(b.payload)) say(`Two buttons share the payload "${b.payload}". Give each its own under Advanced.`);
+      }
+    }
+    if (buttons.some((b) => b.kind === "link")) {
+      if (widest(s.text) > 640) say("A link button sends this DM as Meta's template, which takes up to 640 characters of text. Shorten it.");
+      else if (providers.includes("instagram") && widest(s.text) > 80)
+        say("With a link button on Instagram, the DM text can be at most 80 characters. Shorten it, or limit this automation to Facebook.");
     }
   });
   // Threads: replies and mentions only, a public reply of 500 UTF-8-counted characters, never a DM.
@@ -876,8 +922,9 @@ export function draftOf(a?: Automation, templateId?: string | null, payload?: st
 // the copy's. Conditions (a button automation's payloads too), steps and tags come over as they are.
 export function duplicateDraft(a: Automation): Draft {
   const d = draftOf(a);
-  const taken = d.steps.flatMap((s) => (s.type === "send_dm" ? s.buttons.map((b) => b.payload) : []));
+  const taken = d.steps.flatMap((s) => (s.type === "send_dm" ? s.buttons.filter((b) => b.kind === "payload").map((b) => b.payload) : []));
   const own = (b: ButtonDraft) => {
+    if (b.kind !== "payload") return b;
     const payload = uniquePayload(b.payload, taken);
     taken.push(payload);
     return { ...b, payload };
@@ -893,7 +940,7 @@ export function duplicateDraft(a: Automation): Draft {
 // Whether two flows are the same steps, whatever order brain wrote a step's keys in. No steps equals no steps.
 export function sameSteps(a: Step[] | null | undefined, b: Step[] | null | undefined) {
   const flat = (steps: Step[] | null | undefined) =>
-    JSON.stringify((steps ?? []).map((s) => (isWait(s) ? [s.type, s.minutes] : s.type === "assign" ? [s.type, s.user_id] : isEffect(s) ? [s.type] : s.type === "tag_contact" ? [s.type, s.tag] : "prompt" in s ? [s.type, s.prompt] : [s.type, s.text, ...("buttons" in s ? (s.buttons ?? []) : []).flatMap((x) => [x.label, x.payload])])));
+    JSON.stringify((steps ?? []).map((s) => (isWait(s) ? [s.type, s.minutes] : s.type === "assign" ? [s.type, s.user_id] : isEffect(s) ? [s.type] : s.type === "tag_contact" ? [s.type, s.tag] : "prompt" in s ? [s.type, s.prompt] : [s.type, s.text, ...("buttons" in s ? (s.buttons ?? []) : []).flatMap((x) => [x.label, x.payload ?? "", x.url ?? ""])])));
   return flat(a) === flat(b);
 }
 

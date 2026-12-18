@@ -16,6 +16,7 @@ import {
   isEffect,
   isSend,
   isWait,
+  linkOk,
   newStep,
   numbered,
   payloadOk,
@@ -205,8 +206,8 @@ export function FlowTimeline({ icon, trigger, steps, fallback, members = [] }: {
                   </span>
                   {s.type === "send_dm" && s.buttons && s.buttons.length > 0 && (
                     <ul aria-label="Buttons" className="flex flex-wrap gap-1.5">
-                      {s.buttons.map((b) => (
-                        <li key={b.payload} className="badge tone text-ink">
+                      {s.buttons.map((b, k) => (
+                        <li key={b.url ?? b.payload ?? k} className="badge tone text-ink">
                           {b.label}
                         </li>
                       ))}
@@ -254,7 +255,11 @@ export function FlowEditor({
   const tokens = t.publicReply ? ["{name}", "{page}"] : ["{name}"];
   const full = steps.length >= MAX_STEPS;
   const patch = (i: number, p: object) => onChange(steps.map((s, at) => (at === i ? ({ ...s, ...p } as StepDraft) : s)));
-  const taken = (except?: ButtonDraft) => steps.flatMap((s) => (s.type === "send_dm" ? s.buttons : [])).filter((b) => b !== except).map((b) => b.payload);
+  const taken = (except?: ButtonDraft) =>
+    steps
+      .flatMap((s) => (s.type === "send_dm" ? s.buttons : []))
+      .filter((b) => b !== except && b.kind === "payload")
+      .map((b) => b.payload);
 
   function move(i: number, by: -1 | 1) {
     const next = [...steps];
@@ -402,7 +407,11 @@ export function FlowEditor({
                           tokens={tokens}
                           placeholder={s.type === "send_dm" ? "Hi {name}, here is the link you asked for: ..." : "Sent you a DM, {name}!"}
                           length={s.type === "send_dm" ? templateLength(numbered(s.text, s.buttons)) : replyLimit(providers).size(s.text)}
-                          hint={s.type === "send_dm" && s.buttons.length ? "The button labels count too." : undefined}
+                          hint={
+                            s.type === "send_dm" && s.buttons.length
+                              ? `The button labels${s.buttons.some((b) => b.kind === "link") ? " and links" : ""} count too.`
+                              : undefined
+                          }
                         />
                       )}
 
@@ -422,33 +431,82 @@ export function FlowEditor({
                                     aria-label={`Button ${j + 1} label`}
                                     placeholder="Yes, send it"
                                     value={b.label}
-                                    onChange={(e) => set({ ...b, label: e.target.value, payload: b.own ? b.payload : uniquePayload(slug(e.target.value) || "button", taken(b)) })}
+                                    onChange={(e) =>
+                                      set({
+                                        ...b,
+                                        label: e.target.value,
+                                        ...(b.kind === "payload" && !b.own ? { payload: uniquePayload(slug(e.target.value) || "button", taken(b)) } : {}),
+                                      })
+                                    }
                                   />
                                   <button type="button" className={iconButton} aria-label={`Remove button ${j + 1}`} title="Remove" onClick={() => patch(i, { buttons: s.buttons.filter((_, at) => at !== j) })}>
                                     <Icon name="close" className="size-4" />
                                   </button>
                                 </div>
-                                <details>
-                                  <summary className="cursor-pointer text-sm font-bold text-ink-soft">Advanced</summary>
-                                  <div className="mt-2 grid gap-1.5">
-                                    <label htmlFor={`step-${s.id}-payload-${j}`} className="label">
-                                      Payload
+                                <div className="grid gap-1.5">
+                                  <label htmlFor={`step-${s.id}-kind-${j}`} className="label">
+                                    When tapped
+                                  </label>
+                                  <select
+                                    id={`step-${s.id}-kind-${j}`}
+                                    aria-label={`Button ${j + 1} when tapped`}
+                                    className="field"
+                                    value={b.kind}
+                                    onChange={(e) => {
+                                      const kind = e.target.value as ButtonDraft["kind"];
+                                      set({
+                                        ...b,
+                                        kind,
+                                        ...(kind === "payload" && !b.payload ? { payload: uniquePayload(slug(b.label) || "button", taken(b)) } : {}),
+                                      });
+                                    }}
+                                  >
+                                    <option value="payload">Sends a payload back</option>
+                                    <option value="link">Opens a link</option>
+                                  </select>
+                                </div>
+                                {b.kind === "payload" ? (
+                                  <details>
+                                    <summary className="cursor-pointer text-sm font-bold text-ink-soft">Advanced</summary>
+                                    <div className="mt-2 grid gap-1.5">
+                                      <label htmlFor={`step-${s.id}-payload-${j}`} className="label">
+                                        Payload
+                                      </label>
+                                      <input
+                                        id={`step-${s.id}-payload-${j}`}
+                                        className="field font-mono"
+                                        maxLength={64}
+                                        value={b.payload}
+                                        onChange={(e) => set({ ...b, payload: e.target.value, own: true })}
+                                        aria-invalid={!payloadOk(b.payload) || undefined}
+                                        aria-describedby={`step-${s.id}-payload-${j}-hint`}
+                                      />
+                                      <p id={`step-${s.id}-payload-${j}-hint`} className="hint">
+                                        What a tap on this button sends, made from the label: lower-case letters, digits, - and _, its own within the flow. A follow-up automation listens for it.
+                                      </p>
+                                    </div>
+                                  </details>
+                                ) : (
+                                  <div className="grid gap-1.5">
+                                    <label htmlFor={`step-${s.id}-link-${j}`} className="label">
+                                      Link URL
                                     </label>
                                     <input
-                                      id={`step-${s.id}-payload-${j}`}
-                                      className="field font-mono"
-                                      maxLength={64}
-                                      value={b.payload}
-                                      onChange={(e) => set({ ...b, payload: e.target.value, own: true })}
-                                      aria-invalid={!payloadOk(b.payload) || undefined}
-                                      aria-describedby={`step-${s.id}-payload-${j}-hint`}
+                                      id={`step-${s.id}-link-${j}`}
+                                      aria-label={`Button ${j + 1} link`}
+                                      className="field"
+                                      placeholder="https://example.com"
+                                      value={b.url}
+                                      onChange={(e) => set({ ...b, url: e.target.value })}
+                                      aria-invalid={!linkOk(b.url) || undefined}
+                                      aria-describedby={`step-${s.id}-link-${j}-hint`}
                                     />
-                                    <p id={`step-${s.id}-payload-${j}-hint`} className="hint">
-                                      What a tap on this button sends, made from the label: lower-case letters, digits, - and _, its own within the flow. A follow-up automation listens for it.
+                                    <p id={`step-${s.id}-link-${j}-hint`} className="hint">
+                                      Opens this https address. Nothing is sent back to the automation. Bluesky shows the address after the label as a numbered line.
                                     </p>
                                   </div>
-                                </details>
-                                {payloadOk(b.payload) && b.label.trim() && (
+                                )}
+                                {b.kind === "payload" && payloadOk(b.payload) && b.label.trim() && (
                                   <Link href={followUp(b.payload)} target="_blank" rel="noopener noreferrer" className="justify-self-start text-sm font-bold underline decoration-signal decoration-2 underline-offset-4">
                                     When clicked: create a follow-up automation
                                     <span className="sr-only">
@@ -465,7 +523,11 @@ export function FlowEditor({
                             className="btn btn-secondary btn-sm justify-self-start"
                             disabled={s.buttons.length >= MAX_BUTTONS}
                             onClick={() => {
-                              flushSync(() => patch(i, { buttons: [...s.buttons, { label: "", payload: uniquePayload("button", taken()), own: false }] }));
+                              flushSync(() =>
+                                patch(i, {
+                                  buttons: [...s.buttons, { label: "", kind: "payload", payload: uniquePayload("button", taken()), url: "", own: false }],
+                                }),
+                              );
                               document.getElementById(`step-${s.id}-button-${s.buttons.length}`)?.focus();
                             }}
                           >
