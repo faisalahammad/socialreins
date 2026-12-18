@@ -87,14 +87,22 @@ export function XInboxSettings({ id, canManage }: { id: string; canManage: boole
           <input type="checkbox" checked={dms && on && state.can_read_dms} disabled={!on || !state.can_read_dms} onChange={(ev) => setDms(ev.target.checked)} />
           Read and send DMs
         </label>
-        {!state.can_read_dms && (
-          <p className="text-sm">
-            <strong>Reconnect for DMs, likes and hiding.</strong> <span className="text-ink-soft">This account was connected without those permissions, so X never gave them.</span>{" "}
-            <a href={inboxConnect()} className="font-bold underline decoration-2 underline-offset-4">
-              Reconnect
-            </a>
-          </p>
-        )}
+        {(() => {
+          const missing = [!state.can_read_dms && "DMs", !state.can_like && "likes", !state.can_hide && "hiding"].filter(
+            (m): m is string => Boolean(m),
+          );
+          if (missing.length === 0) return null;
+          const need = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}`;
+          return (
+            <p className="text-sm">
+              <strong>Reconnect for {need}.</strong>{" "}
+              <span className="text-ink-soft">This account was connected without those permissions, so X never gave them.</span>{" "}
+              <a href={inboxConnect()} className="font-bold underline decoration-2 underline-offset-4">
+                Reconnect
+              </a>
+            </p>
+          );
+        })()}
         <div className="flex flex-wrap items-end gap-4">
           <div className="grid gap-1">
             <label htmlFor={`x-every-${id}`} className="label">

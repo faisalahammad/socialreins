@@ -775,6 +775,7 @@ describe("AI steps", () => {
     expect(reason("no_ai_credits")).toBe("This month's AI replies and your AI credits are used up");
     expect(reason("ai_link")).toBe("Not sent: the AI added a link, address or @handle that is not in your prompt");
     expect(reason("ai_leak")).toBe("Not sent: the AI repeated your prompt");
+    expect(reason("ai_rule")).toBe("Not sent: the AI broke one of your reply rules twice");
     expect(actionsSummary({ actions: [{ type: "ai_send_dm", prompt: "x" }], fallback_public_reply: null, steps: null })).toBe("AI DM");
   });
 });

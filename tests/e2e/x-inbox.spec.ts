@@ -91,6 +91,18 @@ test("an account connected before the inbox scopes is asked to reconnect for DMs
   await expect(dialog.getByLabel("Read and send DMs")).toBeDisabled();
 });
 
+test("an account missing only the like or hide permissions asks to reconnect for them", async ({ page }) => {
+  const seen = await brain(page, inbox({ can_read_dms: true, can_like: false, can_hide: false }));
+  await page.goto("/connections");
+  await page.getByRole("button", { name: "Settings for Ann Lee" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Reconnect for likes and hiding.")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Reconnect", exact: true })).toHaveAttribute("href", /\/connections\/x\/redirect.*inbox=1/);
+  await dialog.getByLabel("Read this account's mentions and replies").check();
+  await expect(dialog.getByLabel("Read and send DMs")).toBeEnabled();
+  expect(seen.puts).toEqual([]);
+});
+
 test("a pause for credits shows X's message and a Resume that asks brain once", async ({ page }) => {
   const message = "X says this app is out of API credits (X bills API use by credits). Add credits in the X developer console, then publish again.";
   const seen = await brain(page, inbox({ enabled: true, paused: "credits", message }));
