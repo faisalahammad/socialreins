@@ -68,6 +68,9 @@ async function signedOut(page: Page) {
 
 // A readable report: the rule, what it means, and every element axe pointed at.
 async function seriousViolations(page: Page, kept: Record<string, string> = allowlist) {
+  // The root layout streams metadata when it reads headers, so the <title> can arrive after the page's heading
+  // is visible. Waiting for it keeps a scan from catching that window and reporting a missing title.
+  await expect.poll(() => page.title(), { timeout: 5_000 }).not.toBe("");
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
