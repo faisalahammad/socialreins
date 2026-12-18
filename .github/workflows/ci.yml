@@ -54,7 +54,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Install Playwright browsers
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: .github/scripts/playwright-install.sh chromium
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       - if: failure()
@@ -98,7 +98,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Install Playwright browsers
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: .github/scripts/playwright-install.sh webkit firefox
       - run: npm run test:e2e:engines -- --shard=${{ matrix.shard }}/3
       - if: failure()
