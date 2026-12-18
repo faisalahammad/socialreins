@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
-import { buyCredits, checkoutText, getCredits, isLive, loadBilling, openPortal, overNext, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan } from "@/lib/billing";
+import { buyCredits, checkoutText, formatMoney, getCredits, isLive, loadBilling, openPortal, overNext, planPriceText, startCheckout, type Billing, type Credits, type Interval, type Pack, type Plan } from "@/lib/billing";
 import { sellable } from "@/lib/pricing";
 import { learningUsageText } from "@/lib/reply-learning";
 import { TeamLink } from "@/components/team-link";
@@ -18,11 +18,16 @@ const banners: Record<string, string> = {
   credits_success: "Thanks. Your credits will show here in a moment. Reload if they don't.",
   credits_canceled: "The credit purchase was canceled.",
 };
-// USD: one credit is one X post, and credits never expire.
+// USD fallback: one credit is one X post, and credits never expire. A server with `prices` uses its own amounts.
 const packs: { pack: Pack; posts: number; price: number }[] = [
   { pack: "x100", posts: 100, price: 5 },
   { pack: "x500", posts: 500, price: 20 },
 ];
+const packLabel = (billing: Billing, p: { pack: Pack; posts: number; price: number }) => {
+  if (billing.prices === undefined) return `Buy ${p.posts} X posts, $${p.price}`;
+  const price = billing.prices[p.pack];
+  return price ? `Buy ${p.posts} X posts, ${formatMoney(price.amount, price.currency)}` : `Buy ${p.posts} X posts`;
+};
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 // When the plan ends or renews, in a sentence.
@@ -198,21 +203,27 @@ function PlanSection({ polling }: { polling: boolean }) {
             ))}
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {sellable(billing.offers).map((c) => (
+            {sellable(billing.offers).map((c) => {
+              const price = planPriceText(billing, c);
+              return (
               <div key={c.id} className="card grid content-between gap-4 p-5">
                 <div className="grid gap-2">
                   <h3 className="font-bold">{c.name}</h3>
-                  <p>
-                    {period === "year" ? (
-                      <>
-                        <span className="text-lg font-bold">${c.yearly}</span> a year <span className="text-ink-soft">(${(c.yearly / 12).toFixed(2)} a month)</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="text-lg font-bold">${c.monthly}</span> a month
-                      </>
-                    )}
-                  </p>
+                  {price ? (
+                    <p>
+                      {period === "year" ? (
+                        <>
+                          <span className="text-lg font-bold">{price.year}</span> a year <span className="text-ink-soft">({price.yearPerMonth} a month)</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-lg font-bold">{price.month}</span> a month
+                        </>
+                      )}
+                    </p>
+                  ) : (
+                    <p className="text-ink-soft">The price is shown at checkout.</p>
+                  )}
                   <ul className="list-disc pl-5 text-ink-soft">
                     {c.features.map((f) => (
                       <li key={f}>{f}</li>
@@ -223,7 +234,8 @@ function PlanSection({ polling }: { polling: boolean }) {
                   {label(c.id, "Choose")}
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
           <p className="text-ink-soft">{billing.trial_available === false ? "Your free trial has been used, so a plan is charged at once." : "A team's first plan starts with a 7-day free trial."}</p>
         </section>
@@ -289,7 +301,7 @@ function PlanSection({ polling }: { polling: boolean }) {
             <div className="flex flex-wrap gap-3">
               {packs.map((p) => (
                 <button key={p.pack} type="button" className="btn btn-secondary" disabled={off} onClick={() => go(p.pack, () => buyCredits(p.pack))}>
-                  {label(p.pack, `Buy ${p.posts} X posts, $${p.price}`)}
+                  {label(p.pack, packLabel(billing, p))}
                 </button>
               ))}
             </div>

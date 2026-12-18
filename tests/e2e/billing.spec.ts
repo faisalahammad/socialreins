@@ -117,6 +117,26 @@ test("Agency is a card only once brain says it can be bought, and its checkout n
   expect(state.checkout).toEqual([{ plan: "agency", interval: "month" }]);
 });
 
+test("a self-hosted server with its own Stripe prices shows those amounts, not Cloud's fixed numbers", async ({ page }) => {
+  const prices = {
+    scheduler: { month: { amount: 2500, currency: "eur" }, year: { amount: 25000, currency: "eur" } },
+    automation: null,
+    agency: null,
+    x100: { amount: 700, currency: "usd" },
+    x500: null,
+  };
+  await brain(page, "owner", { ...noPlan, offers: ["scheduler"], prices });
+  await page.goto("/billing");
+  const cards = page.getByRole("region", { name: "Choose a plan" });
+  await expect(cards).toContainText("€250 a year");
+  await expect(cards).toContainText("(€20.83 a month)");
+  await expect(cards).not.toContainText("$190");
+  await page.getByRole("radio", { name: "Monthly" }).check();
+  await expect(cards).toContainText("€25 a month");
+  await expect(page.getByRole("button", { name: "Buy 100 X posts, $7" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Buy 500 X posts", exact: true })).toBeVisible();
+});
+
 test("checkout says to sign in again, or to use Manage billing, in plain words", async ({ page }) => {
   await brain(page, "owner", noPlan);
   const state = await stripeRoutes(page, { status: 403, json: { error: "reauth_required" } });

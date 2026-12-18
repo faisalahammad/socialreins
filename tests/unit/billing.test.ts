@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { failure } from "@/lib/auth";
-import { canUpgrade, getBilling, loadBilling, openPortal, planLabel, startCheckout, stripeUrl, type Billing, type Plan } from "@/lib/billing";
+import { canUpgrade, formatMoney, getBilling, loadBilling, openPortal, planLabel, planPriceText, startCheckout, stripeUrl, type Billing, type Plan } from "@/lib/billing";
 
 const reply = (status: number, body?: unknown) =>
   vi.fn(async () => (body === undefined ? new Response(null, { status }) : Response.json(body, { status })));
@@ -128,5 +128,44 @@ describe("Stripe urls", () => {
     await startCheckout("automation", "month");
     const bodies = sent.mock.calls.map((c: unknown[]) => JSON.parse((c[1] as RequestInit).body as string));
     expect(bodies).toEqual([{ plan: "scheduler", interval: "year" }, { plan: "automation", interval: "month" }]);
+  });
+});
+
+describe("configured Stripe prices", () => {
+  const prices = {
+    scheduler: { month: { amount: 2500, currency: "eur" }, year: { amount: 25000, currency: "eur" } },
+    automation: null,
+    agency: null,
+    x100: { amount: 700, currency: "usd" },
+    x500: null,
+  };
+  const billing = (over: Partial<Billing> = {}): Billing => ({
+    enabled: true,
+    plan: null,
+    limits: { accounts: null, members: null, automation: true, contacts: null },
+    usage: { accounts: 0, members: 1 },
+    prices,
+    ...over,
+  });
+
+  it("formats minor units in their own currency, dropping a zero cents part", () => {
+    expect(formatMoney(1900, "usd")).toBe("$19");
+    expect(formatMoney(1999, "usd")).toBe("$19.99");
+    expect(formatMoney(25000, "eur")).toBe("€250");
+    expect(formatMoney(25000 / 12, "eur")).toBe("€20.83");
+    expect(formatMoney(500, "jpy")).toBe("¥500");
+  });
+
+  it("uses the server's configured amounts for each plan instead of Cloud's fixed numbers", () => {
+    expect(planPriceText(billing(), { id: "scheduler", monthly: 19, yearly: 190 })).toEqual({ month: "€25", year: "€250", yearPerMonth: "€20.83" });
+    expect(planPriceText(billing(), { id: "automation", monthly: 49, yearly: 490 })).toBeNull();
+  });
+
+  it("falls back to the Cloud amounts only when an older brain sends no prices", () => {
+    expect(planPriceText(billing({ prices: undefined }), { id: "scheduler", monthly: 19, yearly: 190 })).toEqual({
+      month: "$19",
+      year: "$190",
+      yearPerMonth: "$15.83",
+    });
   });
 });

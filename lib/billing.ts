@@ -13,6 +13,18 @@ export type Plan = {
   next?: PlanChange | null;
 };
 export type PlanChange = { plan_id: string; plan_name: string; interval: "month" | "year"; at: string; limits: Billing["limits"] };
+// A Stripe price's amount in its smallest currency unit (cents for USD) and lowercase currency code.
+export type Money = { amount: number; currency: string };
+export type PlanPrice = { month: Money; year: Money };
+// The amounts of the configured Stripe prices, so a self-hosted server with its own prices shows what it charges.
+// A field is null when that price is not set or could not be read. Optional for older brains.
+export type BillingPrices = {
+  scheduler: PlanPrice | null;
+  automation: PlanPrice | null;
+  agency: PlanPrice | null;
+  x100: Money | null;
+  x500: Money | null;
+};
 // A limit of null is unlimited.
 export type Billing = {
   enabled: boolean;
@@ -26,7 +38,44 @@ export type Billing = {
   trial_available?: boolean;
   // The plans checkout can sell now. Agency is left out until its Stripe prices are set. Optional until brain sends it.
   offers?: string[];
+  // The configured Stripe price amounts, from the server's own Stripe catalog. Optional until brain sends it.
+  prices?: BillingPrices;
 };
+
+// Formats an amount in a currency's smallest unit, e.g. 1900 USD as $19 and 1999 USD as $19.99.
+export function formatMoney(amount: number, currency: string): string {
+  const code = currency.toUpperCase();
+  let digits = 2;
+  try {
+    digits = new Intl.NumberFormat("en-US", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return `${amount} ${code}`;
+  }
+  const whole = amount % 10 ** digits === 0;
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: code,
+    minimumFractionDigits: whole ? 0 : digits,
+    maximumFractionDigits: digits,
+  }).format(amount / 10 ** digits);
+}
+
+// A plan's price text for the interval. With `prices` present the server's configured Stripe amounts
+// are used (null when that plan's price is unreadable, so a custom server never shows Cloud's fixed
+// numbers); without `prices` an older brain falls back to the Cloud amounts.
+export function planPriceText(
+  billing: Billing | null | undefined,
+  plan: { id: PlanChoice; monthly: number; yearly: number },
+): { month: string; year: string; yearPerMonth: string } | null {
+  if (billing?.prices === undefined) return { month: `$${plan.monthly}`, year: `$${plan.yearly}`, yearPerMonth: `$${(plan.yearly / 12).toFixed(2)}` };
+  const p = billing.prices[plan.id];
+  if (!p) return null;
+  return {
+    month: formatMoney(p.month.amount, p.month.currency),
+    year: formatMoney(p.year.amount, p.year.currency),
+    yearPerMonth: formatMoney(p.year.amount / 12, p.year.currency),
+  };
+}
 export type Credits = { x: number; ai: number };
 
 export const getBilling = () => api<Billing>("/v1/team/billing");
