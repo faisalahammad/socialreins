@@ -589,7 +589,7 @@ const menuOf = async (page: Page, mask: string) => {
   return items;
 };
 
-test("only site admins get the Admin console link, and it opens a separate console", async ({ page }) => {
+test("only site admins get the Admin console link in the sidebar, not in the account menu, and it opens a separate console", async ({ page }) => {
   await brain(page, false);
   await page.goto("/posts");
   await expect(page.getByRole("link", { name: "Posts", exact: true })).toBeVisible();
@@ -603,14 +603,20 @@ test("only site admins get the Admin console link, and it opens a separate conso
   await page.goto("/posts");
   await expect(page.getByRole("link", { name: "Waitlist", exact: true })).toHaveCount(0);
   await page.locator("aside button[data-account]:visible").click();
-  await page.locator(".account-menu").getByRole("link", { name: "Admin console" }).click();
+  // The sidebar foot carries the one Admin console link; the account menu replaces its old entry with keyboard shortcuts.
+  await expect(page.locator(".account-menu").getByRole("link", { name: "Admin console" })).toHaveCount(0);
+  await expect(page.locator(".account-menu").getByRole("button", { name: "Keyboard shortcuts", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("aside").getByRole("link", { name: "Admin console" }).click();
   await expect(page).toHaveURL("/admin");
   await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   await expect(page.locator(".admin-root")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Admin console");
   await expect(page.getByRole("link", { name: "Posts", exact: true })).toHaveCount(0);
   await page.locator("aside button[data-account]:visible").click();
-  await page.locator(".account-menu").getByRole("link", { name: "Back to the app" }).click();
+  await expect(page.locator(".account-menu").getByRole("link", { name: "Back to the app" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator("aside:visible").getByRole("link", { name: "Back to the app" }).click();
   await expect(page).toHaveURL("/t/acme22/home");
 });
 

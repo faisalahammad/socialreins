@@ -101,11 +101,14 @@ describe("the sidebar foot", () => {
     expect(link("Admin console")!.textContent).toBe("Admin console");
   });
 
-  it("keeps the admin bar's link and the account menu's own entries", async () => {
+  it("keeps the admin bar's link and the account menu's own entries, without a second admin link", async () => {
     await shell("/admin", true);
     expect(screen.getByRole("link", { name: "Leave the admin console" }).getAttribute("href")).toBe("/t/acme22/home");
-    expect(document.querySelector(".account-menu")).toBeTruthy();
-    expect(within(document.querySelector<HTMLElement>(".account-menu")!).getByText("Back to the app", { exact: false })).toBeTruthy();
+    const menu = document.querySelector<HTMLElement>(".account-menu")!;
+    expect(menu).toBeTruthy();
+    expect(within(menu).queryByText(/Back to the app/)).toBeNull();
+    expect(within(menu).queryByText(/Admin console/)).toBeNull();
+    expect(within(menu).getByText("Keyboard shortcuts")).toBeTruthy();
   });
 });
 

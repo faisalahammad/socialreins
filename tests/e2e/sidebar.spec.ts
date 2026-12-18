@@ -126,7 +126,7 @@ test("the account menu opens on a click or a key, never on hover, and holds the 
   }
   await accountButton(page).click();
   await expect(accountMenu(page)).toBeVisible();
-  for (const name of ["Profile", "Sign-in and security", "Passkeys", "Sign out"]) await expect(accountMenu(page).getByRole(name === "Sign out" ? "button" : "link", { name, exact: true })).toBeVisible();
+  for (const name of ["Profile", "Sign-in and security", "Passkeys", "Keyboard shortcuts", "Sign out"]) await expect(accountMenu(page).getByRole(name === "Sign out" || name === "Keyboard shortcuts" ? "button" : "link", { name, exact: true })).toBeVisible();
   await expect(accountMenu(page)).toContainText("me@example.com");
   // It stays open when the pointer leaves; a click outside closes it.
   await expect(accountButton(page)).toHaveAttribute("aria-expanded", "true");

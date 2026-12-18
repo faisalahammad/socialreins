@@ -40,6 +40,21 @@ test("the keyboard button and the ? key open one help on every page, with the ke
   await expect(help(page)).toHaveCount(0);
 });
 
+test("the account menu offers Keyboard shortcuts, with the ? hint, and opens the same help", async ({ page }) => {
+  await brain(page);
+  await page.goto("/t/acme22/home");
+  await page.locator("aside button[data-account]:visible").click();
+  const menu = page.locator(".account-menu");
+  const key = menu.getByRole("button", { name: "Keyboard shortcuts", exact: true });
+  await expect(key).toBeVisible();
+  await expect(key.locator("kbd")).toHaveText("?");
+  await key.click();
+  await expect(menu).toBeHidden();
+  await expect(help(page).getByRole("heading", { name: "Everywhere" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help(page)).toHaveCount(0);
+});
+
 test("G then a letter goes to a page and N writes a new post, never while typing", async ({ page }) => {
   await brain(page);
   await page.goto("/t/acme22/home");

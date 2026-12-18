@@ -11,14 +11,17 @@ import { useStatusUrl } from "@/components/command-palette";
 import { Icon, type IconName } from "@/components/ui";
 import { ThemeSwitch } from "@/components/theme";
 import { AttentionLines } from "@/components/attention";
+import { useShortcuts } from "@/components/shortcuts";
 
 const item = "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-ink/[0.045]";
 
 // The signed-in user at the foot of the sidebar: avatar, name and role in the current team. A click (or Enter, Space or an arrow key) opens the menu
-// with the profile pages, the admin console, the theme and Sign out (a native popover: Escape and clicking outside close it).
+// with the profile pages, keyboard shortcuts, the theme and Sign out (a native popover: Escape and clicking outside close it). The admin console
+// link lives once in the sidebar foot, above this menu, not here.
 export function Account({ collapsed }: { collapsed: boolean }) {
   const router = useRouter();
   const { user } = useSession();
+  const { show: showShortcuts } = useShortcuts();
   const inAdmin = usePathname().startsWith("/admin");
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -38,7 +41,6 @@ export function Account({ collapsed }: { collapsed: boolean }) {
     { href: "/security", label: "Sign-in and security", icon: "security" },
     { href: "/security#passkeys", label: "Passkeys", icon: "fingerprint" },
   ];
-  if (user.is_admin) links.push(inAdmin ? { href: "/home", label: "Back to the app", icon: "left" } : { href: "/admin", label: "Admin console", icon: "admin" });
 
   return (
     <div
@@ -107,6 +109,22 @@ export function Account({ collapsed }: { collapsed: boolean }) {
               </Link>
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              className={item}
+              onClick={() => {
+                panel.current?.hidePopover();
+                showShortcuts();
+              }}
+            >
+              <Icon name="keyboard" className="size-4 text-[var(--faint)]" />
+              <span className="flex-1 text-left">Keyboard shortcuts</span>
+              <kbd aria-hidden="true" className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-xs font-bold text-ink-soft">
+                ?
+              </kbd>
+            </button>
+          </li>
         </ul>
         {/* On a phone the top bar has no room for these three, so they are here. */}
         {/* A phone has no room for the plan beside the team's name in the top bar, so it is said here instead. */}
