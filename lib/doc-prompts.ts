@@ -10,7 +10,7 @@ const tasks: Record<string, string> = {
   "/docs/self-hosted/apps": "Help me create the network apps and keys SocialReins needs, one network at a time, and tell me exactly what to click and paste.",
   "/docs/cloud/apps": "Help me create the network apps and keys SocialReins needs, one network at a time, and tell me exactly what to click and paste.",
   "/docs/self-hosted/ai": "Help me set up the AI features for my SocialReins install and check that they work.",
-  "/docs/mcp": "Connect the SocialReins MCP server on that page to the AI client I am using now. If it signs in on its own (Claude, ChatGPT), use the plain address. Otherwise ask me for my connection address (Developers, API tokens, Connect an AI assistant) and never print it back. Then check that it works.",
+  "/docs/mcp": "Connect the SocialReins MCP server on that page to the AI client I am using now. Use the plain MCP address and sign in through my browser; never put a token in the address. If the client cannot sign in, ask me for an API token to send only as an Authorization: Bearer header and never print it back. Then check that it works.",
   "/docs/api": "Use that page to call the SocialReins API for me. Ask me for an API token when you need one and never print it back.",
 };
 

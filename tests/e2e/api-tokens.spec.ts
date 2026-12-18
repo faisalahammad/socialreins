@@ -209,32 +209,44 @@ test("a member sees who manages tokens", async ({ page }) => {
   expect(listed).toBe(false);
 });
 
-test("Connect an AI assistant makes one address with the key inside, and the lines to paste", async ({ page }) => {
+test("Connect an AI assistant shows the plain OAuth address, and a token only in an authorization header", async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/api-tokens");
   await page.getByRole("button", { name: "Connect an AI assistant" }).click();
   const dialog = page.getByRole("dialog", { name: "Connect an AI assistant" });
+  const address = await dialog.getByLabel("MCP address", { exact: true }).inputValue();
+  expect(address).toMatch(/\/mcp$/);
+  expect(address).not.toContain("sr_");
+  expect(await dialog.getByLabel("Claude Code", { exact: true }).inputValue()).toBe(`claude mcp add --transport http socialreins ${address}`);
+  expect(JSON.parse(await dialog.getByLabel("Cursor, VS Code, Windsurf and others (settings file)", { exact: true }).inputValue()).mcpServers.socialreins).toEqual({
+    type: "http",
+    url: address,
+  });
+  const prompt = await dialog.getByLabel("Prompt for your AI assistant", { exact: true }).inputValue();
+  expect(prompt).toContain(address);
+  expect(prompt).toContain("OAuth");
+  expect(prompt).not.toContain("sr_");
+  // Opening the dialog creates no token: OAuth is the default.
+  expect(state.tokens).toHaveLength(2);
+
+  // A client that cannot sign in can use a token in the Authorization header instead, never in the address.
+  await dialog.getByText("Client cannot sign in? Use a token header").click();
   await expect(dialog.getByLabel("Name")).toHaveValue("AI assistant");
   await dialog.getByLabel("What it can see").selectOption({ label: "Clients" });
   await dialog.getByLabel("Read only").check();
-  await dialog.getByRole("button", { name: "Create connection" }).click();
-
-  const ready = page.getByRole("dialog", { name: "Your assistant is ready to connect" });
-  await expect(ready).toBeVisible();
+  await dialog.getByRole("button", { name: "Create token" }).click();
+  await expect(dialog.getByText("Copy this token now")).toBeVisible();
   expect(state.bodies.at(-1)).toEqual({ name: "AI assistant", social_set_id: "s1", read_only: true });
-  const url = await ready.getByLabel("Connection address").inputValue();
-  expect(url).toMatch(new RegExp(`/mcp/${SECRET}$`));
-  expect(await ready.getByLabel("Claude Code").inputValue()).toBe(`claude mcp add --transport http socialreins ${url}`);
-  expect(JSON.parse(await ready.getByLabel(/Cursor, VS Code/).inputValue()).mcpServers.socialreins).toEqual({ type: "http", url });
-  const prompt = await ready.getByLabel("Prompt for your AI agent").inputValue();
-  expect(prompt).toContain(url);
-  expect(prompt).toContain("never print it back");
-  // Claude and ChatGPT sign in on their own: the plain address, no key.
-  await ready.getByText("Claude or ChatGPT? You need no key").click();
-  expect(await ready.getByLabel("Connector address").inputValue()).toMatch(/\/mcp$/);
-  expect(await ready.getByLabel("Connector address").inputValue()).not.toContain("sr_");
-  await ready.getByRole("button", { name: "Done" }).click();
-  await expect(ready).toBeHidden();
+  const tokenCmd = await dialog.getByLabel("Claude Code (token)", { exact: true }).inputValue();
+  expect(tokenCmd).toContain(`--header "Authorization: Bearer ${SECRET}"`);
+  expect(tokenCmd).not.toContain(`/mcp/${SECRET}`);
+  const tokenConfig = JSON.parse(await dialog.getByLabel("Cursor, VS Code, Windsurf and others (settings file, token)", { exact: true }).inputValue());
+  expect(tokenConfig.mcpServers.socialreins).toEqual({ type: "http", url: address, headers: { Authorization: `Bearer ${SECRET}` } });
+  const tokenPrompt = await dialog.getByLabel("Prompt for your AI assistant (token)", { exact: true }).inputValue();
+  expect(tokenPrompt).toContain(`Authorization: Bearer ${SECRET}`);
+  expect(tokenPrompt).not.toContain(`/mcp/${SECRET}`);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
   // The new token is in the list.
   await expect(items(page).first()).toContainText("AI assistant");
 });

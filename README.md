@@ -55,14 +55,14 @@ Prefer a hosted deploy? [Deploy](#deploy) starts the same three services from th
 
 SocialReins has a built-in MCP server. On SocialReins Cloud it is at `https://brain.socialreins.com/mcp`; on a self-hosted install it is your `BRAIN_URL` followed by `/mcp`. Claude, ChatGPT and other assistants sign in when you add that address as a connector.
 
-The official Claude Code plugin works with both: it asks for the SocialReins MCP address on install, defaulting to Cloud, and accepts your own server for a self-hosted install or a connection address with the key inside it. Add the marketplace and install the plugin:
+The official Claude Code plugin works with both: it asks for the SocialReins MCP address on install, defaulting to Cloud, and accepts your own server for a self-hosted install. Claude Code signs in through the browser; no key goes in the address. Add the marketplace and install the plugin:
 
 ```sh
 claude plugin marketplace add socialreins/socialreins
 claude plugin install socialreins@socialreins
 ```
 
-In the app, Developers > API tokens > Connect an AI assistant makes a keyed connection address and a prompt your agent can use instead. See the [MCP docs](https://socialreins.com/docs/mcp) for Claude, ChatGPT, Cursor and VS Code.
+In the app, Developers > API tokens > Connect an AI assistant shows the plain MCP address and a prompt your agent can use; the assistant signs in through your browser. A client that cannot sign in can use a token in the Authorization header instead, never in the address. See the [MCP docs](https://socialreins.com/docs/mcp) for Claude, ChatGPT, Cursor and VS Code.
 
 ## This repo and brain
 
@@ -128,7 +128,7 @@ Paste this into Claude Code, Codex, Cursor or any agent that can run commands on
 Read https://socialreins.com/docs/self-hosted.md (SocialReins docs, in Markdown). Install and run SocialReins on this machine by following that page step by step. Ask me before you do anything that costs money, opens a port to the internet or needs a secret, and never print a secret back to me. Tell me the address to open when it is running.
 ```
 
-To connect an AI assistant to a running install: in the app open Developers, API tokens, Connect an AI assistant. One click makes a connection address (`<BRAIN_URL>/mcp/<key>`) and a prompt your agent can follow. Claude and ChatGPT need no key: add `<BRAIN_URL>/mcp` as a connector and sign in.
+To connect an AI assistant to a running install: in the app open Developers, API tokens, Connect an AI assistant. It shows the MCP address (`<BRAIN_URL>/mcp`) and a prompt your agent can follow; the assistant signs in through your browser. A client that cannot sign in can use a token in the Authorization header instead, never in the address.
 
 ### Upgrade, back up and remove
 

@@ -20,7 +20,7 @@
     "server_url": {
       "type": "string",
       "title": "SocialReins MCP address",
-      "description": "https://brain.socialreins.com/mcp for SocialReins Cloud, or https://<your-brain-host>/mcp for your own self-hosted install. A connection address with the key inside it (https://<host>/mcp/<token>) also works when the client cannot sign in through the browser.",
+      "description": "https://brain.socialreins.com/mcp for SocialReins Cloud, or https://<your-brain-host>/mcp for your own self-hosted install. No key goes in the address: Claude Code signs in through the browser.",
       "required": true,
       "default": "https://brain.socialreins.com/mcp"
     }

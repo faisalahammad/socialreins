@@ -60,7 +60,7 @@ test("the install and connect guides have a prompt to copy for an AI agent", asy
 
   await page.goto("/docs/mcp");
   await expect(page.getByRole("complementary", { name: "Let your AI agent connect itself" })).toContainText("docs/mcp.md");
-  await expect(page.getByRole("heading", { name: "The easiest way: one address" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Connect an AI assistant" })).toBeVisible();
 
   // The Markdown twin does not tell an agent to copy a prompt.
   const md = await (await request.get("/docs/self-hosted.md")).text();

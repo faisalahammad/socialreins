@@ -908,35 +908,34 @@ function Ai({ mode }: { mode: Mode }) {
       <CopyPrompt
         title="Let your AI agent connect itself"
         prompt={agentPrompt("/docs/mcp")}
-        hint="Paste this into your agent. It reads the MCP guide and sets itself up, and asks you for the connection address when it needs one."
+        hint="Paste this into your agent. It reads the MCP guide and sets itself up."
       />
-      <h2>One address, no setup: Connect an AI assistant</h2>
+      <h2>Connect an AI assistant</h2>
       <p>
-        In the app, open Developers, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, and shows the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt your agent can follow by itself. Choose Read only to let it look without changing anything. Treat the address like a password: it is shown once, and you can revoke it from the token list.
+        In the app, open Developers, then API tokens, and press <strong>Connect an AI assistant</strong>. It shows the MCP address with no key in it, the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt your agent can follow by itself. No token is created: the assistant signs in through your browser, where you pick the team and choose Full access or Read only.
       </p>
-      <Code>{`${api}/mcp/YOUR_TOKEN`}</Code>
+      <Code>{`${api}/mcp`}</Code>
       <h2>Sign in from the assistant</h2>
       <p>
         Assistants that support MCP sign-in, such as Claude, ChatGPT and Cursor, need only the server address <C>{api}/mcp</C>. When you add it, the assistant opens
         SocialReins in your browser: pick the team, choose Full access or Read only, and allow. You need to be an owner or admin of the team. The assistant gets an
-        API token named after it, listed under Settings, API tokens, where you can revoke it. If your assistant does not offer sign-in, use a token as below.
+        API token named after it, listed under Developers, API tokens, where you can revoke it. Never put a token in the address: it goes in the authorization header if a client cannot sign in.
       </p>
       <p>
-        Claude Code users can install the official plugin instead: add this repo as a marketplace and install <C>socialreins@socialreins</C>. It asks for the SocialReins MCP address, so the same plugin works with SocialReins Cloud or with your own self-hosted server (your <C>BRAIN_URL</C> plus <C>/mcp</C>).
+        Claude Code users can install the official plugin instead: add this repo as a marketplace and install <C>socialreins@socialreins</C>. It asks for the SocialReins MCP address, so the same plugin works with SocialReins Cloud or with your own self-hosted server (your <C>BRAIN_URL</C> plus <C>/mcp</C>). Claude Code then signs in through the browser.
       </p>
-      <h2>1. Create an API token</h2>
+      <h2>If your assistant cannot sign in: use a token header</h2>
       <p>
-        In the app at <C>{web}</C>, open Settings and create an API token. Choose the whole team or a single set, and tick Read only if the assistant should only look. The token is shown once, so copy it then. Creating a token needs a sign-in from the last 10 minutes.
-      </p>
-      <h2>2. Add the server to your assistant</h2>
-      <p>
-        The server address is <C>{api}/mcp</C>
-        {mode === "self-hosted" ? ", with your own BRAIN_URL in place of api.example.com" : ""}. It speaks streamable HTTP and takes the token as a bearer token. In Claude Code:
+        In the app at <C>{web}</C>, open Developers, API tokens, and create a token. Choose the whole team or a single set, and tick Read only if the assistant should only look. The token is shown once, so copy it then. Creating a token needs a sign-in from the last 10 minutes. Send the token only as a bearer authorization header; never in the address. In Claude Code:
       </p>
       <Code>{`claude mcp add --transport http socialreins ${api}/mcp \\\n  --header "Authorization: Bearer YOUR_TOKEN"`}</Code>
       <p>In an assistant that reads a JSON settings file:</p>
       <Code>{`{\n  "mcpServers": {\n    "socialreins": {\n      "type": "http",\n      "url": "${api}/mcp",\n      "headers": { "Authorization": "Bearer YOUR_TOKEN" }\n    }\n  }\n}`}</Code>
-      <h2>3. Ask it to do something</h2>
+      <p>
+        The server address is <C>{api}/mcp</C>
+        {mode === "self-hosted" ? ", with your own BRAIN_URL in place of api.example.com" : ""}. It speaks streamable HTTP, and a token in the address is refused.
+      </p>
+      <h2>Ask it to do something</h2>
       <p>
         Try &quot;list my connected accounts&quot; or &quot;schedule this post to my English set for tomorrow at 9&quot;. The assistant can read accounts, sets, posts, lists, the queue and analytics, and create, change, approve and delete posts. The full tool list is on the{" "}
         <Link href="/docs/mcp" className={link}>

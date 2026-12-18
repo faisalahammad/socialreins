@@ -15,7 +15,8 @@ When Claude Code enables the plugin it asks for the **SocialReins MCP address**:
 
 - SocialReins Cloud: `https://brain.socialreins.com/mcp` (the default)
 - Self-hosted: your `BRAIN_URL` followed by `/mcp`, for example `https://brain.example.com/mcp`
-- Or a connection address with the key inside it (`https://your-host/mcp/<token>`) when your client cannot sign in through the browser
+
+No key goes in the address: Claude Code signs in through your browser when it connects.
 
 Claude Code then signs in through SocialReins in the browser, where you pick the team and whether the assistant can only read or can also write. Tokens can be revoked in the app under Developers > API tokens.
 

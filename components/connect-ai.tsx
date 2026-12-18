@@ -2,7 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { createToken, type ApiToken } from "@/lib/api-tokens";
-import { claudeCodeCommand, connectPrompt, jsonConfig, mcpUrl, signInPrompt } from "@/lib/mcp-connect";
+import {
+  claudeCodeCommand,
+  connectPrompt,
+  jsonConfig,
+  mcpEndpoint,
+  tokenClaudeCodeCommand,
+  tokenJsonConfig,
+  tokenPrompt,
+} from "@/lib/mcp-connect";
 import type { SocialSet } from "@/lib/sets";
 import { apiUrl } from "@/lib/waitlist";
 import { closeDialog, Dialog } from "@/components/dialog";
@@ -40,13 +48,14 @@ function CopyBlock({ id, label, text, hint }: { id: string; label: string; text:
   );
 }
 
-// Connect an AI assistant: one click makes a token and shows it as an address (`/mcp/<token>`), with the lines to paste into
-// Claude Code, Cursor and the like, and a prompt an AI agent can follow by itself. Claude and ChatGPT need no key: they sign in.
+// Connect an AI assistant: the OAuth address first, with no key in it. A client that cannot sign
+// in gets a token to send in the Authorization header; no token ever goes in the address.
 export function ConnectAiDialog({ sets, onCreated, onClose }: { sets: SocialSet[]; onCreated: (t: ApiToken) => void; onClose: () => void }) {
+  const url = mcpEndpoint(apiUrl);
   const [name, setName] = useState("AI assistant");
   const [setId, setSetId] = useState("");
   const [readOnly, setReadOnly] = useState(false);
-  const [url, setUrl] = useState<string | null>(null);
+  const [token, setToken] = useState<{ secret: string; readOnly: boolean } | null>(null);
   const { busy, problem, run } = useAction();
 
   function onCreate(e: FormEvent<HTMLFormElement>) {
@@ -54,77 +63,96 @@ export function ConnectAiDialog({ sets, onCreated, onClose }: { sets: SocialSet[
     const body = { name: name.trim(), ...(setId && { social_set_id: setId }), ...(readOnly && { read_only: true }) };
     run("create", () => createToken(body), (r) => {
       onCreated(r.token);
-      setUrl(mcpUrl(apiUrl, r.secret));
+      setToken({ secret: r.secret, readOnly });
     });
   }
 
-  if (url)
-    return (
-      <Dialog title="Your assistant is ready to connect" onClose={onClose} sticky wide>
-        <div className="grid gap-4">
-          <CopyBlock id="connect-prompt" label="Prompt for your AI agent" text={connectPrompt(url)} hint="Paste this into Claude Code, Cursor, Codex or any agent. It connects itself and checks that it works." />
-          <CopyBlock id="connect-address" label="Connection address" text={url} />
-          <CopyBlock id="connect-claude-code" label="Claude Code" text={claudeCodeCommand(url)} />
-          <CopyBlock id="connect-json" label="Cursor, VS Code, Windsurf and others (settings file)" text={jsonConfig(url)} />
-          <p className="font-bold">Copy it now. The address holds a secret key and won&apos;t be shown again.</p>
-          <p className="hint">
-            Treat it like a password: anyone with it can use SocialReins as this token ({readOnly ? "read only" : "full access"}). Revoke it from the token list at any time.
-          </p>
-          <details>
-            <summary className="cursor-pointer font-medium">Claude or ChatGPT? You need no key</summary>
-            <div className="mt-2 grid gap-3">
-              <p className="hint">They sign in through your browser instead. Add a custom connector with this address, then pick the team and allow it.</p>
-              <CopyBlock id="connect-signin" label="Connector address" text={`${apiUrl.replace(/\/$/, "")}/mcp`} />
-              <CopyBlock id="connect-signin-prompt" label="Or give this to your assistant" text={signInPrompt(apiUrl)} />
-            </div>
-          </details>
-          <button type="button" className="btn btn-primary btn-sm justify-self-start" onClick={closeDialog}>
-            Done
-          </button>
-        </div>
-      </Dialog>
-    );
   return (
-    <Dialog title="Connect an AI assistant" onClose={onClose}>
-      <form onSubmit={onCreate} className="grid grid-cols-1 gap-4">
-        <p className="hint">One click makes a connection address with the key inside it, for assistants that are given an address (Claude Code, Cursor, VS Code, Windsurf).</p>
-        <div className="grid gap-1.5">
-          <label htmlFor="connect-name" className="label">
-            Name
-          </label>
-          <input id="connect-name" className="field" required autoFocus maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="grid gap-1.5">
-          <label htmlFor="connect-scope" className="label">
-            What it can see
-          </label>
-          <select id="connect-scope" className="field" value={setId} onChange={(e) => setSetId(e.target.value)}>
-            <option value="">Whole team</option>
-            {sets.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid gap-1">
-          <label className="flex cursor-pointer items-center gap-2 font-medium">
-            <input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
-            Read only
-          </label>
-          <p className="hint pl-6">It can look at posts and accounts, but not create, change or delete anything. Leave it off to let the assistant schedule posts.</p>
-        </div>
-        <p className="hint">Needs a sign-in from the last 10 minutes.</p>
-        <Status problem={problem} done={null} overrides={overrides} />
-        <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null}>
-            {busy ? "Creating..." : "Create connection"}
-          </button>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={closeDialog}>
-            Cancel
-          </button>
-        </div>
-      </form>
+    <Dialog title="Connect an AI assistant" onClose={onClose} sticky wide>
+      <div className="grid gap-4">
+        <p>
+          Claude, ChatGPT, Cursor and other MCP clients sign in through your browser. Add this address as a custom connector: no key goes in the address, and the sign-in page lets you pick the team and choose Full access or Read only.
+        </p>
+        <CopyBlock id="connect-address" label="MCP address" text={url} />
+        <CopyBlock
+          id="connect-prompt"
+          label="Prompt for your AI assistant"
+          text={connectPrompt(url)}
+          hint="Paste this into Claude Code, Cursor, Codex or any agent. It adds the connector, then asks you to sign in."
+        />
+        <CopyBlock
+          id="connect-claude-code"
+          label="Claude Code"
+          text={claudeCodeCommand(url)}
+          hint="Then run /mcp in Claude Code and choose Authenticate."
+        />
+        <CopyBlock
+          id="connect-json"
+          label="Cursor, VS Code, Windsurf and others (settings file)"
+          text={jsonConfig(url)}
+          hint="The editor opens the sign-in in your browser when it connects."
+        />
+        <details className="grid gap-2">
+          <summary className="cursor-pointer font-medium">Client cannot sign in? Use a token header</summary>
+          <div className="mt-3 grid gap-3">
+            {token ? (
+              <>
+                <p className="font-bold">Copy this token now. It won&apos;t be shown again.</p>
+                <p className="hint">
+                  Send it in the Authorization header, never in the address. Anyone with it can use SocialReins as this token ({token.readOnly ? "read only" : "full access"}); revoke it from the token list at any time.
+                </p>
+                <CopyBlock id="connect-token-prompt" label="Prompt for your AI assistant (token)" text={tokenPrompt(url, token.secret)} />
+                <CopyBlock id="connect-token-claude-code" label="Claude Code (token)" text={tokenClaudeCodeCommand(url, token.secret)} />
+                <CopyBlock
+                  id="connect-token-json"
+                  label="Cursor, VS Code, Windsurf and others (settings file, token)"
+                  text={tokenJsonConfig(url, token.secret)}
+                />
+              </>
+            ) : (
+              <form onSubmit={onCreate} className="grid grid-cols-1 gap-4">
+                <p className="hint">
+                  Some clients cannot open a browser sign-in. This makes a token to send in the <code>Authorization</code> header; the MCP address stays the same and never holds the token.
+                </p>
+                <div className="grid gap-1.5">
+                  <label htmlFor="connect-name" className="label">
+                    Name
+                  </label>
+                  <input id="connect-name" className="field" required autoFocus maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+                </div>
+                <div className="grid gap-1.5">
+                  <label htmlFor="connect-scope" className="label">
+                    What it can see
+                  </label>
+                  <select id="connect-scope" className="field" value={setId} onChange={(e) => setSetId(e.target.value)}>
+                    <option value="">Whole team</option>
+                    {sets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid gap-1">
+                  <label className="flex cursor-pointer items-center gap-2 font-medium">
+                    <input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
+                    Read only
+                  </label>
+                  <p className="hint pl-6">It can look at posts and accounts, but not create, change or delete anything. Leave it off to let the assistant schedule posts.</p>
+                </div>
+                <p className="hint">Needs a sign-in from the last 10 minutes.</p>
+                <Status problem={problem} done={null} overrides={overrides} />
+                <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy !== null}>
+                  {busy ? "Creating..." : "Create token"}
+                </button>
+              </form>
+            )}
+          </div>
+        </details>
+        <button type="button" className="btn btn-primary btn-sm justify-self-start" onClick={closeDialog}>
+          Done
+        </button>
+      </div>
     </Dialog>
   );
 }

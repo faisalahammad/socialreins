@@ -256,26 +256,23 @@ export function McpDocs() {
         prompt={agentPrompt("/docs/mcp")}
         hint="Paste this into Claude Code, Cursor or any agent. It reads this page and sets itself up."
       />
-      <h2>The easiest way: one address</h2>
+      <h2>Connect an AI assistant</h2>
       <p>
-        In the app, open Developers, then API tokens, and press <strong>Connect an AI assistant</strong>. One click makes a connection address with the key inside it, plus the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt for your agent. The address looks like this:
+        In the app, open Developers, then API tokens, and press <strong>Connect an AI assistant</strong>. It shows the plain MCP address, the line to paste into Claude Code, the settings entry for Cursor, VS Code and Windsurf, and a prompt for your agent. No token is created and no key goes in the address: the assistant signs in through your browser, where you pick the team and choose Full access or Read only.
       </p>
-      <Code>{`${API}/mcp/YOUR_TOKEN`}</Code>
-      <p>
-        Choose <strong>Read only</strong> and a set to limit what it can do. The address is a secret: anyone who has it can use SocialReins as that token, so keep it out of shared files, and revoke it on the same page when you are done. brain keeps the key out of its logs.
-      </p>
+      <Code>{`${API}/mcp`}</Code>
       <h2>The server address</h2>
       <p>
-        On SocialReins Cloud: <C>{API}/mcp</C>. On your own install: your <C>BRAIN_URL</C> followed by <C>/mcp</C>. It speaks streamable HTTP and needs no extra process.
+        On SocialReins Cloud: <C>{API}/mcp</C>. On your own install: your <C>BRAIN_URL</C> followed by <C>/mcp</C>. It speaks streamable HTTP and needs no extra process. A token in the address is refused: the address is never a secret.
       </p>
       <h2>Claude Code plugin</h2>
       <p>
-        The official plugin bundles the MCP connection and a short skill. It asks for the SocialReins MCP address when you enable it: leave the default for SocialReins Cloud, or enter your own server&apos;s address (your <C>BRAIN_URL</C> followed by <C>/mcp</C>) for a self-hosted install. A connection address with the key inside it also works. Add this repo as a marketplace and install the plugin:
+        The official plugin bundles the MCP connection and a short skill. It asks for the SocialReins MCP address when you enable it: leave the default for SocialReins Cloud, or enter your own server&apos;s address (your <C>BRAIN_URL</C> followed by <C>/mcp</C>) for a self-hosted install. Claude Code then signs in through your browser. Add this repo as a marketplace and install the plugin:
       </p>
       <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
       <h2>Connect with a sign-in (recommended)</h2>
       <p>
-        Assistants that support MCP sign-in need only the address. Add it as a connector or custom MCP server, and the assistant opens SocialReins in your browser. Pick the team, choose Full access or Read only, and allow. You must be an owner or admin. The assistant receives an API token named after it, which you can see and revoke on the API tokens tab of Team.
+        Assistants that support MCP sign-in need only the address. Add it as a connector or custom MCP server, and the assistant opens SocialReins in your browser. Pick the team, choose Full access or Read only, and allow. You must be an owner or admin. The assistant receives an API token named after it, which you can see and revoke on the API tokens tab of Developers.
       </p>
       <ul>
         <li>
@@ -288,9 +285,9 @@ export function McpDocs() {
           <strong>Cursor and VS Code</strong>: add an MCP server of type <C>http</C> with the address; the editor starts the sign-in.
         </li>
       </ul>
-      <h2>Connect with a token</h2>
+      <h2>Connect with a token header</h2>
       <p>
-        For a tool with no sign-in, or a script, create an API token (see the <Link href="/docs/api" className={link}>REST API</Link>) and send it as a bearer token. In Claude Code:
+        For a tool that cannot sign in, or a script, create an API token (see the <Link href="/docs/api" className={link}>REST API</Link>) and send it as a bearer authorization header, never in the address. In Claude Code:
       </p>
       <Code>{`claude mcp add --transport http socialreins ${API}/mcp \\\n  --header "Authorization: Bearer YOUR_TOKEN"`}</Code>
       <p>In a client that reads a JSON settings file:</p>
@@ -331,7 +328,7 @@ export function McpDocs() {
       <h2>If it does not connect</h2>
       <ul>
         <li>
-          A <C>401</C> from <C>/mcp</C> tells the client where to sign in. If your client does not offer a sign-in, use a token.
+          A <C>401</C> from <C>/mcp</C> tells the client where to sign in. If your client does not offer a sign-in, use a token in the Authorization header, never in the address.
         </li>
         <li>Only owners and admins can allow an assistant. A plain member sees the page but cannot allow.</li>
         <li>
