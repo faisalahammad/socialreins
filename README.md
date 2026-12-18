@@ -1,10 +1,31 @@
-<p align="center"><img src="https://raw.githubusercontent.com/socialreins/socialreins/main/brand/logo.svg" width="96" height="96" alt="SocialReins logo"></p>
+<div align="center">
+  <img src="https://raw.githubusercontent.com/socialreins/socialreins/main/brand/logo.svg" width="96" height="96" alt="SocialReins logo">
+  <h1>SocialReins</h1>
+  <p><strong>Open-source social media manager for teams.</strong><br>
+  Schedule one post to 11 networks, hold approvals, and answer comments and direct messages from one inbox.</p>
+  <p>
+    <a href="https://socialreins.com">Website</a> ·
+    <a href="https://socialreins.com/docs">Docs</a> ·
+    <a href="#deploy-to-railway">Deploy</a> ·
+    <a href="#self-host">Self-host</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a>
+  </p>
+  <p>
+    <a href="https://www.opensourcealternatives.to">
+      <img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="28">
+    </a>
+  </p>
+</div>
 
-<h1 align="center">SocialReins</h1>
+## Deploy to Railway
 
-SocialReins is an open-source, self-hosted social media manager for teams. Schedule one post to Facebook, Instagram, Threads, LinkedIn, Bluesky, X, TikTok, YouTube, Pinterest and Mastodon, hold a member's post for approval, and answer comments and messages from one inbox. You run it on your own server with Docker, free, under AGPL-3.0.
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins)
 
-[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+One click starts Postgres, brain (the API) and web from the release images and asks for your email. The sign-in link is in the `brain` service's deploy log.
+
+Web is the only public address and passes brain's paths on over Railway's private network, so sign-in works on the default Railway address. A custom domain is optional. Railway domains are routing changes and do not update service variables, so set `BRAIN_URL` and `WEB_URL` on brain, and `BRAIN_URL` on web, to the custom address and restart brain. Brain puts `BRAIN_URL` in emailed sign-in links and `WEB_URL` in the redirect after sign-in. Do this before you remove the default address: a stale `BRAIN_URL` keeps sending new links to a host you deleted.
+
+<!-- Add more hosting badges in a row here as templates become available. -->
 
 ## Run it in 5 minutes
 
@@ -29,11 +50,11 @@ You are in, as admin of your own server. Two things are left before it is useful
 
 Then connect an account from Accounts and write your first post. Stop and delete everything, data included: `docker compose down -v`.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins) Prefer a hosted deploy? One click starts the same three services on Railway; the sign-in link is in the `brain` service's deploy log. More ways to run it, a public address with HTTPS, upgrades and backups are under [Self-host](#self-host) below and in the [docs](https://socialreins.com/docs/self-hosted).
-
-<p align="center"><img src="https://raw.githubusercontent.com/socialreins/socialreins/main/public/demo/comments-inbox-poster.jpg" width="720" alt="The Comments page: two comments on an Instagram post, grouped under it, with a reply being written (sample data)"></p>
+Prefer a hosted deploy? [Deploy to Railway](#deploy-to-railway) starts the same three services from the release images. The [Self-host](#self-host) section below covers a public address with HTTPS, upgrades and backups, and the full guide is in the [docs](https://socialreins.com/docs/self-hosted).
 
 ## What it does today
+
+<p align="center"><img src="https://raw.githubusercontent.com/socialreins/socialreins/main/public/demo/comments-inbox-poster.jpg" width="720" alt="The Comments page: two comments on an Instagram post, grouped under it, with a reply being written (sample data)"></p>
 
 - Publish and schedule one post to several networks at once, with its own text and media for each network, from a shared calendar and queue.
 - Approvals: hold a member's scheduled post until an owner or admin approves it or asks for changes.
@@ -41,44 +62,17 @@ Then connect an account from Accounts and write your first post. Stop and delete
 - Take down published posts, group accounts into sets and posts into ordered lists.
 - Drive it all from a REST API or an MCP server, so an AI assistant can use it.
 
-## Links
-
-[Docs](https://socialreins.com/docs) · [Self-hosting guide](https://socialreins.com/guides/self-hosting-a-social-media-scheduler) · [Operate guide](https://socialreins.com/docs/self-hosted/operate) (backups, upgrades, logs) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](#license)
-
-## Contribute in 15 minutes
-
-```sh
-git clone --recurse-submodules https://github.com/socialreins/socialreins && cd socialreins
-sh scripts/dev.sh        # Postgres and brain in Docker, web with hot reload at http://localhost:3000
-```
-
-Then read [CONTRIBUTING.md](CONTRIBUTING.md): how to run the checks, what a good pull request looks like, and where to find a first issue ([`good first issue`](https://github.com/socialreins/socialreins/labels/good%20first%20issue)). [docs/architecture.md](docs/architecture.md) is the map of the code.
-
 ## This repo and brain
 
-This repo is the website and the app, built with Next.js, and the starting point: one clone gets everything. `brain/` is the API server, written in Rust, included as a git submodule of [socialreins/brain](https://github.com/socialreins/brain), pinned to the commit this repo was released with. Update both together with `git pull && git submodule update --init`: that moves `brain/` to its pin, which `git submodule update --remote brain` would not (it jumps to brain's newest commit, a version this repo has not been tested with). Already cloned without it? Run `git submodule update --init`.
+This repo is the website and the app, built with Next.js, and the starting point: one clone gets everything. `brain/` is the API server, written in Rust, included as a git submodule of [socialreins/brain](https://github.com/socialreins/brain), pinned to the commit this repo was released with.
+
+Update both together with `git pull && git submodule update --init`: that moves `brain/` to its pin, which `git submodule update --remote brain` would not (it jumps to brain's newest commit, a version this repo has not been tested with). Already cloned without it? Run `git submodule update --init`.
 
 ## Self-host
 
-SocialReins runs as three containers: Postgres, brain (the API) and web. You need Docker with
-Compose. Images: `ghcr.io/socialreins/brain` and `ghcr.io/socialreins/web`, for `linux/amd64`
-and `linux/arm64`.
+SocialReins runs as three containers: Postgres, brain (the API) and web. You need Docker with Compose. Images: `ghcr.io/socialreins/brain` and `ghcr.io/socialreins/web`, for `linux/amd64` and `linux/arm64`.
 
-### Deploy on Railway
-
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template/socialreins)
-
-Starts Postgres, brain and web from the release images and asks for your email. Web is the only public address and passes brain's paths on over Railway's private network, so sign-in works on Railway's default address. A custom domain is optional. Railway domains are routing changes and do not update service variables, so set `BRAIN_URL` and `WEB_URL` on brain, and `BRAIN_URL` on web, to the custom address and restart brain. Brain puts `BRAIN_URL` in emailed sign-in links and `WEB_URL` in the redirect after sign-in. Do this before you remove the default address: a stale `BRAIN_URL` keeps sending new links to a host you deleted.
-
-### Let an AI agent do it
-
-Paste this into Claude Code, Codex, Cursor or any agent that can run commands on your machine:
-
-```text
-Read https://socialreins.com/docs/self-hosted.md (SocialReins docs, in Markdown). Install and run SocialReins on this machine by following that page step by step. Ask me before you do anything that costs money, opens a port to the internet or needs a secret, and never print a secret back to me. Tell me the address to open when it is running.
-```
-
-To connect an AI assistant to a running install: in the app open Developers, API tokens, Connect an AI assistant. One click makes a connection address (`<BRAIN_URL>/mcp/<key>`) and a prompt your agent can follow. Claude and ChatGPT need no key: add `<BRAIN_URL>/mcp` as a connector and sign in.
+For a one-click hosted deployment instead, see [Deploy to Railway](#deploy-to-railway).
 
 ### Quick start
 
@@ -95,17 +89,8 @@ To connect an AI assistant to a running install: in the app open Developers, API
    sh scripts/init.sh
    ```
 
-   It makes `.env` from `.env.example` with a generated `POSTGRES_PASSWORD` and `ENCRYPTION_KEY`
-   (the key encrypts connected accounts' tokens and must never change: back `.env` up with the
-   database and keep a copy of the key in a password manager, not only on the server), asks for
-   your email (`OWNER_EMAIL`, the server's admin) and for `WEB_URL` and `BRAIN_URL`, where people
-   will reach web and brain (the defaults, `http://localhost:3000` and `http://localhost:8080`,
-   work on your own machine), and never prints a secret or overwrites an existing `.env`. It needs
-   only `openssl`, or `head`, `od` and `base64`. To do it by hand, `cp .env.example .env` and fill in
-   what it marks REQUIRED: `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `ENCRYPTION_KEY`
-   (`openssl rand -base64 32`) and `OWNER_EMAIL`. `docker compose` refuses to start while
-   `POSTGRES_PASSWORD` or `OWNER_EMAIL` is empty. For a personal install, also set
-   `REGISTRATION_DISABLED=true`, so nobody but you (and people you invite) can sign up.
+   It makes `.env` from `.env.example` with a generated `POSTGRES_PASSWORD` and `ENCRYPTION_KEY` (the key encrypts connected accounts' tokens and must never change: back `.env` up with the database and keep a copy of the key in a password manager, not only on the server), asks for your email (`OWNER_EMAIL`, the server's admin) and for `WEB_URL` and `BRAIN_URL`, where people will reach web and brain (the defaults, `http://localhost:3000` and `http://localhost:8080`, work on your own machine), and never prints a secret or overwrites an existing `.env`. It needs only `openssl`, or `head`, `od` and `base64`. To do it by hand, `cp .env.example .env` and fill in what it marks REQUIRED: `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `ENCRYPTION_KEY` (`openssl rand -base64 32`) and `OWNER_EMAIL`. `docker compose` refuses to start while `POSTGRES_PASSWORD` or `OWNER_EMAIL` is empty. For a personal install, also set `REGISTRATION_DISABLED=true`, so nobody but you (and people you invite) can sign up.
+
 3. Start it:
 
    ```sh
@@ -113,22 +98,19 @@ To connect an AI assistant to a running install: in the app open Developers, API
    ```
 
    brain creates and migrates its database on start.
-4. Open `WEB_URL`, choose **Sign up**, enter your name and email (a new install has no account yet, so
-   Sign in would only log a "No SocialReins account" notice). `.env` starts with `MAIL_LOG=true`,
-   so the sign-in link is written to brain's log instead of sent:
+
+4. Open `WEB_URL`, choose **Sign up**, enter your name and email (a new install has no account yet, so Sign in would only log a "No SocialReins account" notice). `.env` starts with `MAIL_LOG=true`, so the sign-in link is written to brain's log instead of sent:
 
    ```sh
    docker compose logs brain | grep -o 'http[^ "\\]*auth/magic/[A-Za-z0-9_-]*' | tail -n 1
    ```
 
-   Open that link and press the sign-in button, and you land in the app with your own team. (`.env` also sets `TERMS_REQUIRED=false`: the Terms and Privacy Policy the hosted service asks people to accept are not yours, so a private install skips that screen. To ask people to accept your own, open Admin, Server, switch the question on and paste the addresses of your Terms and Privacy Policy: what you save there beats `.env`.) To send real mail, open
-   the Admin console (account menu), Email, paste a Resend key and a From address and press Save: it
-   works straight away, and the page can send you a test email. Or set `RESEND_API_KEY` or `SMTP_URL`,
-   plus `MAIL_FROM`, remove `MAIL_LOG=true` (or set it to `false`), then `docker compose up -d`.
-   The Admin console also takes media storage (a bucket), the AI key, billing and spam protection
-   (Turnstile, the contact address), each in place of its `.env` value. With no mail and no `MAIL_LOG=true`, brain starts and logs a warning, but no sign-in links are sent
-   (v0.4.1 and older refuse to start instead). Error tracking (Sentry) is optional and has no `.env` value: it is off,
-   and nothing is sent anywhere, until you set a DSN in the Admin console (Settings, Error tracking, no rebuild needed).
+   Open that link and press the sign-in button, and you land in the app with your own team. `.env` also sets `TERMS_REQUIRED=false`: the Terms and Privacy Policy the hosted service asks people to accept are not yours, so a private install skips that screen. To ask people to accept your own, open Admin, Server, switch the question on and paste the addresses of your Terms and Privacy Policy: what you save there beats `.env`.
+
+   To send real mail, open the Admin console (account menu), Email, paste a Resend key and a From address and press Save: it works straight away, and the page can send you a test email. Or set `RESEND_API_KEY` or `SMTP_URL`, plus `MAIL_FROM`, remove `MAIL_LOG=true` (or set it to `false`), then `docker compose up -d`. With no mail and no `MAIL_LOG=true`, brain starts and logs a warning, but no sign-in links are sent (v0.4.1 and older refuse to start instead).
+
+   The Admin console also takes media storage (a bucket), the AI key, billing, spam protection (Turnstile and the contact address) and server settings (Terms, retention and limits), each in place of its `.env` value. Error tracking (Sentry) is optional and has no `.env` value: it is off, and nothing is sent anywhere, until you set a DSN in the Admin console (Settings, Error tracking, no rebuild needed).
+
 5. Create the network apps you need. **This is required:** without an app for a network, nobody can connect an account on it.
    Bluesky, Mastodon and Telegram need none. For every other network, make an app at its developer site, register the
    redirect address shown on its card in the Admin console (Settings, Social apps), paste the app's id and secret on
@@ -136,56 +118,43 @@ To connect an AI assistant to a running install: in the app open Developers, API
    [Network apps guide](https://socialreins.com/docs/self-hosted/apps) has each network's steps, test mode and review.
 6. Connect an account: open Accounts, choose Add account and pick a network. Then write your first post.
 
+### Let an AI agent do it
+
+Paste this into Claude Code, Codex, Cursor or any agent that can run commands on your machine:
+
+```text
+Read https://socialreins.com/docs/self-hosted.md (SocialReins docs, in Markdown). Install and run SocialReins on this machine by following that page step by step. Ask me before you do anything that costs money, opens a port to the internet or needs a secret, and never print a secret back to me. Tell me the address to open when it is running.
+```
+
+To connect an AI assistant to a running install: in the app open Developers, API tokens, Connect an AI assistant. One click makes a connection address (`<BRAIN_URL>/mcp/<key>`) and a prompt your agent can follow. Claude and ChatGPT need no key: add `<BRAIN_URL>/mcp` as a connector and sign in.
+
+### Upgrade, back up and remove
+
 Backups, restores, upgrades, logs, security and what an install sends out are in the [Operate guide](https://socialreins.com/docs/self-hosted/operate).
 
-Upgrade: back up the database and `.env` first, then `git pull && docker compose pull && docker compose up -d`.
-Migrations only move forward and are safe to rerun, but going back to an older release means restoring
-the backup. The images default to the newest release your checkout knows (`SOCIALREINS_VERSION` in
-`docker-compose.yml`, which `git pull` moves with each release), so `docker compose pull` alone
-pulls the same release again. Set `SOCIALREINS_VERSION` in `.env` to pin another: a release such as
-`v0.4.1`, `latest` (the newest release) or `main` (the newest work, unreleased). Compose now refuses to
-start without `OWNER_EMAIL`: an install made before that needs it added to `.env` (the first
-admin; without one whoever signed up first owns the install). Installs from before `ENCRYPTION_KEY` existed:
-add it to `.env` first, or brain will not start.
+To upgrade, back up the database and `.env` first, then run `git pull && docker compose pull && docker compose up -d`. Migrations only move forward and are safe to rerun, but going back to an older release means restoring the backup. The images default to the newest release your checkout knows (`SOCIALREINS_VERSION` in `docker-compose.yml`, which `git pull` moves with each release), so `docker compose pull` alone pulls the same release again. Set `SOCIALREINS_VERSION` in `.env` to pin another: a release such as `v0.4.1`, `latest` (the newest release) or `main` (the newest work, unreleased). Compose refuses to start without `OWNER_EMAIL`: an install made before that needs it added to `.env` (the first admin; without one whoever signed up first owns the install). Installs from before `ENCRYPTION_KEY` existed need it added to `.env` first, or brain will not start.
 
-`ENCRYPTION_KEY` must never change. brain refuses to start if it does not match the key that sealed the
-database. If the key is lost, saved social logins and settings secrets cannot be read and every account must
-be reconnected: `ACCEPT_NEW_ENCRYPTION_KEY=true` starts brain on a new key after you have accepted that (brain
-records the new key and logs what it costs). Remove the variable after that one start. The
-[Operate guide](https://socialreins.com/docs/self-hosted/operate#encryption-key) has the details.
+`ENCRYPTION_KEY` must never change. brain refuses to start if it does not match the key that sealed the database. If the key is lost, saved social logins and settings secrets cannot be read and every account must be reconnected: `ACCEPT_NEW_ENCRYPTION_KEY=true` starts brain on a new key after you have accepted that (brain records the new key and logs what it costs). Remove the variable after that one start. The [Operate guide](https://socialreins.com/docs/self-hosted/operate#encryption-key) has the details.
 
-**Uploaded media lives in the `media` volume** (`/var/lib/brain/media` in the brain container). Keep it between
-restarts and upgrades, and back it up with the database: a draft, scheduled or queued post that names
-an uploaded file needs it at publish time, and a post whose file is gone fails with a 404. Remove the
-volume only on purpose (`docker compose down -v` does). With a bucket (Admin console, Storage; Cloudflare R2,
-S3 or any S3-compatible service) nothing is kept on the server's disk.
+**Uploaded media lives in the `media` volume** (`/var/lib/brain/media` in the brain container). Keep it between restarts and upgrades, and back it up with the database: a draft, scheduled or queued post that names an uploaded file needs it at publish time, and a post whose file is gone fails with a 404. Remove the volume only on purpose (`docker compose down -v` does). With a bucket (Admin console, Storage; Cloudflare R2, S3 or any S3-compatible service) nothing is kept on the server's disk.
 
-brain waits up to two minutes for posts in flight when it is stopped (`stop_grace_period: 150s`), so
-`docker compose up -d` can take that long to replace it. web has a health check; brain has none, because its image has
-neither `curl` nor `wget`, so `docker compose ps` shows brain as running, not as healthy.
+brain waits up to two minutes for posts in flight when it is stopped (`stop_grace_period: 150s`), so `docker compose up -d` can take that long to replace it. web has a health check; brain has none, because its image has neither `curl` nor `wget`, so `docker compose ps` shows brain as running, not as healthy.
 
 Remove everything, data included: `docker compose down -v`.
 
-To build brain from the `brain/` submodule and web from this folder instead of pulling their images:
-`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`. To update a source
-build: `git pull && git submodule update --init`, then the same command.
+To build brain from the `brain/` submodule and web from this folder instead of pulling their images, run `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`. To update a source build, run `git pull && git submodule update --init` and then the same command.
 
 ### Domains and the reverse proxy
 
-The ports are published on `127.0.0.1` only. For a public install, put a reverse proxy with
-TLS in front (Caddy, nginx, Traefik). Two ways:
+The ports are published on `127.0.0.1` only. For a public install, put a reverse proxy with TLS in front (Caddy, nginx, Traefik). There are two ways.
 
-**One address (simplest).** Web passes brain's paths on over the private network, so one hostname
-serves both and sign-in needs no second domain. Add the override file, which publishes only web
-(brain gets no host port) and sets `BRAIN_PROXY_URL=http://brain:8080`:
+**One address (simplest).** Web passes brain's paths on over the private network, so one hostname serves both and sign-in needs no second domain. Add the override file, which publishes only web (brain gets no host port) and sets `BRAIN_PROXY_URL=http://brain:8080`:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.single-address.yml up -d
 ```
 
-Set `BRAIN_URL` and `WEB_URL` in `.env` to the same public address (`https://app.example.com`) and send
-that hostname to `127.0.0.1:3000`. It needs Docker Compose 2.24.4 or newer. With a source build, add the
-build file too: `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.single-address.yml`.
+Set `BRAIN_URL` and `WEB_URL` in `.env` to the same public address (`https://app.example.com`) and send that hostname to `127.0.0.1:3000`. It needs Docker Compose 2.24.4 or newer. With a source build, add the build file too: `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.single-address.yml`.
 
 **Two addresses.** One hostname for each port, for example:
 
@@ -194,12 +163,7 @@ build file too: `-f docker-compose.yml -f docker-compose.build.yml -f docker-com
 | `app.example.com` | `127.0.0.1:3000` (web) | `WEB_URL=https://app.example.com` |
 | `api.example.com` | `127.0.0.1:8080` (brain) | `BRAIN_URL=https://api.example.com` |
 
-In this mode web and brain must sit on the same registrable domain: `example.com` here (web on
-`example.com` with brain on `api.example.com` works too). The session cookie lives on brain's host with
-`SameSite=Lax`, so the browser only sends it from a web page on the same site. Two unrelated
-domains, or a public suffix such as two `*.up.railway.app` hosts, will not keep you signed in.
-Set `TRUST_PROXY=true` when the proxy sets `X-Forwarded-For` and brain is reachable only
-through it. With Caddy:
+In this mode web and brain must sit on the same registrable domain: `example.com` here (web on `example.com` with brain on `api.example.com` works too). The session cookie lives on brain's host with `SameSite=Lax`, so the browser only sends it from a web page on the same site. Two unrelated domains, or a public suffix such as two `*.up.railway.app` hosts, will not keep you signed in. Set `TRUST_PROXY=true` when the proxy sets `X-Forwarded-For` and brain is reachable only through it. With Caddy:
 
 ```
 app.example.com {
@@ -213,8 +177,8 @@ api.example.com {
 ### Platform apps
 
 To connect an account on a network, you create an app with it: without an app for a network, nobody can connect an account on it, and the network shows as not configured until its app credentials are set in the Admin console (Settings, Social apps) or in `.env`. Every platform is optional, and Bluesky, Mastodon and Telegram need no app. In the console you paste the app id and secret on the network's card and it works at once; a value saved there takes the place of `.env`.
-Create your own app with each platform (the [Network apps guide](https://socialreins.com/docs/self-hosted/apps) walks through each one) and register these URLs, with your `BRAIN_URL` in place of
-`https://api.example.com`:
+
+Create your own app with each platform (the [Network apps guide](https://socialreins.com/docs/self-hosted/apps) walks through each one) and register these URLs, with your `BRAIN_URL` in place of `https://api.example.com`:
 
 | Platform | Fields on the card, or `.env` variables | Redirect URI |
 |---|---|---|
@@ -232,15 +196,18 @@ Bluesky, Mastodon and Telegram need no app: Bluesky takes a handle and an app pa
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and, for a map of the code, [docs/architecture.md](docs/architecture.md). To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
-## Develop
+### Run it for development
 
-Needs Docker with Compose and Node 24 (the version CI and the Dockerfile use); on Windows, inside WSL 2 (see [On Windows](CONTRIBUTING.md#on-windows)). One command starts Postgres and brain (from its published image, on a throwaway database) and then web with hot reload:
+Needs Docker with Compose and Node 24 (the version CI and the Dockerfile use). On Windows, run it inside WSL 2 (see [On Windows](CONTRIBUTING.md#on-windows)). One command starts Postgres and brain (from its published image, on a throwaway database) and then web with hot reload:
 
 ```sh
+git clone --recurse-submodules https://github.com/socialreins/socialreins && cd socialreins
 sh scripts/dev.sh        # web on http://localhost:3000, brain on http://localhost:8080
 sh scripts/dev.sh link   # the sign-in link (no mail is sent; it is in brain's log)
 sh scripts/dev.sh down   # stop, and delete the dev database
 ```
+
+Then read [CONTRIBUTING.md](CONTRIBUTING.md): how to run the checks, what a good pull request looks like, and where to find a first issue ([`good first issue`](https://github.com/socialreins/socialreins/labels/good%20first%20issue)).
 
 Checks, as CI runs them:
 
@@ -249,9 +216,17 @@ npm run lint && npm run typecheck && npm test      # a minute
 npm run build && npm run test:e2e                  # Playwright against the production build
 ```
 
-## Deploy
+## Web image and environment
 
-`Dockerfile` builds a standalone Next.js server; `railway.json` deploys it on Railway. Set `BRAIN_URL` at run time (production: `https://brain.socialreins.com`): `/config.js` hands it to the browser and `proxy.ts` puts its origin in the CSP, so one image serves any domain. Optional `BRAIN_PROXY_URL` (brain's private address, e.g. `http://brain:8080`) makes web pass brain's paths (`/v1`, `/auth`, `/mcp`, `/connect`, `/webhooks`, `/media` and a few more, see `lib/brain-proxy.ts`) on to brain, streaming bodies both ways, so one public address serves both and sign-in needs no second domain; set `BRAIN_URL` and brain's `WEB_URL` to that address. Unset, web forwards nothing. Every response carries `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`): browsers ignore it over plain http, and once they see it over https they use https for that hostname, on every port, for a year. Optional `WEB_SERVER_KEY` (at least 32 characters, `openssl rand -hex 32`, the same value as brain's) is sent as `X-Web-Key` on the server's own reads of a link in bio page and of a short link (`/l/<code>`), so a visitor's page view or click does not use up brain's per-IP limit (every read comes from this one address); unset, those reads are limited like any other. Optional `INDEXNOW_KEY` serves `/indexnow.txt` for IndexNow pings (send `keyLocation=https://<your host>/indexnow.txt` with each ping); unset, it returns 404. Optional `GA_MEASUREMENT_ID` (a GA4 `G-` id) turns on Google Analytics for the public marketing pages only (never the signed-in app, `/p/` pages or addresses with a token); `proxy.ts` then allows Google's script and hits in the CSP. `.github/workflows/image.yml` publishes the image to GHCR.
+`Dockerfile` builds a standalone Next.js server; `railway.json` deploys it on Railway. `.github/workflows/image.yml` publishes the image to GHCR.
+
+- **`BRAIN_URL`** (required at run time; production: `https://brain.socialreins.com`): `/config.js` hands it to the browser and `proxy.ts` puts its origin in the CSP, so one image serves any domain.
+- **`BRAIN_PROXY_URL`** (optional, brain's private address, e.g. `http://brain:8080`): web passes brain's paths (`/v1`, `/auth`, `/mcp`, `/connect`, `/webhooks`, `/media` and a few more, see `lib/brain-proxy.ts`) on to brain, streaming bodies both ways, so one public address serves both and sign-in needs no second domain. Set `BRAIN_URL` and brain's `WEB_URL` to that address. Unset, web forwards nothing.
+- **`WEB_SERVER_KEY`** (optional, at least 32 characters, `openssl rand -hex 32`, the same value as brain's): sent as `X-Web-Key` on the server's own reads of a link in bio page and of a short link (`/l/<code>`), so a visitor's page view or click does not use up brain's per-IP limit (every read comes from this one address). Unset, those reads are limited like any other.
+- **`INDEXNOW_KEY`** (optional): serves `/indexnow.txt` for IndexNow pings (send `keyLocation=https://<your host>/indexnow.txt` with each ping). Unset, it returns 404.
+- **`GA_MEASUREMENT_ID`** (optional, a GA4 `G-` id): turns on Google Analytics for the public marketing pages only (never the signed-in app, `/p/` pages or addresses with a token); `proxy.ts` then allows Google's script and hits in the CSP.
+
+Every response carries `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains`): browsers ignore it over plain http, and once they see it over https they use https for that hostname, on every port, for a year.
 
 ## Sponsor
 
