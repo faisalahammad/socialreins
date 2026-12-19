@@ -106,21 +106,21 @@ export const aiAgents: AiAgent[] = [
     headline: "Schedule social media posts with Claude",
     short: "Live in the Claude connector directory",
     intro:
-      "SocialReins is an Anthropic MCP connector in the Claude directory and works as a custom connector too. Add it once in Claude and ask for posts, drafts, approvals and analytics in plain language.",
+      "SocialReins is an Anthropic MCP connector in the Claude directory and works as a custom connector for self-hosted installs. Add it once in Claude and ask for posts, drafts, approvals and analytics in plain language.",
     seoTitle: "Claude and SocialReins: schedule social posts",
     seoDescription:
       "SocialReins is live in the Claude connector directory. Connect Claude over MCP to draft, schedule and check social media posts with a browser sign-in.",
     keywords: ["claude social media scheduler", "claude connector socialreins", "claude mcp social media"],
     method: "MCP connector, live in the directory",
     status:
-      "Approved and published in the Anthropic MCP directory on 2026-12-19. New listings can take up to an hour to show.",
+      "Approved and published in the Anthropic MCP directory on 2026-12-19 at claude.ai/directory/connectors/socialreins. The SocialReins plugin v0.5.1 is also live in the Claude plugin directory for Claude Code, Cowork and the Claude apps. On SocialReins Cloud it connects to https://brain.socialreins.com/mcp.",
     about:
       "Claude is Anthropic's assistant on the web, desktop and mobile. Connectors let Claude use outside tools with your permission.",
     steps: [
       {
         title: "Add SocialReins in Claude",
-        body: "Open Settings, Connectors, find SocialReins in the directory or add a custom connector with the address. Sign in to your SocialReins account.",
-        code: SOCIALREINS_MCP,
+        body: "Open Settings, Connectors, choose SocialReins from the Anthropic connector directory, and sign in with your SocialReins account. A custom connector with the address is the fallback for a self-hosted install or if the listing has not appeared yet.",
+        code: "https://claude.ai/directory/connectors/socialreins",
       },
       {
         title: "Pick the team and scope",
@@ -148,14 +148,14 @@ export const aiAgents: AiAgent[] = [
     keywords: ["claude duet social media", "claude duet connectors", "socialreins claude duet"],
     method: "MCP connector through Claude",
     status:
-      "Claude Duet is a research preview. SocialReins is live in the Claude connector directory for accounts with access.",
+      "Claude Duet is a research preview. SocialReins is live in the Claude connector directory for accounts with access, and SocialReins Cloud connects at https://brain.socialreins.com/mcp.",
     about:
       "Claude Duet is a Claude research preview, open by waitlist, that works on longer tasks and routines with its own workspace.",
     steps: [
       {
         title: "Connect SocialReins in Claude",
-        body: "Open Claude Settings, Connectors, find SocialReins in the directory or add the custom connector address, and sign in.",
-        code: SOCIALREINS_MCP,
+        body: "Open Claude Settings, Connectors, add SocialReins from the Anthropic connector directory, and sign in. Duet uses the connectors connected in Claude.",
+        code: "https://claude.ai/directory/connectors/socialreins",
       },
       {
         title: "Check Duet can use it",
@@ -176,21 +176,20 @@ export const aiAgents: AiAgent[] = [
     headline: "Schedule social media posts with Claude Cowork",
     short: "Desktop tasks with the SocialReins connector",
     intro:
-      "Claude Cowork works on tasks from the Claude desktop app. Add SocialReins as a custom MCP connector or install it from the Claude plugin directory, then Cowork can draft posts, check the queue and schedule a campaign.",
+      "Claude Cowork works on tasks from the Claude desktop app. Install the published SocialReins plugin from the Claude plugin directory or add the Anthropic connector, then Cowork can draft posts, check the queue and schedule a campaign.",
     seoTitle: "Claude Cowork and SocialReins: schedule posts",
     seoDescription:
-      "Add SocialReins to Claude Cowork as a custom MCP connector or from the Claude plugin directory and schedule social posts from desktop tasks.",
+      "Install the SocialReins plugin from the Claude plugin directory or add the Anthropic connector and schedule social posts from Claude Cowork desktop tasks.",
     keywords: ["claude cowork social media", "claude cowork mcp", "socialreins claude cowork"],
-    method: "MCP connector and Claude plugin directory",
+    method: "Claude plugin directory and Anthropic connector",
     status:
-      "SocialReins is live in the Claude plugin directory (v0.5.1) and in the Anthropic MCP connector directory.",
+      "SocialReins is live in the Claude plugin directory (v0.5.1) and in the Anthropic MCP connector directory for Claude Cowork and the Claude apps.",
     about:
       "Claude Cowork is Anthropic's desktop agent for getting work done across files and connected apps.",
     steps: [
       {
-        title: "Connect in Claude desktop",
-        body: "In Claude desktop settings, add a custom connector named SocialReins with the address, then sign in with your SocialReins account.",
-        code: SOCIALREINS_MCP,
+        title: "Install SocialReins in Claude",
+        body: "Open the Claude plugin directory or Settings, Connectors, choose SocialReins (v0.5.1, live for Cowork and the Claude apps), and sign in. On Cloud it connects to https://brain.socialreins.com/mcp. For a self-hosted install, add a custom connector with your BRAIN_URL/mcp.",
       },
       {
         title: "Open Cowork",
@@ -211,20 +210,20 @@ export const aiAgents: AiAgent[] = [
     headline: "Schedule social media posts with Claude Code",
     short: "The official SocialReins plugin",
     intro:
-      "The SocialReins Claude Code plugin bundles the MCP connection, a working skill and commands for posting, queues, approvals and analytics. Install it from the Claude plugin directory or straight from the SocialReins repository.",
+      "The SocialReins Claude Code plugin is published in the Claude plugin directory (v0.5.1). It bundles the MCP connection, a working skill and commands for posting, queues, approvals and analytics. On SocialReins Cloud install it from the directory; the repository marketplace commands remain for manual and self-hosted installs.",
     seoTitle: "Claude Code plugin for SocialReins: schedule posts",
     seoDescription:
       "Install the official SocialReins plugin for Claude Code. It bundles MCP, a posting skill and commands to schedule posts, check queues and review approvals.",
     keywords: ["claude code plugin", "claude code social media", "socialreins claude code"],
-    method: "Official Claude Code plugin and MCP",
-    status: "Plugin v0.5.1 is live in the Claude plugin directory and installable from GitHub.",
+    method: "Published Claude Code plugin and MCP",
+    status: "Plugin v0.5.1 is live in the Claude plugin directory for Claude Code, Cowork and the Claude apps, and installable from GitHub for self-hosted setup.",
     about:
       "Claude Code is Anthropic's terminal and IDE coding agent. Plugins add skills, commands and MCP servers to a project or your whole setup.",
     steps: [
       {
-        title: "Install the plugin",
-        body: "Add the SocialReins marketplace and install the plugin. It connects to SocialReins Cloud at brain.socialreins.com/mcp.",
-        code: "claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins",
+        title: "Install from the Claude plugin directory",
+        body: "Open Claude Code's plugin screen with /plugin, find SocialReins in the Claude plugin directory and install it. It connects to SocialReins Cloud at brain.socialreins.com/mcp. For a self-hosted server or manual setup, add socialreins/socialreins as a marketplace and edit the MCP address to BRAIN_URL/mcp.",
+        code: "/plugin",
       },
       {
         title: "Sign in",

@@ -267,14 +267,15 @@ export function PluginsDocs() {
       </p>
       <h2>Claude Code</h2>
       <p>
-        The Claude Code plugin is in <C>plugin/</C>. It bundles the MCP connection, a skill and commands for posting, queues, approvals and analytics.
+        The SocialReins plugin is published in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps. On SocialReins Cloud, install it from the Claude directory and sign in: no MCP URL or key to paste. In Claude Code open the plugin screen with <C>/plugin</C>, find SocialReins in the Claude plugin directory and install it.
+      </p>
+      <p>
+        For a self-hosted server or a manual install, add this repository as a marketplace and change the MCP address in the plugin config to <C>BRAIN_URL/mcp</C>. The fixed-address package in <C>plugins/claude-directory/</C> uses <C>https://brain.socialreins.com/mcp</C>, because the directory needs a fixed public URL; <C>plugin/</C> is the configurable package for self-hosted installs. Claude signs in through the browser either way.
       </p>
       <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
+      <h2>Claude apps and connector</h2>
       <p>
-        It connects to SocialReins Cloud at <C>https://brain.socialreins.com/mcp</C>. For a self-hosted server, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL/mcp</C>. Claude Code then signs in through the browser.
-      </p>
-      <p>
-        The fixed-address package in <C>plugins/claude-directory/</C> is live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps. It uses <C>https://brain.socialreins.com/mcp</C> because the directory does not accept a variable MCP URL from an unverified organization. The separate MCP connector listing was approved and published on 2026-12-19; new listings can take up to an hour to show in the directory.
+        The separate Anthropic MCP connector was approved and published on 2026-12-19 at <C>claude.ai/directory/connectors/socialreins</C> for Claude apps and any other connector-capable Claude surface, with 31 tools. Sign in once from Claude; for a self-hosted server, add <C>BRAIN_URL/mcp</C> as a custom connector instead.
       </p>
       <h2>ChatGPT and Codex (OpenAI)</h2>
       <p>
@@ -329,8 +330,7 @@ export function PluginsDocs() {
       </ul>
       <h2>What is published and what waits</h2>
       <ul>
-        <li>Claude Code plugin: live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps, and available from this repository now.</li>
-        <li>Anthropic MCP connector: approved and published in the directory on 2026-12-19 with 31 tools.</li>
+        <li>Claude plugin and Anthropic MCP connector: the plugin directory listing v0.5.1 is live for Claude Code, Cowork and the Claude apps (published 2026-12-18), and the MCP connector listing is live with 31 tools (published 2026-12-19). On SocialReins Cloud, install SocialReins from the Claude directory; the repository packages remain for manual and self-hosted installs.</li>
         <li>Gemini CLI extension: installable from this repository and listed in the Gemini CLI extensions gallery.</li>
         <li>Grok Build plugin and bot connector: files are ready in this repository; after the 2026-12-18 application, the reviewer asked for a root manifest and fixed MCP URLs, which are now in place.</li>
         <li>OpenAI ChatGPT and Codex plugin: submitted for review on 2026-12-19 with a reviewer demo workspace, sample data and a recorded MCP demo; OpenAI review is pending.</li>
@@ -363,7 +363,10 @@ export function McpDocs() {
       </p>
       <h2>Claude Code plugin</h2>
       <p>
-        The official plugin bundles the MCP connection and a short skill. It connects to SocialReins Cloud at <C>https://brain.socialreins.com/mcp</C>; for a self-hosted install, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL</C> followed by <C>/mcp</C>. Claude Code then signs in through your browser. Add this repo as a marketplace and install the plugin:
+        The official SocialReins plugin is published in the Claude plugin directory (v0.5.1) for Claude Code, Cowork and the Claude apps. On SocialReins Cloud, open the plugin screen with <C>/plugin</C>, find SocialReins in the Claude directory and install it. It connects to <C>https://brain.socialreins.com/mcp</C> and Claude Code then signs in through your browser.
+      </p>
+      <p>
+        For a self-hosted install or a manual setup, add this repo as a marketplace, install the plugin and change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL</C> followed by <C>/mcp</C>.
       </p>
       <p>
         Plugins for ChatGPT, Codex, Grok Build and Gemini CLI, with skills, rules and commands, are on the{" "}
@@ -379,7 +382,7 @@ export function McpDocs() {
       </p>
       <ul>
         <li>
-          <strong>Claude</strong> (claude.ai or the desktop app): Settings, Connectors, add a custom connector, and paste <C>{API}/mcp</C>.
+          <strong>Claude</strong> (claude.ai or the desktop app): Settings, Connectors, choose SocialReins in the Anthropic connector directory at <C>claude.ai/directory/connectors/socialreins</C>, or add a custom connector with <C>{API}/mcp</C> for a self-hosted install.
         </li>
         <li>
           <strong>ChatGPT</strong>: Settings, Connectors, create one with the same address.
