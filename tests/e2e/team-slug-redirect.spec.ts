@@ -7,6 +7,9 @@ const retired: Record<string, string> = { "old-acme": "acme", "older-acme": "acm
 let brain: Server;
 let asked: string[] = [];
 
+// The stand-in server holds port 8080: keep this file's tests in one worker, in order.
+test.describe.configure({ mode: "default" });
+
 test.beforeAll(async () => {
   brain = createServer((req, res) => {
     const slug = decodeURIComponent((req.url ?? "").split("/").pop() ?? "");
@@ -15,7 +18,25 @@ test.beforeAll(async () => {
     res.writeHead(address ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(address ? { address } : { error: "not_found" }));
   });
-  await new Promise<void>((done, fail) => brain.once("error", fail).listen(8080, done));
+  // Another spec binds the same port for its own server, so wait for it to be free.
+  for (let tries = 0; ; tries++) {
+    const taken = await new Promise<Error | null>((done) => {
+      const failed = (e: Error) => {
+        brain.off("listening", ok);
+        done(e);
+      };
+      const ok = () => {
+        brain.off("error", failed);
+        done(null);
+      };
+      brain.once("error", failed);
+      brain.once("listening", ok);
+      brain.listen(8080);
+    });
+    if (!taken) break;
+    if (tries > 120) throw new Error(`no stand-in for brain on 8080: ${taken.message}`);
+    await new Promise((done) => setTimeout(done, 250));
+  }
 });
 test.afterAll(() => new Promise((done) => brain.close(done)));
 

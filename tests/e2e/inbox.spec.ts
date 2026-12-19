@@ -1655,10 +1655,14 @@ test.describe("conversations", () => {
   });
 
   test("a held E marks one item done, and each done keeps its own Undo", { tag: "@cross-browser" }, async ({ page }) => {
+    // The Marked done line goes after five seconds: freeze timers once the page has loaded so a busy runner
+    // cannot let the first one go before the second is made and both are read.
+    await page.clock.install({ time: new Date(NOW) });
     const state = await brain(page, "owner", { items: mixed() });
     const done = () => state.patches.filter((p) => p.body.state === "done").map((p) => p.id);
     await page.goto("/inbox/i2?item=b4");
     await expect(bubbles(page).last()).toContainText("I would like two of them.");
+    await page.clock.pauseAt(new Date(Date.parse(NOW) + 60_000));
     await reader(page).getByRole("heading", { name: "Bob" }).focus();
     // The key held down: one press and its repeats.
     await page.keyboard.down("e");

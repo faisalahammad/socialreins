@@ -7,6 +7,9 @@ import { expect, test, type Page } from "@playwright/test";
 const wallAnswer = { team: "Acme Co.", items: [] };
 let standIn: Server | null = null;
 
+// The stand-in server holds port 8080: keep this file's tests in one worker, in order.
+test.describe.configure({ mode: "default" });
+
 test.beforeAll(async () => {
   standIn = createServer((req, res) => {
     const team = decodeURIComponent((req.url ?? "").split("/").pop() ?? "");

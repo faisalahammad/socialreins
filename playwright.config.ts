@@ -12,6 +12,9 @@ const selfOrigin = `http://localhost:${selfPort}`;
 const server = { BRAIN_URL: "http://localhost:8080", INDEXNOW_KEY: "e2e-indexnow-key", GA_MEASUREMENT_ID: "G-E2ETEST01" };
 export default defineConfig({
   testDir: "tests/e2e",
+  // Run each test on its own so Playwright can spread a file's tests across the four workers. Files that answer
+  // brain's public routes with a stand-in server on port 8080 opt out with mode "default" (one worker each).
+  fullyParallel: true,
   retries: 0,
   // The service worker is off unless a test turns it on (tests/e2e/pwa.spec.ts): it would route page loads past page.route mocks.
   // Every test starts with the cookie banner already answered (Reject), so it never covers the page; tests/e2e/consent.spec.ts starts clean.

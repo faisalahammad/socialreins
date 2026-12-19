@@ -380,7 +380,10 @@ test.describe("dark theme", () => {
       expect(await seriousViolations(page, darkAllowlist), `${p.url} at 390 in dark`).toEqual([]);
     });
 
+  // These two sweep every Team tab and every dark page; on a busy runner four axe scans at once need more than the
+  // default 30 seconds.
   test("every Team tab has no serious accessibility violation in dark", async ({ page }) => {
+    test.setTimeout(90_000);
     await appBrain(page);
     for (const p of tabPages) {
       await page.goto(p.url);
@@ -396,6 +399,7 @@ test.describe("dark theme", () => {
   // the app's own CSS in the browser, the same way tests/e2e/contrast.spec.ts reads the tokens, so a chip that
   // passes by accident of compositing is still measured against what a person sees.
   test("the primary button, links, muted text and status chips meet AA in dark", async ({ page }) => {
+    test.setTimeout(90_000);
     for (const p of darkPages) {
       await (p.brain ?? appBrain)(page);
       await page.goto(p.url);

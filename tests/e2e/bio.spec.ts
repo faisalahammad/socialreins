@@ -19,6 +19,9 @@ let standIn: Server | null = null;
 // Every question the stand-in got about a short link, with the visitor's user agent the web server passed on.
 const asked: { code: string; method: string; agent?: string }[] = [];
 
+// The stand-in server holds port 8080: keep this file's tests in one worker, in order.
+test.describe.configure({ mode: "default" });
+
 test.beforeAll(async () => {
   standIn = createServer((req, res) => {
     // A short link (GET /v1/public/short-links/{code}): one that goes somewhere, one switched off, one brain cannot read.
