@@ -235,11 +235,11 @@ export async function ApiDocs() {
 
 const TOOLS: [string, string[]][] = [
   ["Accounts and sets", ["list-social-accounts", "list-social-sets"]],
-  ["Posts", ["list-posts", "get-post", "create-post", "create-post-group", "update-post", "delete-post", "takedown-post-group"]],
+  ["Posts", ["list-posts", "get-post", "get-post-group", "create-post", "create-post-group", "update-post", "delete-post", "retry-post", "retry-post-group", "takedown-post-group"]],
   ["Approvals", ["approve-post", "reject-post"]],
   ["Repeating posts", ["set-post-repeat", "clear-post-repeat"]],
   ["Queue", ["get-queue", "set-queue"]],
-  ["Lists", ["list-lists", "get-list", "create-list", "add-post-to-list", "remove-post-from-list"]],
+  ["Lists", ["list-lists", "get-list", "create-list", "add-post-to-list", "remove-post-from-list", "reorder-list"]],
   ["Media library and snippets", ["list-media", "add-media", "list-snippets", "save-snippet", "delete-snippet"]],
   ["Feeds and labels", ["list-feeds", "add-feed", "remove-feed", "list-labels"]],
   ["Analytics", ["get-analytics"]],
@@ -275,7 +275,7 @@ export function PluginsDocs() {
       <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
       <h2>Claude apps and connector</h2>
       <p>
-        The separate Anthropic MCP connector was approved and published on 2026-12-19 at <C>claude.ai/directory/connectors/socialreins</C> for Claude apps and any other connector-capable Claude surface, with 31 tools. Sign in once from Claude; for a self-hosted server, add <C>BRAIN_URL/mcp</C> as a custom connector instead.
+        The separate Anthropic MCP connector was approved and published on 2026-12-19 at <C>claude.ai/directory/connectors/socialreins</C> for Claude apps and any other connector-capable Claude surface. It now serves 34 tools. Sign in once from Claude; for a self-hosted server, add <C>BRAIN_URL/mcp</C> as a custom connector instead.
       </p>
       <h2>ChatGPT and Codex (OpenAI)</h2>
       <p>
@@ -330,7 +330,7 @@ export function PluginsDocs() {
       </ul>
       <h2>What is published and what waits</h2>
       <ul>
-        <li>Claude plugin and Anthropic MCP connector: the plugin directory listing v0.5.1 is live for Claude Code, Cowork and the Claude apps (published 2026-12-18), and the MCP connector listing is live with 31 tools (published 2026-12-19). On SocialReins Cloud, install SocialReins from the Claude directory; the repository packages remain for manual and self-hosted installs.</li>
+        <li>Claude plugin and Anthropic MCP connector: the plugin directory listing v0.5.1 is live for Claude Code, Cowork and the Claude apps (published 2026-12-18), and the MCP connector listing is live (published 2026-12-19), serving 34 tools now. On SocialReins Cloud, install SocialReins from the Claude directory; the repository packages remain for manual and self-hosted installs.</li>
         <li>Gemini CLI extension: installable from this repository and listed in the Gemini CLI extensions gallery.</li>
         <li>Grok Build plugin and bot connector: files are ready in this repository; after the 2026-12-18 application, the reviewer asked for a root manifest and fixed MCP URLs, which are now in place.</li>
         <li>OpenAI ChatGPT and Codex plugin: submitted for review on 2026-12-19 with a reviewer demo workspace, sample data and a recorded MCP demo; OpenAI review is pending.</li>

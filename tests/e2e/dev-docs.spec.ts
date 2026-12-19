@@ -16,7 +16,7 @@ test("the MCP page gives the address, both ways to connect and the tools", async
   await expect(page.getByRole("heading", { level: 1, name: "Use SocialReins from an AI assistant" })).toBeVisible();
   await expect(page.getByText("https://brain.socialreins.com/mcp").first()).toBeVisible();
   await expect(page.getByText("claude mcp add --transport http socialreins")).toBeVisible();
-  for (const tool of ["create-post", "get-analytics", "takedown-post-group", "set-queue"]) {
+  for (const tool of ["create-post", "get-post-group", "retry-post", "get-analytics", "takedown-post-group", "set-queue"]) {
     await expect(page.getByText(tool, { exact: true }).first()).toBeVisible();
   }
   await expect(page.getByRole("link", { name: "REST API" }).first()).toHaveAttribute("href", "/docs/api");

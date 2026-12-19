@@ -813,7 +813,7 @@ export const aiAgents: AiAgent[] = [
     keywords: ["social media mcp server", "socialreins mcp", "mcp social media scheduler"],
     method: "MCP server, streamable HTTP",
     status:
-      "Live on SocialReins Cloud at brain.socialreins.com/mcp. Self-hosted installs use BRAIN_URL/mcp. The server publishes 31 tools.",
+      "Live on SocialReins Cloud at brain.socialreins.com/mcp. Self-hosted installs use BRAIN_URL/mcp. The server publishes 34 tools.",
     about:
       "Model Context Protocol is the open standard that lets assistants use outside tools. SocialReins speaks streamable HTTP MCP and supports OAuth Dynamic Client Registration.",
     steps: [
