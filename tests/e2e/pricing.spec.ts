@@ -5,6 +5,11 @@ test("the pricing page shows the two cloud plans with yearly prices first, and s
   await page.getByRole("contentinfo").getByRole("link", { name: "Pricing", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pricing", level: 1 })).toBeVisible();
 
+  const yearly = page.getByRole("radio", { name: "Yearly (2 months free)" });
+  const monthly = page.getByRole("radio", { name: "Monthly" });
+  await expect(yearly).toBeChecked();
+  await expect(monthly).not.toBeChecked();
+
   // Cloud is the standard choice, so its plans come first; self-hosting is the free one.
   await expect(page.getByRole("region").first()).toHaveAccessibleName("Scheduler");
   const scheduler = page.getByRole("region", { name: "Scheduler", exact: true });
@@ -23,6 +28,20 @@ test("the pricing page shows the two cloud plans with yearly prices first, and s
   await expect(agency).toContainText("Or $99 a month.");
   await expect(agency).toContainText("100 connected accounts");
   await expect(agency).toContainText("25,000 contacts");
+
+  // Monthly switches every Cloud card to its monthly price and back.
+  await page.getByText("Monthly", { exact: true }).click();
+  await expect(monthly).toBeChecked();
+  await expect(scheduler).toContainText("$19 a month");
+  await expect(scheduler).toContainText("Or $190 a year, 2 months free.");
+  await expect(automation).toContainText("$49 a month");
+  await expect(automation).toContainText("Or $490 a year, 2 months free.");
+  await expect(agency).toContainText("$99 a month");
+  await expect(agency).toContainText("Or $990 a year, 2 months free.");
+  await page.getByText("Yearly (2 months free)", { exact: true }).click();
+  await expect(yearly).toBeChecked();
+  await expect(scheduler).toContainText("$190 a year");
+  await expect(scheduler).not.toContainText("Or $190 a year, 2 months free.");
 
   const self = page.getByRole("region", { name: "Self-hosted" });
   await expect(self).toContainText("Works today");
