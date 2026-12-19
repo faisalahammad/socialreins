@@ -5,10 +5,15 @@ test("the pricing page shows the two cloud plans with yearly prices first, and s
   await page.getByRole("contentinfo").getByRole("link", { name: "Pricing", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pricing", level: 1 })).toBeVisible();
 
+  const yearlyLabel = page.getByText("Yearly (2 months free)", { exact: true });
+  const monthlyLabel = page.getByText("Monthly", { exact: true });
   const yearly = page.getByRole("radio", { name: "Yearly (2 months free)" });
   const monthly = page.getByRole("radio", { name: "Monthly" });
   await expect(yearly).toBeChecked();
   await expect(monthly).not.toBeChecked();
+  const monthlyBox = await monthlyLabel.boundingBox();
+  const yearlyBox = await yearlyLabel.boundingBox();
+  expect(monthlyBox!.x).toBeLessThan(yearlyBox!.x);
 
   // Cloud is the standard choice, so its plans come first; self-hosting is the free one.
   await expect(page.getByRole("region").first()).toHaveAccessibleName("Scheduler");
@@ -47,6 +52,10 @@ test("the pricing page shows the two cloud plans with yearly prices first, and s
   await expect(self).toContainText("Works today");
   await expect(self).toContainText("Free");
   await expect(self).toContainText("Every feature. There is no paid tier in the code.");
+  // Self-hosted gets the full row, not one Cloud plan column.
+  const selfBox = (await self.boundingBox())!;
+  const schedulerBox = (await scheduler.boundingBox())!;
+  expect(selfBox.width).toBeGreaterThan(schedulerBox.width * 2.5);
   await expect(self.getByRole("link", { name: "Read the install guide" })).toHaveAttribute("href", "/docs/self-hosted");
 
   // X credits and the refund rule are answered on the page.
