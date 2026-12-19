@@ -24,7 +24,7 @@ From this folder, zip the contents with the manifest at the ZIP root:
 zip -r ../../socialreins-agent-plugin.zip plugin.json mcp.json skills agents assets README.md
 ```
 
-The package is prepared but **not yet submitted**: the OpenAI directory needs Harun's OpenAI organization with Apps Management write access, identity verification, the domain verification token served at `https://brain.socialreins.com/.well-known/openai-apps-challenge`, plus reviewer test login details, five positive and three negative test cases and a demo recording. No fake review metadata or secrets are in this folder.
+The package is prepared but **not yet submitted**: the OpenAI directory needs the maintainers' OpenAI organization with Apps Management write access, identity verification, the domain verification token served at `https://brain.socialreins.com/.well-known/openai-apps-challenge`, plus reviewer test login details, five positive and three negative test cases and a demo recording. No fake review metadata or secrets are in this folder.
 
 For a self-hosted server, use the plain `https://<your-brain-host>/mcp` address as a custom MCP connector in ChatGPT/Codex or copy this folder and replace the URL in `mcp.json` for a local plugin. The public OpenAI directory submission uses SocialReins Cloud.
 
