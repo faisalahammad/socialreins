@@ -59,7 +59,7 @@ describe("chat channel text", () => {
     expect(testText({ status: null, error: "timeout" })).toBe("Test not delivered: it didn't answer within 10 seconds.");
   });
 
-  it("lists brain's six events, in its order", () => {
-    expect(chatEvents.map((e) => e.id)).toEqual(["post_failed", "post_published", "account_reconnect", "approval_requested", "approval_decided", "inbox_digest"]);
+  it("lists brain's seven events, in its order", () => {
+    expect(chatEvents.map((e) => e.id)).toEqual(["post_failed", "post_published", "account_reconnect", "approval_requested", "approval_decided", "review_answered", "inbox_digest"]);
   });
 });

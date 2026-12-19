@@ -137,6 +137,7 @@ test("a member makes a link, copies it once, sees the answers and revokes it", a
   await page.getByRole("button", { name: "Make the link" }).click();
   await expect(page.getByLabel(/Send this to the client/)).toHaveValue(new RegExp(`/r/${token}$`));
   await expect(page.getByText("It won't be shown again.")).toBeVisible();
+  await expect(page.getByText("We email the link maker and team owners and admins when a client answers.")).toBeVisible();
   expect(made).toEqual([{ name: "December posts", post_ids: ["p1"], expires_in_days: 14 }]);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("1 post: 1 asked for changes")).toBeVisible();

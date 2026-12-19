@@ -67,7 +67,8 @@ export function ReviewLinks() {
         }
       >
         Share drafts or scheduled posts with a client who has no account. They see each post as it will go out and approve it or ask for changes with a comment. Their
-        answer shows on the post; it never approves, edits or publishes anything for you.
+        answer shows on the post; it never approves, edits or publishes anything for you. When a client answers, we email the link maker and team owners and admins, and
+        any team chat channel with Client answered a review link turned on gets a message.
       </TabIntro>
       {creating && (
         <CreateDialog
@@ -82,7 +83,7 @@ export function ReviewLinks() {
       {made && (
         <Dialog title="Your review link" onClose={() => setMade(null)}>
           <SecretOnce label={`Send this to the client (${made.link.name})`} secret={made.url}>
-            <p className="hint">Anyone with this address can see these posts and answer for them until {when(made.link.expires_at)}, or until you revoke it.</p>
+            <p className="hint">Anyone with this address can see these posts and answer for them until {when(made.link.expires_at)}, or until you revoke it. We email the link maker and team owners and admins when a client answers.</p>
           </SecretOnce>
         </Dialog>
       )}

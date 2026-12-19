@@ -85,7 +85,7 @@ function ChatPage() {
           )
         }
       >
-        Send short alerts to a Slack or Discord channel: failed posts, accounts to reconnect, approvals and a daily count of comments waiting for an answer.
+        Send short alerts to a Slack or Discord channel: failed posts, accounts to reconnect, approvals, client review answers and a daily count of comments waiting for an answer.
       </TabIntro>
       {adding && <AddDialog busy={main.busy === "add"} problem={addFailed ? main.problem : null} onAdd={onAdd} onClose={() => setAdding(false)} />}
       {removing && (

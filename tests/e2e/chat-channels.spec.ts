@@ -72,7 +72,7 @@ test("add asks in a dialog, shows only the end of the URL and never the URL", as
     kind: "discord",
     name: "#alerts",
     url: "https://discord.com/api/webhooks/123/tokenAB12",
-    events: ["post_failed", "account_reconnect", "approval_requested", "approval_decided", "inbox_digest", "post_published"],
+    events: ["post_failed", "account_reconnect", "approval_requested", "approval_decided", "review_answered", "inbox_digest", "post_published"],
     snippets: false,
   });
   const card = region(page, "#alerts");
