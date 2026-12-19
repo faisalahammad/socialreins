@@ -281,7 +281,7 @@ export function PluginsDocs() {
       </p>
       <Code>{`codex plugin marketplace add socialreins/socialreins`}</Code>
       <p>
-        In ChatGPT, add a custom connector with <C>https://brain.socialreins.com/mcp</C> to connect today. The public ChatGPT directory draft was uploaded to the OpenAI plugin portal on 2026-12-18 with version 0.5.0, its five positive and three negative test cases, and its listing metadata. OpenAI domain verification for brain.socialreins.com passed on 2026-12-18 through the challenge served at <C>https://brain.socialreins.com/.well-known/openai-apps-challenge</C>. Submitting for review still needs a reviewer demo account with sample data, a demo recording and OpenAI review.
+        In ChatGPT, add a custom connector with <C>https://brain.socialreins.com/mcp</C> to connect today. The public ChatGPT directory submission was sent to the OpenAI plugin portal on 2026-12-19 with version 0.5.0, its five positive and three negative test cases, its listing metadata, a reviewer demo workspace with sample data, and the recorded MCP demo at <C>https://socialreins.com/demo/socialreins-plugin-demo.webm</C>. OpenAI domain verification for brain.socialreins.com passed on 2026-12-18 through the challenge served at <C>https://brain.socialreins.com/.well-known/openai-apps-challenge</C>. OpenAI review is pending.
       </p>
       <h2>Grok Build and Grok bots</h2>
       <p>
@@ -324,7 +324,7 @@ export function PluginsDocs() {
         <li>Anthropic MCP connector: submitted for review on 2026-12-19 with 31 tools and 2026-12-19 review status pending.</li>
         <li>Gemini CLI extension: installable from this repository and listed in the Gemini CLI extensions gallery.</li>
         <li>Grok Build plugin and bot connector: files are ready in this repository; after the 2026-12-18 application, the reviewer asked for a root manifest and fixed MCP URLs, which are now in place.</li>
-        <li>OpenAI ChatGPT and Codex plugin: a directory draft is uploaded; submission waits on a reviewer demo account with sample data, a demo recording and OpenAI review.</li>
+        <li>OpenAI ChatGPT and Codex plugin: submitted for review on 2026-12-19 with a reviewer demo workspace, sample data and a recorded MCP demo; OpenAI review is pending.</li>
       </ul>
     </Shell>
   );
