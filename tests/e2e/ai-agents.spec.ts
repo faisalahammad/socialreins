@@ -23,6 +23,25 @@ test("the AI Agents menu lists every agent with its icon and links to its page",
   await expect(page.getByRole("heading", { name: "Schedule social media posts with Cursor", level: 1 })).toBeVisible();
 });
 
+test("the header organizes Features first, then Socials, then AI Agents", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Site" });
+  await expect(nav.locator("summary").nth(0)).toHaveText(/Features/);
+  await expect(nav.locator("summary").nth(1)).toHaveText(/Socials/);
+  await expect(nav.locator("summary").nth(2)).toHaveText(/AI Agents/);
+  await expect(nav.getByRole("link", { name: "Pricing", exact: true })).toBeVisible();
+  // Narrower screens keep Features and Pricing, move Socials into Features below a laptop, then AI Agents below a wide screen.
+  await page.setViewportSize({ width: 1100, height: 844 });
+  await expect(nav.locator("summary", { hasText: "Socials" })).toBeVisible();
+  await expect(nav.locator("summary", { hasText: "AI Agents" })).toBeHidden();
+  await page.setViewportSize({ width: 800, height: 844 });
+  await expect(nav.locator("summary", { hasText: "Socials" })).toBeHidden();
+  await nav.getByText("Features", { exact: true }).click();
+  await expect(nav.getByRole("link", { name: /^Socials/ })).toHaveAttribute("href", "/socials");
+  await expect(nav.getByRole("link", { name: /^AI agents/ })).toHaveAttribute("href", "/ai-agents");
+});
+
 test("the header fits at every width with the AI Agents menu", async ({ page }) => {
   for (const width of [320, 390, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 844 });

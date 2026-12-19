@@ -6,7 +6,7 @@ import { useDismiss } from "@/components/menu";
 
 const row = "flex items-center justify-between rounded-lg px-3 py-2.5 font-bold hover:bg-ink/5";
 
-// A group that opens in place (Features, Social media), so the whole menu fits a phone without a long scroll.
+// A group that opens in place (Features, Socials, AI agents), so the whole menu fits a phone without a long scroll.
 export function PhoneGroup({ name, children }: { name: string; children: ReactNode }) {
   return (
     <li>

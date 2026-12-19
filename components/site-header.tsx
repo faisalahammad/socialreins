@@ -20,14 +20,6 @@ export const sitePage = "mx-auto grid w-full max-w-6xl gap-8 px-5 pt-6 pb-12 sm:
 function PhoneItems() {
   return (
     <>
-      <PhoneGroup name="AI agents">
-        <PhoneLink href={AI_AGENTS_PATH}>All AI agents</PhoneLink>
-        {aiAgents.map((a) => (
-          <PhoneLink key={a.slug} href={`${AI_AGENTS_PATH}/${a.slug}`}>
-            {a.name}
-          </PhoneLink>
-        ))}
-      </PhoneGroup>
       <PhoneGroup name="Features">
         {featureItems
           .filter((i) => i.href !== "/pricing")
@@ -37,10 +29,18 @@ function PhoneItems() {
           </PhoneLink>
         ))}
       </PhoneGroup>
-      <PhoneGroup name="Social media">
+      <PhoneGroup name="Socials">
         <PhoneLink href="/socials">All social media</PhoneLink>
         <NetworkRows />
         <PhoneLink href="/post-types">Compare all networks</PhoneLink>
+      </PhoneGroup>
+      <PhoneGroup name="AI agents">
+        <PhoneLink href={AI_AGENTS_PATH}>All AI agents</PhoneLink>
+        {aiAgents.map((a) => (
+          <PhoneLink key={a.slug} href={`${AI_AGENTS_PATH}/${a.slug}`}>
+            {a.name}
+          </PhoneLink>
+        ))}
       </PhoneGroup>
       <PhoneLink href="/pricing">Pricing</PhoneLink>
       <PhoneLink href="/docs">Docs</PhoneLink>
@@ -50,7 +50,7 @@ function PhoneItems() {
   );
 }
 
-// The one menu bar for every public page: the mark on the left with the GitHub star beside it, the menus (Features, Social media,
+// The one menu bar for every public page: the mark on the left with the GitHub star beside it, the menus (Features, Socials, AI Agents,
 // Pricing, More) centred, and the account on the right. From a tablet up it is three columns so the menus sit in the middle;
 // on a phone it is one row: the mark, the GitHub star, the Get started button and a menu button that holds everything else. `relative` because an open menu panel spans it on a phone.
 export async function SiteHeader({ className = "" }: { className?: string }) {
@@ -68,13 +68,14 @@ export async function SiteHeader({ className = "" }: { className?: string }) {
         </div>
       </div>
       <nav aria-label="Site" className="flex items-center max-sm:hidden gap-5 max-[359px]:gap-2 max-[359px]:text-sm sm:gap-6">
-        <div className="max-xl:hidden">
-          <AiAgentsMenu className={navLink} />
-        </div>
         <FeaturesMenu className={navLink} />
         {/* No room below a laptop: the Features menu lists the networks there instead. */}
         <div className="max-lg:hidden">
           <SocialsMenu className={navLink} />
+        </div>
+        {/* No room below a wide screen: the Features menu lists the AI agents there instead. */}
+        <div className="max-xl:hidden">
+          <AiAgentsMenu className={navLink} />
         </div>
         {/* No room below a tablet: the Features menu lists Pricing there too. */}
         <Link href="/pricing" className={`${navLink} max-md:hidden`}>

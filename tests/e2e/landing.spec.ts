@@ -286,10 +286,10 @@ test("on a phone the header is the mark, GitHub, Get started and a menu button t
     for (const [name, href] of [["Pricing", "/pricing"], ["Docs", "/docs"], ["App status", "/app-status"], ["Contact", "/contact"], ["Sign in", "/login"]]) {
       await expect(pages.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
     }
-    // Features and Social media open in place.
+    // Features and Socials open in place.
     await pages.getByText("Features", { exact: true }).click();
     await expect(pages.getByRole("link", { name: "All features" })).toBeVisible();
-    await pages.getByText("Social media", { exact: true }).click();
+    await pages.getByText("Socials", { exact: true }).click();
     await expect(pages.getByRole("link", { name: "Bluesky" })).toHaveAttribute("href", "/bluesky");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `fits at ${width}`).toBe(true);
     // A choice closes the menu; so does Escape.
