@@ -4,7 +4,7 @@ import { gaId, tracked } from "@/lib/ga";
 describe("ga", () => {
   it("tracks public marketing pages only", () => {
     for (const p of ["/", "/pricing", "/compare/buffer", "/docs", "/privacy", "/login", "/signup", "/post-types"]) expect(tracked(p)).toBe(true);
-    for (const p of ["/t/abc123/home", "/app", "/app/posts", "/admin", "/admin/users", "/p/abcdefghjk", "/r/ab12ab12", "/r", "/profile", "/security", "/welcome", "/invitations/tok", "/newsletter/verify", "/newsletter/unsubscribe", "/waitlist/verify", "/billing", "/login/email", "/signup/email"])
+    for (const p of ["/t/abc123/home", "/app", "/app/posts", "/admin", "/admin/users", "/p/abcdefghjk", "/r/ab12ab12", "/r", "/profile", "/security", "/welcome", "/invitations/tok", "/newsletter/verify", "/newsletter/unsubscribe", "/waitlist/verify", "/billing", "/login/email", "/signup/email", "/oauth/authorize", "/oauth/authorize/extra"])
       expect(tracked(p)).toBe(false);
   });
 
