@@ -273,7 +273,7 @@ export function PluginsDocs() {
         It connects to SocialReins Cloud at <C>https://brain.socialreins.com/mcp</C>. For a self-hosted server, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL/mcp</C>. Claude Code then signs in through the browser.
       </p>
       <p>
-        The fixed-address package in <C>plugins/claude-directory/</C> is live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps. It uses <C>https://brain.socialreins.com/mcp</C> because the directory does not accept a variable MCP URL from an unverified organization. The separate MCP connector listing was submitted for review on 2026-12-19.
+        The fixed-address package in <C>plugins/claude-directory/</C> is live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps. It uses <C>https://brain.socialreins.com/mcp</C> because the directory does not accept a variable MCP URL from an unverified organization. The separate MCP connector listing was approved and published on 2026-12-19; new listings can take up to an hour to show in the directory.
       </p>
       <h2>ChatGPT and Codex (OpenAI)</h2>
       <p>
@@ -321,7 +321,7 @@ export function PluginsDocs() {
       <h2>What is published and what waits</h2>
       <ul>
         <li>Claude Code plugin: live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps, and available from this repository now.</li>
-        <li>Anthropic MCP connector: submitted for review on 2026-12-19 with 31 tools and 2026-12-19 review status pending.</li>
+        <li>Anthropic MCP connector: approved and published in the directory on 2026-12-19 with 31 tools.</li>
         <li>Gemini CLI extension: installable from this repository and listed in the Gemini CLI extensions gallery.</li>
         <li>Grok Build plugin and bot connector: files are ready in this repository; after the 2026-12-18 application, the reviewer asked for a root manifest and fixed MCP URLs, which are now in place.</li>
         <li>OpenAI ChatGPT and Codex plugin: submitted for review on 2026-12-19 with a reviewer demo workspace, sample data and a recorded MCP demo; OpenAI review is pending.</li>
