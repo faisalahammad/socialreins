@@ -71,7 +71,7 @@ describe("which edition a request is", () => {
 
 describe("what a self-hosted install serves", () => {
   it("hides the marketing pages and everything under them, and only those", () => {
-    for (const path of ["/pricing", "/compare", "/compare/postiz", "/features/automations", "/guides", "/guides/rss.xml", "/tools/character-counter", "/changelog", "/app-status", "/socials", "/post-types", "/bluesky", "/x", "/youtube"]) {
+    for (const path of ["/ai-agents", "/ai-agents/chatgpt", "/ai-agents/claude-code", "/pricing", "/compare", "/compare/postiz", "/features/automations", "/guides", "/guides/rss.xml", "/tools/character-counter", "/changelog", "/app-status", "/socials", "/post-types", "/bluesky", "/x", "/youtube"]) {
       expect(hiddenOnSelfHost(path), path).toBe(true);
     }
     for (const path of ["/", "/login", "/signup", "/t/_/home", "/admin/settings/server", "/docs", "/docs/self-hosted", "/docs/api", "/terms", "/privacy", "/data-deletion", "/status", "/contact", "/version", "/config.js", "/waitlist/verify", "/p/abc", "/l/me", "/wall/acme"]) {

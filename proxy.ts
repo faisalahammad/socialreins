@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { aiAgent } from "@/lib/ai-agents";
 import { brainProxyTarget, PROXY_PREFIX } from "@/lib/brain-proxy";
 import { brainUrl } from "@/lib/brain-url";
 import { brainOffersDrive } from "@/lib/drive-runtime";
@@ -111,6 +112,16 @@ export async function proxy(req: NextRequest) {
       to.pathname = retiredRedirect(path, address);
       const res = NextResponse.redirect(to, 308);
       // Never kept by a browser: a team that takes its old address back would otherwise send that browser round in a circle.
+      res.headers.set("Cache-Control", "no-store");
+      return harden(res, policy());
+    }
+  }
+
+  // /ai-agents/<slug that is not an agent>: a real 404, decided before the page renders for the same reason as /wall.
+  if (path.startsWith("/ai-agents/")) {
+    const slug = path.slice("/ai-agents/".length).replace(/\/+$/, "");
+    if (!aiAgent(slug)) {
+      const res = NextResponse.rewrite(new URL("/_not-found", req.url));
       res.headers.set("Cache-Control", "no-store");
       return harden(res, policy());
     }

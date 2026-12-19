@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { AiAgentsMenu } from "@/components/ai-agents-menu";
 import { FeaturesMenu, featureItems } from "@/components/features-menu";
+import { aiAgents, AI_AGENTS_PATH } from "@/lib/ai-agents";
 import { GitHubStars } from "@/components/github-link";
 import { LogoMark } from "@/components/logo";
 import { MoreMenu } from "@/components/more-menu";
@@ -18,6 +20,14 @@ export const sitePage = "mx-auto grid w-full max-w-6xl gap-8 px-5 pt-6 pb-12 sm:
 function PhoneItems() {
   return (
     <>
+      <PhoneGroup name="AI agents">
+        <PhoneLink href={AI_AGENTS_PATH}>All AI agents</PhoneLink>
+        {aiAgents.map((a) => (
+          <PhoneLink key={a.slug} href={`${AI_AGENTS_PATH}/${a.slug}`}>
+            {a.name}
+          </PhoneLink>
+        ))}
+      </PhoneGroup>
       <PhoneGroup name="Features">
         {featureItems
           .filter((i) => i.href !== "/pricing")
@@ -58,6 +68,9 @@ export async function SiteHeader({ className = "" }: { className?: string }) {
         </div>
       </div>
       <nav aria-label="Site" className="flex items-center max-sm:hidden gap-5 max-[359px]:gap-2 max-[359px]:text-sm sm:gap-6">
+        <div className="max-xl:hidden">
+          <AiAgentsMenu className={navLink} />
+        </div>
         <FeaturesMenu className={navLink} />
         {/* No room below a laptop: the Features menu lists the networks there instead. */}
         <div className="max-lg:hidden">

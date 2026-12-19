@@ -46,6 +46,7 @@ export function editionOf({ host, setting, hint }: { host: string | null | undef
 // stands for the page and everything under it. tests/unit/edition.test.ts holds this list and `selfHostedRoutes` to every route of app/,
 // so a new page has to be put on one side or the other.
 export const marketingRoutes = [
+  "/ai-agents",
   "/app-status",
   "/bluesky",
   "/changelog",

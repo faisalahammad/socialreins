@@ -7,6 +7,7 @@ import { C, Code, link } from "@/components/docs";
 import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader, sitePage } from "@/components/site-header";
+import { AI_AGENTS_PATH } from "@/lib/ai-agents";
 import { brainUrl } from "@/lib/brain-url";
 import { agentPrompt } from "@/lib/doc-prompts";
 import { breadcrumbSchema } from "@/lib/seo";
@@ -303,6 +304,14 @@ export function PluginsDocs() {
         It adds <C>/socialreins:post</C>, <C>/socialreins:queue</C>, <C>/socialreins:approvals</C> and <C>/socialreins:analytics</C>. Gemini CLI signs in through OAuth automatically. For a self-hosted server, override the URL in <C>~/.gemini/settings.json</C>; local settings override the extension server with the same name. The extension is listed in the Gemini CLI extensions gallery through the <C>gemini-cli-extension</C> repository topic.
       </p>
       <Code>{`{\n  "mcpServers": {\n    "socialreins": {\n      "httpUrl": "https://your-brain-host/mcp"\n    }\n  }\n}`}</Code>
+      <h2>All AI agents</h2>
+      <p>
+        The header&apos;s AI Agents menu lists every assistant SocialReins connects to, from ChatGPT and Claude to Cursor, Codex, OpenClaw and the rest. Each has its own setup guide under{" "}
+        <Link href={AI_AGENTS_PATH} className={link}>
+          AI agents
+        </Link>
+        , with the MCP address and the steps for that tool.
+      </p>
       <h2>Other common assistants</h2>
       <p>
         Claude (claude.ai and the desktop app), ChatGPT, Cursor, VS Code, Windsurf and any other MCP client can connect to the plain address as a custom connector. The{" "}

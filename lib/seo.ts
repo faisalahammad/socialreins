@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
 import { appStatusIndexed, appStatusPage } from "@/lib/app-status";
+import { AI_AGENTS_PATH, aiAgents } from "@/lib/ai-agents";
 import { lastChange } from "@/lib/changelog";
 import { rivals } from "@/lib/compare";
 import { features } from "@/lib/features";
@@ -318,6 +319,24 @@ export const seoPages: SeoPage[] = [
     changeFrequency: "monthly",
   },
   {
+    path: AI_AGENTS_PATH,
+    title: "AI agents for social media: connect SocialReins",
+    description: "Connect ChatGPT, Claude, Cursor, Codex and other AI agents to SocialReins over MCP so they can draft, schedule and review social media posts.",
+    keywords: ["ai agents social media", "ai social media scheduler", "mcp social media agent"],
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  ...aiAgents.map(
+    (a): SeoPage => ({
+      path: `${AI_AGENTS_PATH}/${a.slug}`,
+      title: a.seoTitle,
+      description: a.seoDescription,
+      keywords: a.keywords,
+      priority: 0.6,
+      changeFrequency: "monthly",
+    }),
+  ),
+  {
     path: "/guides",
     title: "Guides: SocialReins",
     description: "Practical guides to scheduling, approvals, self-hosting, inboxes and automations for small teams, from the team that builds SocialReins.",
@@ -515,6 +534,7 @@ export function llmsTxt(origin: string = SITE_URL, listed: (path: string) => boo
     "/docs/api",
     "/docs/mcp",
     "/docs/plugins",
+    "/ai-agents",
     "/compare/postiz",
     "/guides/self-hosting-a-social-media-scheduler",
     "/tools/character-counter",

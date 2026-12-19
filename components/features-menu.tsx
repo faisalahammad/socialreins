@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Menu } from "@/components/menu";
 import { NetworkRows } from "@/components/socials-menu";
+import { AI_AGENTS_PATH } from "@/lib/ai-agents";
 import { features } from "@/lib/features";
 
 export const featureItems = [{ href: "/features", name: "All features", short: "Everything SocialReins does today" },
@@ -20,6 +21,12 @@ export function FeaturesMenu({ className }: { className: string }) {
           </Link>
         </li>
       ))}
+      <li className="mt-1 border-t border-ink/10 pt-1 xl:hidden">
+        <Link href={AI_AGENTS_PATH} className="grid rounded-lg px-2.5 py-2 hover:bg-ink/5">
+          <span className="font-bold">AI agents</span>
+          <span className="text-sm text-ink-soft">Connect ChatGPT, Claude, Cursor and more</span>
+        </Link>
+      </li>
       <li className="mt-1 border-t border-ink/10 pt-1 lg:hidden">
         <Link href="/socials" className="grid rounded-lg px-2.5 py-2 hover:bg-ink/5">
           <span className="font-bold">Social media</span>
