@@ -33,12 +33,20 @@ describe("agent plugin packages", () => {
     expect(marketplace.plugins[0].source.path).toBe("./plugins/agent");
   });
 
-  it("keeps the Grok Build plugin configurable for self-hosted servers, with rules, skill and bot connector", () => {
-    const manifest = readJson("plugins/grok/.cursor-plugin/plugin.json") as { name: string; variables: { properties: Record<string, { default: string }> } };
+  it("keeps the Grok Build root manifest and MCP config fixed to the public Cloud URL, with rules, skill and bot connector", () => {
+    const rootManifest = readJson(".cursor-plugin/plugin.json") as { name: string; mcpServers: string; rules: string; skills: string; logo: string };
+    expect(rootManifest.name).toBe("socialreins");
+    expect(rootManifest.mcpServers).toBe("mcp.json");
+    expect(rootManifest.rules).toBe("plugins/grok/rules");
+    expect(rootManifest.skills).toBe("plugins/grok/skills");
+    expect(rootManifest.logo).toBe("plugins/grok/assets/logo.png");
+    const rootMcp = readJson("mcp.json") as { mcpServers: { socialreins: { url: string } } };
+    expect(rootMcp.mcpServers.socialreins.url).toBe("https://brain.socialreins.com/mcp");
+    const manifest = readJson("plugins/grok/.cursor-plugin/plugin.json") as { name: string; variables?: unknown };
     expect(manifest.name).toBe("socialreins");
-    expect(manifest.variables.properties.SOCIALREINS_MCP_URL.default).toBe("https://brain.socialreins.com/mcp");
+    expect("variables" in manifest).toBe(false);
     const mcp = readJson("plugins/grok/mcp.json") as { mcpServers: { socialreins: { url: string } } };
-    expect(mcp.mcpServers.socialreins.url).toBe("${SOCIALREINS_MCP_URL}");
+    expect(mcp.mcpServers.socialreins.url).toBe("https://brain.socialreins.com/mcp");
     for (const file of ["plugins/grok/rules/socialreins.mdc", "plugins/grok/skills/socialreins/SKILL.md", "plugins/grok/bot/mcp-connections/socialreins.ts"]) expect(existsSync(join(root, file)), file).toBe(true);
     const connector = readFileSync(join(root, "plugins/grok/bot/mcp-connections/socialreins.ts"), "utf8");
     expect(connector).toContain("https://brain.socialreins.com/mcp");
@@ -65,8 +73,18 @@ describe("agent plugin packages", () => {
     expect(mcp.mcpServers.socialreins).toEqual({ type: "http", url: "https://brain.socialreins.com/mcp" });
     expect(existsSync(join(root, "plugins/claude-directory/.claude-plugin/icon.png"))).toBe(true);
     const configured = readJson("plugin/.mcp.json") as { mcpServers: { socialreins: { url: string } } };
-    expect(configured.mcpServers.socialreins.url).toBe("${user_config.server_url}");
+    expect(configured.mcpServers.socialreins.url).toBe("https://brain.socialreins.com/mcp");
+    const pluginManifest = readJson("plugin/.claude-plugin/plugin.json");
+    expect("userConfig" in pluginManifest).toBe(false);
     expect(readdirSync(join(root, "plugins/claude-directory/commands")).filter((f) => f.endsWith(".md")).sort()).toEqual(["analytics.md", "approvals.md", "post.md", "queue.md"]);
+  });
+
+  it("keeps public MCP configs free of placeholder URLs", () => {
+    for (const file of ["mcp.json", "plugin/.mcp.json", "plugins/grok/mcp.json", "plugins/claude-directory/.mcp.json", "plugins/agent/mcp.json"]) {
+      const text = readFileSync(join(root, file), "utf8");
+      expect(text, file).toContain("https://brain.socialreins.com/mcp");
+      expect(text, file).not.toContain("${");
+    }
   });
 
   it("keeps the Claude Code plugin commands and plain-address docs alongside its skill", () => {

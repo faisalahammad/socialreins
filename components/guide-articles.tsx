@@ -1642,7 +1642,7 @@ export function SocialMediaMcp() {
         have the exact commands.
       </p>
       <p>
-        In Claude Code, the official plugin connects with one install and asks for the server address: leave SocialReins Cloud or enter your own self-hosted <C>BRAIN_URL</C> plus <C>/mcp</C>. Add the marketplace <C>socialreins/socialreins</C> and install <C>socialreins@socialreins</C>.
+        In Claude Code, the official plugin connects with one install to SocialReins Cloud. For your own server, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL</C> plus <C>/mcp</C>. Add the marketplace <C>socialreins/socialreins</C> and install <C>socialreins@socialreins</C>.
       </p>
 
       <h2>What to ask it</h2>

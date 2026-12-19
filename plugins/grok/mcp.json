@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "socialreins": {
-      "url": "${SOCIALREINS_MCP_URL}"
+      "url": "https://brain.socialreins.com/mcp"
     }
   }
 }

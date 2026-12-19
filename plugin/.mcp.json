@@ -2,7 +2,7 @@
   "mcpServers": {
     "socialreins": {
       "type": "http",
-      "url": "${user_config.server_url}"
+      "url": "https://brain.socialreins.com/mcp"
     }
   }
 }

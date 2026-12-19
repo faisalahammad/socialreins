@@ -1,15 +1,15 @@
 # SocialReins plugin and bot connector for Grok Build
 
-A Grok Build plugin (`.cursor-plugin/plugin.json`) that bundles:
+A Grok Build plugin (`.cursor-plugin/plugin.json` at the repository root, with a standalone package here) that bundles:
 
-- `mcp.json`: the SocialReins MCP server at `${SOCIALREINS_MCP_URL}` (defaults to SocialReins Cloud `https://brain.socialreins.com/mcp`; set the variable to a self-hosted `BRAIN_URL/mcp`).
+- `mcp.json`: the SocialReins MCP server at `https://brain.socialreins.com/mcp`. For a self-hosted server, edit this URL to your `BRAIN_URL/mcp`.
 - `rules/socialreins.mdc`: always-on guidance to use SocialReins for posting and review.
 - `skills/socialreins/SKILL.md`: workflows for posting, checking, queues, approvals and analytics.
 - `bot/mcp-connections/socialreins.ts`: example Agent SDK bot connector using OAuth.
 
 ## Install in Grok Build
 
-Copy this folder to `~/.cursor/plugins/local/socialreins`, restart Grok Build (or run **Developer: Reload Window**), open **Customize**, and confirm the SocialReins plugin appears. Add it from a team marketplace or publish through https://cursor.com/marketplace/publish when ready. This repository's package is prepared but not yet submitted to the Grok Build Marketplace.
+For the published plugin, use the repository root manifest `.cursor-plugin/plugin.json`, which points at the rules, skill, logo and fixed `mcp.json` here. For a local copy, copy this folder to `~/.cursor/plugins/local/socialreins`, restart Grok Build (or run **Developer: Reload Window**), open **Customize**, and confirm the SocialReins plugin appears. Marketplace submission is at https://cursor.com/marketplace/publish.
 
 ## MCP connector only
 

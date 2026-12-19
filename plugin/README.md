@@ -1,6 +1,6 @@
 # SocialReins plugin for Claude Code
 
-Connect Claude Code to SocialReins over MCP, on SocialReins Cloud or your own self-hosted server.
+Connect Claude Code to SocialReins Cloud over MCP.
 
 ## Install
 
@@ -11,10 +11,7 @@ claude plugin marketplace add socialreins/socialreins
 claude plugin install socialreins@socialreins
 ```
 
-When Claude Code enables the plugin it asks for the **SocialReins MCP address**:
-
-- SocialReins Cloud: `https://brain.socialreins.com/mcp` (the default)
-- Self-hosted: your `BRAIN_URL` followed by `/mcp`, for example `https://brain.example.com/mcp`
+The plugin connects to `https://brain.socialreins.com/mcp`. For a self-hosted server, change the server URL in the plugin's MCP config to your `BRAIN_URL` followed by `/mcp`, for example `https://brain.example.com/mcp`, or add your server as a custom MCP connection.
 
 No key goes in the address: Claude Code signs in through your browser when it connects.
 

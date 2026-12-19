@@ -922,7 +922,7 @@ function Ai({ mode }: { mode: Mode }) {
         API token named after it, listed under Developers, API tokens, where you can revoke it. Never put a token in the address: it goes in the authorization header if a client cannot sign in.
       </p>
       <p>
-        Claude Code users can install the official plugin instead: add this repo as a marketplace and install <C>socialreins@socialreins</C>. It asks for the SocialReins MCP address, so the same plugin works with SocialReins Cloud or with your own self-hosted server (your <C>BRAIN_URL</C> plus <C>/mcp</C>). Claude Code then signs in through the browser.
+        Claude Code users can install the official plugin instead: add this repo as a marketplace and install <C>socialreins@socialreins</C>. It connects to SocialReins Cloud at <C>https://brain.socialreins.com/mcp</C>; for a self-hosted server, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL</C> plus <C>/mcp</C>. Claude Code then signs in through the browser.
       </p>
       <p>
         Ready-made plugins and extensions for Claude Code, ChatGPT, Codex, Grok Build and Gemini CLI are on the{" "}

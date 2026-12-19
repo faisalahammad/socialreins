@@ -270,7 +270,7 @@ export function PluginsDocs() {
       </p>
       <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
       <p>
-        When enabled it asks for the SocialReins MCP address: leave the default for Cloud or enter your own <C>BRAIN_URL/mcp</C> for a self-hosted install. Claude Code then signs in through the browser.
+        It connects to SocialReins Cloud at <C>https://brain.socialreins.com/mcp</C>. For a self-hosted server, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL/mcp</C>. Claude Code then signs in through the browser.
       </p>
       <p>
         The fixed-address package in <C>plugins/claude-directory/</C> is live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps. It uses <C>https://brain.socialreins.com/mcp</C> because the directory does not accept a variable MCP URL from an unverified organization. A separate MCP connector listing has not been submitted yet.
@@ -285,10 +285,10 @@ export function PluginsDocs() {
       </p>
       <h2>Grok Build and Grok bots</h2>
       <p>
-        The Grok Build plugin is in <C>plugins/grok/</C>: a <C>.cursor-plugin/plugin.json</C> manifest, rules, skill and <C>mcp.json</C> with a configurable <C>SOCIALREINS_MCP_URL</C> variable (default Cloud, set it for a self-hosted server). Copy the folder to <C>~/.cursor/plugins/local/socialreins</C>, reload Grok Build and enable it under Customize.
+        The Grok Build plugin manifest is at the repository root (<C>.cursor-plugin/plugin.json</C>), with <C>mcp.json</C> at the root using the fixed Cloud address, and rules, skill and logo in <C>plugins/grok/</C>. A standalone copy in <C>plugins/grok/</C> has the same fixed address. Copy that folder to <C>~/.cursor/plugins/local/socialreins</C>, reload Grok Build and enable it under Customize. For a self-hosted server, edit the server URL in <C>mcp.json</C> to your <C>BRAIN_URL/mcp</C>.
       </p>
       <p>
-        The Grok Build Marketplace is at <C>cursor.com/marketplace</C>. Its publisher application for SocialReins was submitted at <C>cursor.com/marketplace/publish</C> on 2026-12-18; review is pending.
+        The Grok Build Marketplace is at <C>cursor.com/marketplace</C>. The first SocialReins application was submitted at <C>cursor.com/marketplace/publish</C> on 2026-12-18; the reviewer asked for a root plugin manifest and fixed public MCP URLs, which are now in place.
       </p>
       <p>
         For a Grok Build Agent SDK bot, the example connector is in <C>plugins/grok/bot/mcp-connections/socialreins.ts</C>; it points at the same MCP server with OAuth. For a Grok API bot, add Remote MCP tools in the request:{" "}
@@ -300,7 +300,7 @@ export function PluginsDocs() {
       </p>
       <Code>{`gemini extensions install https://github.com/socialreins/socialreins`}</Code>
       <p>
-        It adds <C>/socialreins:post</C>, <C>/socialreins:queue</C>, <C>/socialreins:approvals</C> and <C>/socialreins:analytics</C>. Gemini CLI signs in through OAuth automatically. For a self-hosted server, override the URL in <C>~/.gemini/settings.json</C>; local settings override the extension server with the same name. The repository carries the <C>gemini-cli-extension</C> topic for the gallery, which crawls qualifying public repositories daily.
+        It adds <C>/socialreins:post</C>, <C>/socialreins:queue</C>, <C>/socialreins:approvals</C> and <C>/socialreins:analytics</C>. Gemini CLI signs in through OAuth automatically. For a self-hosted server, override the URL in <C>~/.gemini/settings.json</C>; local settings override the extension server with the same name. The extension is listed in the Gemini CLI extensions gallery through the <C>gemini-cli-extension</C> repository topic.
       </p>
       <Code>{`{\n  "mcpServers": {\n    "socialreins": {\n      "httpUrl": "https://your-brain-host/mcp"\n    }\n  }\n}`}</Code>
       <h2>Other common assistants</h2>
@@ -313,16 +313,16 @@ export function PluginsDocs() {
       </p>
       <h2>Self-hosted servers</h2>
       <ul>
-        <li>Claude Code: enter your own <C>BRAIN_URL/mcp</C> when the plugin is enabled.</li>
-        <li>Grok Build: set <C>SOCIALREINS_MCP_URL</C> to your <C>BRAIN_URL/mcp</C> in the plugin variables.</li>
+        <li>Claude Code: change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL/mcp</C>.</li>
+        <li>Grok Build: change the server URL in <C>mcp.json</C> to your <C>BRAIN_URL/mcp</C>.</li>
         <li>Gemini CLI: override <C>mcpServers.socialreins.httpUrl</C> in <C>~/.gemini/settings.json</C>.</li>
         <li>ChatGPT, Codex, Cursor and the rest: use your own <C>BRAIN_URL/mcp</C> as the connector address. The OpenAI directory package points at SocialReins Cloud; for a local self-hosted package, copy <C>plugins/agent/</C> and change the URL in <C>mcp.json</C>.</li>
       </ul>
       <h2>What is published and what waits</h2>
       <ul>
         <li>Claude Code plugin: live in the Claude plugin directory (v0.5.1, published 2026-12-18) for Claude Code, Cowork and the Claude apps, and available from this repository now.</li>
-        <li>Gemini CLI extension: installable from this repository now; gallery discovery waits on the daily crawl.</li>
-        <li>Grok Build plugin and bot connector: files are ready in this repository; a Marketplace publisher application was submitted on 2026-12-18 and review is pending.</li>
+        <li>Gemini CLI extension: installable from this repository and listed in the Gemini CLI extensions gallery.</li>
+        <li>Grok Build plugin and bot connector: files are ready in this repository; after the 2026-12-18 application, the reviewer asked for a root manifest and fixed MCP URLs, which are now in place.</li>
         <li>OpenAI ChatGPT and Codex plugin: a directory draft is uploaded; submission waits on a reviewer demo account with sample data, a demo recording and OpenAI review.</li>
       </ul>
     </Shell>
@@ -353,7 +353,7 @@ export function McpDocs() {
       </p>
       <h2>Claude Code plugin</h2>
       <p>
-        The official plugin bundles the MCP connection and a short skill. It asks for the SocialReins MCP address when you enable it: leave the default for SocialReins Cloud, or enter your own server&apos;s address (your <C>BRAIN_URL</C> followed by <C>/mcp</C>) for a self-hosted install. Claude Code then signs in through your browser. Add this repo as a marketplace and install the plugin:
+        The official plugin bundles the MCP connection and a short skill. It connects to SocialReins Cloud at <C>https://brain.socialreins.com/mcp</C>; for a self-hosted install, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL</C> followed by <C>/mcp</C>. Claude Code then signs in through your browser. Add this repo as a marketplace and install the plugin:
       </p>
       <p>
         Plugins for ChatGPT, Codex, Grok Build and Gemini CLI, with skills, rules and commands, are on the{" "}
