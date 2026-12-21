@@ -110,7 +110,7 @@ async function team(page: Page) {
 test("a member makes a link, copies it once, sees the answers and revokes it", async ({ page }) => {
   await team(page);
   let links: unknown[] = [];
-  const link = { id: "l1", name: "December posts", created_at: "2026-12-04T10:00:00Z", expires_at: "2026-12-18T10:00:00Z", revoked_at: null, status: "open", posts: 1, approved: 0, changes: 1 };
+  const link = { id: "l1", name: "December posts", created_at: "2026-12-04T10:00:00Z", expires_at: "2026-12-18T10:00:00Z", revoked_at: null, status: "open", posts: 1, approved: 0, changes: 1, password_protected: true };
   const made: unknown[] = [];
   await page.route(/\/v1\/review-links$/, (r) => {
     if (r.request().method() === "POST") {
@@ -133,14 +133,17 @@ test("a member makes a link, copies it once, sees the answers and revokes it", a
   await expect(page.getByText("No review link yet.")).toBeVisible();
   await page.getByRole("button", { name: "New review link" }).click();
   await page.getByLabel("What the client sees as the title").fill("December posts");
+  await page.getByLabel("Password (optional)").fill("secret-pass");
   await page.getByRole("checkbox", { name: /Spring teaser/ }).check();
   await page.getByRole("button", { name: "Make the link" }).click();
   await expect(page.getByLabel(/Send this to the client/)).toHaveValue(new RegExp(`/r/${token}$`));
   await expect(page.getByText("It won't be shown again.")).toBeVisible();
   await expect(page.getByText("We email the link maker and team owners and admins when a client answers.")).toBeVisible();
-  expect(made).toEqual([{ name: "December posts", post_ids: ["p1"], expires_in_days: 14 }]);
+  await expect(page.getByText("This link is password protected: give the client the password separately.")).toBeVisible();
+  expect(made).toEqual([{ name: "December posts", post_ids: ["p1"], expires_in_days: 14, password: "secret-pass" }]);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("1 post: 1 asked for changes")).toBeVisible();
+  await expect(page.getByText("Password", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Answers for December posts" }).click();
   await expect(page.getByText("Use the new photo")).toBeVisible();
   await page.getByRole("button", { name: "Revoke December posts" }).click();
@@ -157,4 +160,37 @@ test("the client's page has no serious accessibility violation and fits a phone"
   const serious = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   expect(serious.map((v) => v.id)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("a password-protected review link asks for the password once and keeps the unlock for answers", async ({ page }) => {
+  let reads = 0;
+  let approved = false;
+  await page.route(`**/v1/public/review/${token}`, (r) => {
+    reads += 1;
+    if (r.request().headers()["x-review-unlock"] !== "unlock-abc") return r.fulfill({ status: 401, json: { error: "password_required" } });
+    return r.fulfill({ json: review(approved ? [post({ decision: "approved", comment: null, decided_at: "2026-12-05T10:00:00Z" })] : [post()]) });
+  });
+  await page.route(`**/v1/public/review/${token}/unlock`, (r) =>
+    r.request().postDataJSON().password === "secret-pass"
+      ? r.fulfill({ json: { unlock: "unlock-abc" } })
+      : r.fulfill({ status: 401, json: { error: "wrong_password" } }),
+  );
+  let answerHeaders: Record<string, string> | undefined;
+  await page.route(`**/v1/public/review/${token}/posts/${item}/decision`, (r) => {
+    answerHeaders = r.request().headers();
+    approved = true;
+    return r.fulfill({ json: { decision: "approved", comment: null, decided_at: "2026-12-05T10:00:00Z" } });
+  });
+  await page.goto(`/r/${token}`);
+  await expect(page.getByRole("heading", { name: "Password protected" })).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill("wrong");
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText("That password is not right");
+  await page.getByLabel("Password", { exact: true }).fill("secret-pass");
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await expect(page.getByRole("heading", { name: "December posts" })).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("You approved this")).toBeVisible();
+  expect(answerHeaders?.["x-review-unlock"]).toBe("unlock-abc");
+  expect(reads).toBeGreaterThanOrEqual(2);
 });

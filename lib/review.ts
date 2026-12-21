@@ -20,6 +20,7 @@ export type ReviewLink = {
   posts: number;
   approved: number;
   changes: number;
+  password_protected: boolean;
 };
 export type ReviewPost = {
   post_id: string;
@@ -39,7 +40,7 @@ export type ClientReview = { decision: "approved" | "changes"; comment: string |
 const enc = encodeURIComponent;
 export const listReviewLinks = () => api<ReviewLink[]>("/v1/review-links");
 export const getReviewLink = (id: string) => api<ReviewDetail>(`/v1/review-links/${enc(id)}`);
-export const createReviewLink = (input: { name: string; post_ids: string[]; expires_in_days: number }) => api<{ link: ReviewLink; token: string }>("/v1/review-links", "POST", input);
+export const createReviewLink = (input: { name: string; post_ids: string[]; expires_in_days: number; password?: string }) => api<{ link: ReviewLink; token: string }>("/v1/review-links", "POST", input);
 export const revokeReviewLink = (id: string) => api(`/v1/review-links/${enc(id)}`, "DELETE");
 
 // What the team sends a client: the page lives on this site, the token is the whole secret.
@@ -71,19 +72,25 @@ export type PublicReviewPost = {
   changed: boolean;
 };
 export type PublicReview = { name: string; expires_at: string; posts: PublicReviewPost[] };
-export type ReviewRead = { page: PublicReview } | "gone" | "rate_limited" | "error";
-export type ReviewAnswer = "ok" | "changed" | "gone" | "too_many" | "rate_limited" | "invalid" | "error";
+export type ReviewRead = { page: PublicReview } | "gone" | "password_required" | "rate_limited" | "error";
+export type ReviewAnswer = "ok" | "changed" | "gone" | "too_many" | "rate_limited" | "invalid" | "password_required" | "error";
+export type ReviewUnlock = { unlock: string } | "wrong_password" | "gone" | "rate_limited" | "invalid" | "error";
 
 // A token as brain makes it: 64 lower-case hex characters. Anything else is not asked about.
 export const tokenShape = /^[0-9a-f]{64}$/;
 
 const call = { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" } as const;
 
-export async function readReview(token: string): Promise<ReviewRead> {
+export async function readReview(token: string, unlock?: string): Promise<ReviewRead> {
   if (!tokenShape.test(token)) return "gone";
   try {
-    const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}`, { ...call, signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}`, {
+      ...call,
+      headers: unlock ? { "X-Review-Unlock": unlock } : undefined,
+      signal: AbortSignal.timeout(10_000),
+    });
     if (res.status === 404) return "gone";
+    if (res.status === 401) return "password_required";
     if (res.status === 429) return "rate_limited";
     return res.ok ? { page: (await res.json()) as PublicReview } : "error";
   } catch {
@@ -91,17 +98,42 @@ export async function readReview(token: string): Promise<ReviewRead> {
   }
 }
 
-export async function answerReview(token: string, item: string, body: { decision: "approved" | "changes"; version: string; comment: string }): Promise<ReviewAnswer> {
+export async function unlockReview(token: string, password: string): Promise<ReviewUnlock> {
+  if (!tokenShape.test(token)) return "gone";
+  try {
+    const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}/unlock`, {
+      ...call,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) {
+      const body = (await res.json().catch(() => null)) as { unlock?: unknown } | null;
+      return typeof body?.unlock === "string" ? { unlock: body.unlock } : "error";
+    }
+    if (res.status === 401) return "wrong_password";
+    if (res.status === 404) return "gone";
+    if (res.status === 422) return "invalid";
+    if (res.status === 429) return "rate_limited";
+    return "error";
+  } catch {
+    return "error";
+  }
+}
+
+export async function answerReview(token: string, item: string, body: { decision: "approved" | "changes"; version: string; comment: string }, unlock?: string): Promise<ReviewAnswer> {
   try {
     const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}/posts/${enc(item)}/decision`, {
       ...call,
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(unlock ? { "X-Review-Unlock": unlock } : {}) },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return "ok";
     const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+    if (res.status === 401) return "password_required";
     if (res.status === 404) return "gone";
     if (res.status === 409) return "changed";
     if (res.status === 422) return "invalid";

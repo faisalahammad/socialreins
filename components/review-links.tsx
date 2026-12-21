@@ -83,7 +83,10 @@ export function ReviewLinks() {
       {made && (
         <Dialog title="Your review link" onClose={() => setMade(null)}>
           <SecretOnce label={`Send this to the client (${made.link.name})`} secret={made.url}>
-            <p className="hint">Anyone with this address can see these posts and answer for them until {when(made.link.expires_at)}, or until you revoke it. We email the link maker and team owners and admins when a client answers.</p>
+            <p className="hint">
+              Anyone with this address can see these posts and answer for them until {when(made.link.expires_at)}, or until you revoke it. We email the link maker and team owners and admins when a client answers.
+              {made.link.password_protected && " This link is password protected: give the client the password separately."}
+            </p>
           </SecretOnce>
         </Dialog>
       )}
@@ -110,6 +113,12 @@ export function ReviewLinks() {
               <div className="flex flex-wrap items-center gap-2">
                 <strong>{l.name}</strong>
                 <span className="rounded-full border border-ink/15 px-2 py-0.5 text-xs font-semibold">{statusName[l.status]}</span>
+                {l.password_protected && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-ink/15 px-2 py-0.5 text-xs font-semibold">
+                    <Icon name="lock" className="size-3.5" />
+                    Password
+                  </span>
+                )}
                 <span className="hint">
                   {l.posts} {l.posts === 1 ? "post" : "posts"}: {reviewSummary(l)}
                 </span>
@@ -184,6 +193,7 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
   const id = useId();
   const [name, setName] = useState("");
   const [days, setDays] = useState<number>(14);
+  const [password, setPassword] = useState("");
   const [posts, setPosts] = useState<Post[] | Failure | undefined>(undefined);
   const [picked, setPicked] = useState<string[]>([]);
   const { busy, problem, run } = useAction();
@@ -208,7 +218,7 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    void run("make", () => createReviewLink({ name: name.trim(), post_ids: picked, expires_in_days: days }), (r) => onMade(r.link, r.token));
+    void run("make", () => createReviewLink({ name: name.trim(), post_ids: picked, expires_in_days: days, ...(password ? { password } : {}) }), (r) => onMade(r.link, r.token));
   }
   return (
     <Dialog title="New review link" onClose={onClose} wide>
@@ -230,6 +240,25 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
               </option>
             ))}
           </select>
+        </div>
+        <div className="grid gap-1.5">
+          <label htmlFor={`${id}-password`} className="label">
+            Password (optional)
+          </label>
+          <input
+            id={`${id}-password`}
+            type="password"
+            className="field"
+            minLength={4}
+            maxLength={100}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-describedby={`${id}-password-hint`}
+          />
+          <p id={`${id}-password-hint`} className="hint">
+            If set, the client must enter it before seeing the posts. Send it separately from the link. 4 to 100 characters.
+          </p>
         </div>
         <fieldset className="grid gap-2">
           <legend className="label">Posts to share ({picked.length} picked, up to {MAX_REVIEW_POSTS})</legend>

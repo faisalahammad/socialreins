@@ -6,7 +6,7 @@ import { platformName } from "@/components/platform-icons";
 import { PlatformMark } from "@/components/posts";
 import { Icon } from "@/components/ui";
 import { pageMedia } from "@/lib/posts";
-import { answerReview, MAX_COMMENT, readReview, type PublicReview, type PublicReviewPost, type ReviewAnswer } from "@/lib/review";
+import { answerReview, MAX_COMMENT, readReview, unlockReview, type PublicReview, type PublicReviewPost, type ReviewAnswer } from "@/lib/review";
 
 // The client's page at /r/<token>: a team's posts as they will go out, each to approve or send back with a comment. Read in the browser from
 // brain with no cookie and never cached or indexed. The text is the team's own, shown as plain text (no link is made clickable), and the
@@ -39,10 +39,84 @@ const problems: Partial<Record<ReviewAnswer, string>> = {
   too_many: "This post has had too many answers. Ask the sender.",
   rate_limited: "Too many answers from this connection. Wait a minute, then try again.",
   invalid: "Check your comment: asking for changes needs one, up to 1000 characters.",
+  password_required: "This link locked again. Enter the password to see the posts.",
   error: "That didn't go through. Try again in a moment.",
 };
 
-function Card({ post, token, onAnswered }: { post: PublicReviewPost; token: string; onAnswered: (note: string | null) => void }) {
+function PasswordGate({ token, onUnlocked, onGone }: { token: string; onUnlocked: (unlock: string) => void; onGone: () => void }) {
+  const id = useId();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!password) {
+      setProblem("Enter the password.");
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    const r = await unlockReview(token, password);
+    setBusy(false);
+    if (typeof r === "object") {
+      onUnlocked(r.unlock);
+    } else if (r === "gone") {
+      onGone();
+    } else {
+      setProblem(
+        r === "wrong_password"
+          ? "That password is not right. Check it and try again."
+          : r === "rate_limited"
+            ? "Too many tries. Wait a minute, then try again."
+            : r === "invalid"
+              ? "Enter the password the sender gave you."
+              : "That didn't go through. Try again in a moment.",
+      );
+    }
+  }
+
+  return (
+    <section className="card grid max-w-md gap-4 p-6" aria-labelledby={`${id}-title`}>
+      <div className="flex items-center gap-2">
+        <Icon name="lock" className="size-5" />
+        <h1 id={`${id}-title`} className="font-display text-2xl font-extrabold tracking-tight">
+          Password protected
+        </h1>
+      </div>
+      <p className="text-ink-soft">Enter the password the sender gave you to see the posts.</p>
+      <form onSubmit={(e) => void send(e)} className="grid gap-3">
+        <div className="grid gap-1.5">
+          <label htmlFor={`${id}-password`} className="label">
+            Password
+          </label>
+          <input
+            id={`${id}-password`}
+            type="password"
+            className="field"
+            autoFocus
+            autoComplete="off"
+            maxLength={100}
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (problem) setProblem(null);
+            }}
+            aria-invalid={problem ? true : undefined}
+          />
+        </div>
+        <button type="submit" className="btn btn-primary justify-self-start" disabled={busy}>
+          {busy ? "Unlocking..." : "Unlock"}
+        </button>
+        <p role="alert" className="waitlist-error min-h-5">
+          {problem}
+        </p>
+      </form>
+    </section>
+  );
+}
+
+function Card({ post, token, unlock, onAnswered }: { post: PublicReviewPost; token: string; unlock: string | null; onAnswered: (note: string | null) => void }) {
   const id = useId();
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState<"approved" | "changes" | null>(null);
@@ -65,14 +139,14 @@ function Card({ post, token, onAnswered }: { post: PublicReviewPost; token: stri
       setProblem(null);
       setBusy(decision);
     });
-    const r = await answerReview(token, post.id, { decision, version: post.version!, comment: comment.trim() });
+    const r = await answerReview(token, post.id, { decision, version: post.version!, comment: comment.trim() }, unlock ?? undefined);
     setBusy(null);
     if (r === "ok") {
       setComment("");
       onAnswered(null);
     } else {
       setProblem(problems[r] ?? problems.error!);
-      if (r === "changed" || r === "gone") onAnswered(problems[r]!);
+      if (r === "changed" || r === "gone" || r === "password_required") onAnswered(problems[r]!);
     }
   }
 
@@ -133,20 +207,40 @@ function Card({ post, token, onAnswered }: { post: PublicReviewPost; token: stri
 }
 
 export function ReviewView({ token }: { token: string }) {
-  const [page, setPage] = useState<PublicReview | "gone" | "error" | "rate_limited" | "loading">("loading");
+  const [page, setPage] = useState<PublicReview | "gone" | "error" | "rate_limited" | "password" | "loading">("loading");
+  const [unlock, setUnlock] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // Bumped to read the page again: after an answer, and for Retry.
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    readReview(token).then((r) => live && setPage(typeof r === "string" ? r : r.page));
+    readReview(token, unlock ?? undefined).then((r) => {
+      if (!live) return;
+      if (r === "password_required") {
+        setUnlock(null);
+        setPage("password");
+      } else {
+        setPage(typeof r === "string" ? r : r.page);
+      }
+    });
     return () => {
       live = false;
     };
-  }, [token, tries]);
+  }, [token, tries, unlock]);
   const reload = () => setTries((n) => n + 1);
 
   if (page === "loading") return <p className="text-ink-soft">Loading the posts...</p>;
+  if (page === "password")
+    return (
+      <PasswordGate
+        token={token}
+        onUnlocked={(value) => {
+          setPage("loading");
+          setUnlock(value);
+        }}
+        onGone={() => setPage("gone")}
+      />
+    );
   if (page === "gone") return <p>This link is not available. It may have expired or been switched off. Ask the sender for a new one.</p>;
   if (page === "error" || page === "rate_limited")
     return (
@@ -178,6 +272,7 @@ export function ReviewView({ token }: { token: string }) {
             key={`${p.id}:${p.version}`}
             post={p}
             token={token}
+            unlock={unlock}
             onAnswered={(n) => {
               setNote(n);
               reload();
