@@ -279,6 +279,18 @@ describe("inbox requests", () => {
     expect(await waited(() => replyToItem("p1", "hi"))).toEqual({ id: "p1", state: "done" });
   });
 
+  it("hands over the job id as soon as the reply is queued, and nothing when queueing is refused", async () => {
+    const fetch = queued({ id: "j1", state: "queued" }, { id: "j1", state: "sent", item: { id: "p1", state: "done", replies: [1] } });
+    vi.stubGlobal("fetch", fetch);
+    const ids: string[] = [];
+    expect(await waited(() => replyToItem("p1", "hi", false, [], undefined, (job) => ids.push(job.id)))).toEqual({ id: "p1", state: "done", replies: [1] });
+    expect(ids).toEqual(["j1"]);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "reply_in_progress" }, { status: 409 })));
+    const refused: string[] = [];
+    expect(await replyToItem("p1", "hi", false, [], undefined, (job) => refused.push(job.id))).toBe("reply_in_progress");
+    expect(refused).toEqual([]);
+  });
+
   it("returns brain's code and message when a reply is not sent", async () => {
     vi.stubGlobal("fetch", queued({ state: "failed", status: 422, error: "dm_not_allowed", message: "Not taken." }));
     expect(await waited(() => replyToItem("p1", "hi"))).toEqual({ code: "dm_not_allowed", message: "Not taken." });

@@ -2337,6 +2337,31 @@ test("with a set picked, the Inbox offers only its accounts and inboxes, and no 
 });
 
 
+test("a reply still queued when the page reloads shows as Sending and lands when the job ends", async ({ page }) => {
+  const state = await brain(page, "owner", { items: [item("p1", "dm", "Hi, can we talk?", { received_at: ago(5) })] });
+  const dm = state.items[0]!;
+  Object.assign(dm, { pending_reply: { id: "j1", state: "sending", input: { text: "On its way!", images: [] } } });
+  let finished = false;
+  await page.route("**/v1/reply-jobs/j1", (route) => {
+    if (!finished) return route.fulfill({ json: { id: "j1", inbox_item_id: "p1", state: "sending" } });
+    const at = new Date().toISOString();
+    delete (dm as { pending_reply?: unknown }).pending_reply;
+    dm.replied_at = at;
+    dm.replies = [{ id: "r1", kind: "dm", text: "On its way!", remote_id: null, remote_url: null, sent_by: "u-me", automation_id: null, created_at: at }];
+    return route.fulfill({ json: { id: "j1", inbox_item_id: "p1", state: "sent", item: dm } });
+  });
+  await page.goto("/inbox?item=p1");
+  const chat = page.getByRole("region", { name: "Item" }).getByRole("list", { name: "Conversation" });
+  await expect(chat.getByText("On its way!")).toBeVisible();
+  await expect(chat.getByRole("status")).toContainText("Sending...");
+  expect(state.replies).toEqual([]);
+  finished = true;
+  await expect(chat.getByText("Sending...")).toHaveCount(0);
+  await expect(chat.locator('[data-row="us"]').last()).toContainText("On its way!");
+  await expect(chat.locator('[data-row="us"]').last()).toContainText("Team, DM");
+  expect(state.replies).toEqual([]);
+});
+
 test("a comment answered while its reply is still going out stays gone when the list is read again", async ({ page }) => {
   const state = await brain(page, "member");
   let done = false;

@@ -146,6 +146,12 @@ export type Item = {
   reply_to?: { id?: string; author_name: string | null; text: string; replied_at?: string | null; liked?: boolean } | null;
   // Comments and mentions: the post they sit under (ours when `id` is set, else as the network gave it when first read). Missing when unknown.
   post?: PostSummary | null;
+  // A reply to this item queued or sending: after a reload the page shows it as Sending and polls the job. Missing when none or from an older brain.
+  pending_reply?: {
+    id: string;
+    state: "queued" | "sending";
+    input: { text: string; images?: { url: string; alt?: string }[]; suggestion?: PickedSuggestion; conversation?: boolean };
+  };
 };
 export type PostSummary = {
   id: string | null;
@@ -856,7 +862,8 @@ export const REPLY_WAIT_MS = 4 * 60_000;
 export const replyPolls = (n: number) => [300, 500, 800, 1200][n] ?? 2000;
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-export async function replyToItem(id: string, text: string, conversation = false, images: { url: string; alt: string }[] = [], suggestion?: PickedSuggestion): Promise<ReplyResult> {
+// `onQueued` hears the job id as soon as it is saved, so the caller can carry it on the pending row.
+export async function replyToItem(id: string, text: string, conversation = false, images: { url: string; alt: string }[] = [], suggestion?: PickedSuggestion, onQueued?: (job: ReplyJob) => void): Promise<ReplyResult> {
   const unsure: Unsure = { unsure: true };
   const sent = { text, ...whole(conversation), ...(images.length ? { images } : {}), ...(suggestion ? { suggestion } : {}) };
   const res = await request(`/v1/inbox-items/${enc(id)}/reply-jobs`, "POST", sent, CONNECT_TIMEOUT_MS);
@@ -867,6 +874,7 @@ export async function replyToItem(id: string, text: string, conversation = false
   }
   const queued = (await res.json().catch(() => null)) as ReplyJob | null;
   if (!queued?.id) return unsure;
+  onQueued?.(queued);
   return waitForReply(queued.id, id);
 }
 

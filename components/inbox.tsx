@@ -61,6 +61,7 @@ import {
   relativeTime,
   replyLength,
   replyToItem,
+  waitForReply,
   settleGone,
   shortcutGroups,
   type PickedSuggestion,
@@ -297,7 +298,7 @@ function UndoNotice({ u, who, why, setUndos, onUndo }: { u: Undo; who: string; w
 // `pictures` are the ones attached (all uploaded: a reply with one still uploading or failed is never sent).
 // `fresh`: the first send of a reply to a comment or mention, which counted as answered at once (the next one opened and the
 // send went on behind it); `back` is the row it came from, to put back in the list if the reply did not go out.
-type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; suggestion?: PickedSuggestion; failed?: ReactNode; unsure?: boolean; stale?: boolean; fresh?: boolean; back?: Item };
+type Pending = { id: number; thread: string; itemId: string; itemNo?: number; name: string; text: string; pictures?: Picture[]; suggestion?: PickedSuggestion; job?: string; failed?: ReactNode; unsure?: boolean; stale?: boolean; fresh?: boolean; back?: Item };
 const settled = (p: Pending) => p.failed !== undefined || p.unsure === true;
 let lastId = 0;
 // No row ticked: one set for every empty selection, so it never reads as a change on render.
@@ -2509,29 +2510,74 @@ function Detail({
     const quiet = p.fresh === true && !dm;
     setPending((l) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, failed: undefined, unsure: false, fresh: false } : x)) : [...l, { ...p, fresh: false }]));
     // A retry goes where the reply was first meant to go, whatever the box points at now.
-    const r = await replyToItem(dm ? latest.id : p.itemId, p.text, dm, replyImages(p.pictures ?? []), p.suggestion);
+    // A job picked up from the item after a reload is waited for, never queued a second time.
+    const r = p.job
+      ? await waitForReply(p.job, dm ? latest.id : p.itemId)
+      : await replyToItem(dm ? latest.id : p.itemId, p.text, dm, replyImages(p.pictures ?? []), p.suggestion, (queued) =>
+          change(p.id, { job: queued.id }),
+        );
     if (!isFailure(r) && "id" in r) return wentOut(p, r, quiet);
     if (isFailure(r)) {
       cameBack(p, quiet);
-      return change(p.id, { failed: problemText(r, replyMessages) });
+      return change(p.id, { failed: problemText(r, replyMessages), job: undefined });
     }
     // An upload brain no longer holds: a plain Retry would send the same dead link, so Edit puts the pictures back to upload again.
     if ("code" in r) {
       cameBack(p, quiet);
       // Meta says the comment is gone: asked again, and when it is, the person is told what to do with it.
       if (r.code === "not_found" && checkable) checkItem(item.id).then((c) => !isFailure(c) && c.exists === false && setGoneId(item.id));
-      return change(p.id, { failed: sendMessages[r.code] ?? r.message, stale: r.code === "image_gone" });
+      return change(p.id, { failed: sendMessages[r.code] ?? r.message, stale: r.code === "image_gone", job: undefined });
     }
     const again = dm ? await getConversation(item.id) : await getItem(p.itemId);
     const got = isFailure(again) ? [] : "items" in again ? again.items : [again];
     const there = sentAlready(got, p.text);
     if (!there) {
       cameBack(p, quiet);
-      return change(p.id, { unsure: true });
+      return change(p.id, { unsure: true, job: undefined });
     }
     if (!isFailure(again) && "items" in again) setConvo((c) => mergeConversation(c, again));
     wentOut(p, there, quiet);
   }
+
+  // A reply still queued or sending when the page reloaded: pick it up from the item (or the DM
+  // conversation) and wait for the same job, so Sending... stays instead of being forgotten.
+  const onWay = item.pending_reply ?? (dm ? convo?.items.find((x) => x.pending_reply)?.pending_reply : undefined);
+  const resumed = useRef(new Set<string>());
+  useEffect(() => {
+    if (!onWay || resumed.current.has(onWay.id)) return;
+    const job = onWay;
+    // A turn of the event loop keeps this effect out of the render that brought the item in.
+    const timer = setTimeout(() => {
+      if (resumed.current.has(job.id)) return;
+      resumed.current.add(job.id);
+      // A local send already waiting for this job keeps its own row and poll.
+      if (pending.some((x) => x.job === job.id)) return;
+      const pictures = job.input.images?.length
+        ? job.input.images.map((img, n) => ({
+            key: -(n + 1),
+            name: "image",
+            preview: img.url,
+            state: "ready" as const,
+            url: img.url,
+            alt: img.alt ?? "",
+          }))
+        : undefined;
+      void send({
+        id: ++lastId,
+        thread: threadKey(item),
+        itemId: item.id,
+        itemNo: item.number,
+        name: authorName(item.author),
+        text: job.input.text,
+        pictures,
+        suggestion: job.input.suggestion,
+        job: job.id,
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+    // `send` reads the current reader; the job id is what makes this pick up once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onWay?.id]);
 
   // A generated reply sent from its row: the same path and the same rule as the box, with no blind retry.
   // The suggestion Use put in the box, until the reply goes out; another item's reader starts without one.
