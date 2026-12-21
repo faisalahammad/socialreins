@@ -68,7 +68,7 @@ export function ReviewLinks() {
       >
         Share drafts or scheduled posts with a client who has no account. They see each post as it will go out and approve it or ask for changes with a comment. Their
         answer shows on the post; it never approves, edits or publishes anything for you. When a client answers, we email the link maker and team owners and admins, and
-        any team chat channel with Client answered a review link turned on gets a message.
+        any team chat channel with Client answered a review link turned on gets a message. A member&apos;s open links stop working when they are removed from the team or leave it.
       </TabIntro>
       {creating && (
         <CreateDialog

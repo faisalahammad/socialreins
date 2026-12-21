@@ -131,6 +131,7 @@ test("a member makes a link, copies it once, sees the answers and revokes it", a
   });
   await page.goto("/t/acme22/review");
   await expect(page.getByText("No review link yet.")).toBeVisible();
+  await expect(page.getByText(/A member's open links stop working when they are removed from the team or leave it\./)).toBeVisible();
   await page.getByRole("button", { name: "New review link" }).click();
   await page.getByLabel("What the client sees as the title").fill("December posts");
   await page.getByLabel("Password (optional)").fill("secret-pass");
