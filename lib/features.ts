@@ -300,11 +300,11 @@ export const groups: Group[] = [
   {
     id: "measure",
     name: "Measure",
-    summary: "For each post: likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and Facebook, and views on YouTube.",
+    summary: "For each post: likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and Facebook, and views on YouTube. Threads analytics is built and waits for Meta's approval.",
     pill: "On 4 networks",
-    note: "On Bluesky, Facebook, Instagram and YouTube. Not on the other networks yet.",
+    note: "On Bluesky, Facebook, Instagram and YouTube. Threads waits for Meta's approval; the other networks do not have analytics yet.",
     items: [
-      { name: "Post analytics", text: "For each post: likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and Facebook, and views on YouTube." },
+      { name: "Post analytics", text: "For each post: likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on Bluesky, Facebook and Threads, and views on YouTube and Threads. Threads analytics is built and waits for Meta's approval of its insights permission." },
       { name: "Not yet", text: "There are no reach, audience or follower reports yet." },
     ],
   },

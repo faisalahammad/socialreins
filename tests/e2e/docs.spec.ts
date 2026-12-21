@@ -119,7 +119,7 @@ test("the use guide has a how-to for each part of the app, in both versions", as
   await expect(article).toContainText("text,networks,media,time,first_comment");
   await expect(article).toContainText('Anyone who replies "stop" is opted out');
   await expect(article).toContainText("Send a test to your own email");
-  await expect(article).toContainText("shares on Bluesky and Facebook, and views on YouTube");
+  await expect(article).toContainText("shares on Bluesky, Facebook and Threads, and views on YouTube and Threads");
   await expect(article).toContainText("The inbox is live on Bluesky, Facebook Pages and Instagram");
   await expect(article).toContainText("Threads is in testing");
   await expect(article.getByRole("link", { name: "app status page" })).toHaveAttribute("href", "/app-status");

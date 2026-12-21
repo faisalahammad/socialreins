@@ -9,7 +9,7 @@ const account = (id: string, provider: string) => ({ id, provider, external_id: 
 const answer = (extra: Record<string, unknown>) => ({ platform: "bluesky", tz: "Europe/Berlin", posts: 7, from: null, to: null, min_posts: 20, suggestions: [], reason: null, ...extra });
 
 // A mock brain; `best` is what GET /v1/analytics/best-times answers, and `asked` collects the URLs asked.
-async function brain(page: Page, best: { status?: number; json: unknown }, accounts = [account("c1", "bluesky"), account("c2", "threads")], now = "2026-11-10T12:00:00Z") {
+async function brain(page: Page, best: { status?: number; json: unknown }, accounts = [account("c1", "bluesky"), account("c2", "linkedin")], now = "2026-11-10T12:00:00Z") {
   const asked: URL[] = [];
   await page.clock.setFixedTime(new Date(now));
   await page.addInitScript(() => localStorage.setItem("passkey-prompt-snoozed-at", String(Date.now())));
@@ -33,7 +33,7 @@ test("a suggestion fills the time in the picker's zone, and a network with no nu
   await expect(box.getByRole("button", { name: "Thursday 6 PM, 4 posts, median 12.5" })).toBeVisible();
   await expect(box).toContainText("Based on 34 of your posts, Sep 3, 2026 to Nov 5, 2026");
   await expect(box).toContainText("Past results, not a promise");
-  await expect(box).toContainText("No suggestion for Threads");
+  await expect(box).toContainText("No suggestion for LinkedIn");
   expect(asked.map((u) => [u.searchParams.get("platform"), u.searchParams.get("tz"), u.searchParams.get("social_set_id")])).toEqual([["bluesky", "Europe/Berlin", "d"]]);
   await box.getByRole("button", { name: "Thursday 6 PM" }).click();
   // Tuesday 10 Nov 2026 at 13:00 in Berlin: the next Thursday is the 12th.

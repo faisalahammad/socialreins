@@ -95,7 +95,7 @@ export default function PostTypes() {
         </p>
         <h2>Beyond posting</h2>
         <ul>
-          <li>Post analytics: likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and Facebook, and views on YouTube. Nothing is read on the other networks.</li>
+          <li>Post analytics: likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on Bluesky, Facebook and Threads, and views on YouTube and Threads. Threads analytics is built and waits for Meta&apos;s approval of its insights permission. Nothing is read on the other networks.</li>
           <li>Bulk upload from a CSV file and recurring posts work on every network except TikTok, where each post needs a person&apos;s own choices. A Pinterest row goes there only when it names pinterest, and needs an image or a video and a default board on the account.</li>
           <li>RSS and Atom feeds post to every network except TikTok, YouTube and Pinterest, and an item needs an image to go to Instagram.</li>
           <li>

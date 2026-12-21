@@ -870,9 +870,10 @@ export function PostingCadence() {
 
       <h2>Measure the few numbers that exist</h2>
       <p>
-        SocialReins reads likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and
-        Facebook, and views on YouTube. It does not read reach, audience or follower reports yet, so a cadence review
-        should not pretend to have them. Look at the posts that started a conversation, the ones that got shared, and
+        SocialReins reads likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on
+        Bluesky, Facebook and Threads, and views on YouTube and Threads. Threads post analytics is built and waits
+        for Meta&apos;s approval of its insights permission. It does not read reach, audience or follower reports yet,
+        so a cadence review should not pretend to have them. Look at the posts that started a conversation, the ones that got shared, and
         the ones nobody answered. Then drop the format that never earns a reply.
       </p>
       <p>
@@ -1019,8 +1020,9 @@ export function SlashingTime() {
 
       <h2>What the app cannot show you</h2>
       <p>
-        Post analytics reads likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and
-        Facebook, and views on YouTube. There are no reach, audience or follower reports. A plan to save time therefore
+        Post analytics reads likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on
+        Bluesky, Facebook and Threads, and views on YouTube and Threads. Threads analytics is built and waits for
+        Meta&apos;s approval of its insights permission. There are no reach, audience or follower reports. A plan to save time therefore
         cannot be justified with reach numbers inside the app. Use the replies, the comments and the posts that started
         a conversation, and keep a separate record if reach matters to your team.
       </p>
@@ -1456,9 +1458,10 @@ export function LinkedInPages() {
         answered in hours rather than seconds.
       </p>
       <p>
-        Analytics are not available for LinkedIn yet. The app reads likes and comments on Bluesky, Facebook, Instagram
-        and YouTube, shares on Bluesky and Facebook, and views on YouTube. A LinkedIn post is published and listed, but
-        its numbers are read on LinkedIn.
+        Analytics are not available for LinkedIn yet. The app reads likes and comments on Bluesky, Facebook,
+        Instagram, Threads and YouTube, shares on Bluesky, Facebook and Threads, and views on YouTube and Threads;
+        Threads analytics waits for Meta&apos;s approval. A LinkedIn post is published and listed, but its numbers are
+        read on LinkedIn.
       </p>
       <p>
         No messaging also changes the shape of a reply plan. A team cannot assign a LinkedIn conversation in the inbox,

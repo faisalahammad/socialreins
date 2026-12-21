@@ -19,7 +19,7 @@ const post = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 const zero = { posts: 0, likes: 0, comments: 0, shares: 0, views: 0 };
 const report = {
-  supported: ["bluesky", "facebook", "instagram", "youtube"],
+  supported: ["bluesky", "facebook", "instagram", "threads", "youtube"],
   totals: { posts: 4, likes: 1234, comments: 56, shares: 7, views: 8900 },
   by_platform: [
     { platform: "bluesky", posts: 2, likes: 1200, comments: 50, shares: 7, views: null, supported: true },
@@ -77,7 +77,7 @@ test("analytics shows totals, the chart with its table, networks and top posts",
   await expect(totals).toContainText("Views8.9K");
   await expect.poll(() => asked(queries, "2026-10-12")).toBe(true);
   await expect(page.locator("[data-stats-note]")).toHaveText(
-    "Stats come from Bluesky, Facebook, Instagram and YouTube. The other networks you post to are not available yet. Numbers refresh about every hour for two days after a post goes out, then twice a day, for 30 days.",
+    "Stats come from Bluesky, Facebook, Instagram, Threads and YouTube. The other networks you post to are not available yet. Numbers refresh about every hour for two days after a post goes out, then twice a day, for 30 days.",
   );
 
   const days = page.getByRole("region", { name: "Engagement by day" });

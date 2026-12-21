@@ -59,13 +59,13 @@ describe("BestTimeSuggestions", () => {
   it("shows a loading line, not the no-numbers line, while it reads", async () => {
     let done!: (v: analytics.BestTimes) => void;
     getBestTimes.mockReturnValue(new Promise((r) => (done = r)));
-    render(<BestTimeSuggestions {...props} platforms={["bluesky", "threads"]} />);
+    render(<BestTimeSuggestions {...props} platforms={["bluesky", "linkedin"]} />);
     await flush();
     expect(screen.getByText("Reading your past posts...")).toBeTruthy();
-    expect(screen.queryByText(/No suggestion for Threads/)).toBeNull();
+    expect(screen.queryByText(/No suggestion for LinkedIn/)).toBeNull();
     await act(async () => done(answer()));
     expect(screen.queryByText("Reading your past posts...")).toBeNull();
-    expect(screen.getByText(/No suggestion for Threads/)).toBeTruthy();
+    expect(screen.getByText(/No suggestion for LinkedIn/)).toBeTruthy();
   });
 
   it("reads nothing while the schedule row is hidden, then reads when it opens", async () => {

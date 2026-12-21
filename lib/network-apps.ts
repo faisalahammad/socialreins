@@ -165,14 +165,14 @@ export const networkApps: NetworkApp[] = [
     ],
     redirect: [{ path: "/connect/threads/callback", use: "Settings, Client OAuth Settings, valid redirect URIs" }],
     webhooks: [{ path: "/webhooks/threads", use: "The Threads webhooks callback URL (optional)" }],
-    scopes: ["threads_basic", "threads_content_publish", "threads_manage_replies", "threads_delete", "threads_read_replies", "threads_manage_mentions"],
+    scopes: ["threads_basic", "threads_content_publish", "threads_manage_replies", "threads_delete", "threads_read_replies", "threads_manage_mentions", "threads_manage_insights"],
     env: ["THREADS_APP_ID", "THREADS_APP_SECRET", "THREADS_WEBHOOK_VERIFY_TOKEN"],
     time:
       "Setup is the steps above. Review is the same Meta App Review as for Facebook, per permission. We found no time that Meta states for Threads alone, so use the Meta figures: a decision within about a week according to its guide, several weeks according to its FAQ.",
     modes: [
       "While the app is in development, only people you add as Threads testers can connect, and for them every permission works with no review.",
       "Anyone else can connect only after the app is published and Meta has approved each permission.",
-      "threads_read_replies and threads_manage_mentions (the Threads inbox) are the ones to watch: until Meta approves them, only testers can use them. The app status page shows where our own Cloud app stands on them.",
+      "threads_read_replies, threads_manage_mentions and threads_manage_insights (the Threads inbox and post analytics) are the ones to watch: until Meta approves them, only testers can use them. The app status page shows where our own Cloud app stands on them.",
       "Threads gives apps no messages, no like, no repost and no follow, so none of those exist in SocialReins.",
     ],
     prepare: [
