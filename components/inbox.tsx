@@ -156,6 +156,8 @@ const sendMessages: Record<string, ReactNode> = {
   threads_reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
   threads_permission_missing: <>{reconnectToReply("this account")}. {accountsLink}</>,
   threads_no_dm: "Threads has no direct messages, so nothing was sent.",
+  mastodon_reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
+  mastodon_permission_missing: <>{reconnectToReply("this account")}. {accountsLink}</>,
   outside_window: "Meta takes no message more than 24 hours after the person's last one.",
   x_reconnect_required: <>{reconnectToReply("this account")}. {accountsLink}</>,
   youtube_no_dm: "YouTube has no DMs, so a comment takes only a public reply.",

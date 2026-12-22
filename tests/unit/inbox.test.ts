@@ -469,6 +469,8 @@ describe("reply limits", () => {
     expect(replyLength("threads", "😀")).toBe(4);
     expect(replyLength("threads", "😀".repeat(126))).toBe(504);
     expect(replyLength("bluesky", "😀")).toBe(1);
+    expect(replyLength("mastodon", "see https://example.com/a-very-long-address-that-counts-as-a-link")).toBe(27);
+    expect(maxFor("comment", "mastodon")).toBe(500);
     expect(replyLength(undefined, "ab")).toBe(2);
   });
 });
@@ -484,6 +486,8 @@ describe("activity and threads", () => {
 
   it("reads a thread only for Bluesky comments, mentions, likes and reposts", () => {
     const has = (kind: Item["kind"], platform = "bluesky") => hasThread({ kind, platform });
+    expect(has("comment", "mastodon")).toBe(true);
+    expect(has("dm", "mastodon")).toBe(false);
     expect([has("comment"), has("mention"), has("like"), has("repost")]).toEqual([true, true, true, true]);
     expect([has("dm"), has("follow"), has("comment", "facebook")]).toEqual([false, false, false]);
     // Threads has a thread for a reply or mention, and nothing for a like or repost (it has none).

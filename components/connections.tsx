@@ -446,7 +446,7 @@ function ConnectionsPage({ canManage, team, isAdmin }: { canManage: boolean; tea
                           {attention(c) === "reconnect" ? "Reconnect needed" : `Ends ${endDate(c)}`}
                         </span>
                       )}
-                      {c.provider === "threads" && c.replies_denied && !attention(c) && (
+                      {(c.provider === "threads" || c.provider === "mastodon") && c.replies_denied && !attention(c) && (
                         <span className="badge tone justify-self-start" data-status="scheduled">
                           Reconnect to enable replies
                         </span>
@@ -804,6 +804,12 @@ function AccountSettings({
             <span className="text-ink-soft">This account was connected before SocialReins could read and send Threads replies. Connect it again and accept the new permissions (replies and mentions) and they reach the inbox. Until Meta approves them, only the app&apos;s testers can.</span>
           </p>
         )}
+        {c.provider === "mastodon" && c.replies_denied && !state && (
+          <p className="rounded-xl bg-canvas p-3 text-sm">
+            <NetworkAccount connection={c} />: <strong>Reconnect to enable replies.</strong>{" "}
+            <span className="text-ink-soft">This account was connected before SocialReins could read Mastodon replies. Connect it again and allow the new permission, and replies and mentions reach Comments. Posts and stats go on either way.</span>
+          </p>
+        )}
         {c.provider === "threads" && (
           <p className="text-sm text-ink-soft">
             The Threads inbox is in testing: replies to your posts and posts that mention you arrive, and you can reply and hide a reply. Until Meta approves the reply and mention permissions, only the app&apos;s testers can use it (see the <a href="/app-status" className="underline">app status page</a>). Threads has no DMs, and an app cannot like, repost or follow there.
@@ -816,7 +822,7 @@ function AccountSettings({
             Reconnect {name}
           </a>
         ) : c.provider === "mastodon" ? (
-          <a href={mastodonConnectUrl(mastodonServer(c))} className={`btn btn-sm justify-self-start ${state ? "btn-primary" : "btn-secondary"}`}>
+          <a href={mastodonConnectUrl(mastodonServer(c))} className={`btn btn-sm justify-self-start ${state || c.replies_denied ? "btn-primary" : "btn-secondary"}`}>
             Reconnect {name}
           </a>
         ) : c.provider === "telegram" ? (

@@ -430,7 +430,7 @@ function Use({ mode, own = false }: { mode: Mode; own?: boolean }) {
         A Mastodon post is a public status of up to 500 characters, where a link counts as 23 and a mention of someone on another server counts as just their name, with up to 4 JPEG, PNG, WebP or GIF images, or one MP4 or MOV video or GIF, a video of at most 99 MB. Each image takes its alt text. Mastodon has no thread, first comment or cover here. A server can allow less or more than that: SocialReins reads each server&apos;s limits when you connect and again every day, and holds a post to them before anything is uploaded.
       </p>
       <p>
-        Mastodon sign-ins do not end by themselves. If a server stops accepting one, the account asks to be reconnected on Accounts, with Reconnect. Delete takes the post down from your server. Replies and mentions do not reach the Inbox yet.
+        Mastodon sign-ins do not end by themselves. If a server stops accepting one, the account asks to be reconnected on Accounts, with Reconnect. Delete takes the post down from your server. Replies to your posts and mentions of your account reach Comments within about 5 minutes. A reply from there starts with the person&apos;s name and is as visible as the post it answers. Private mentions are not shown, and automations do not run on Mastodon yet. An account connected before replies were added asks to be reconnected once.
       </p>
 
       <h2 id="queue">Set up the queue</h2>

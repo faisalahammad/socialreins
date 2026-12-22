@@ -6,8 +6,8 @@ export const RECONNECT_TO_REPLY = "Reconnect to reply";
 export const reconnectToReply = (name: string) => `Reconnect ${name} to reply`;
 export const RECONNECT_BANNER = "reconnect-banner";
 
-// Its sign-in ended or was refused, or (Threads) it was connected before replies were asked for.
-export const needsReconnectToReply = (c: Connection) => attention(c) === "reconnect" || (c.provider === "threads" && c.replies_denied === true);
+// Its sign-in ended or was refused, or (Threads, Mastodon) it was connected before replies were asked for.
+export const needsReconnectToReply = (c: Connection) => attention(c) === "reconnect" || ((c.provider === "threads" || c.provider === "mastodon") && c.replies_denied === true);
 
 // Brain's connect flow in a popup, then `done` once it is over: brain's callback brought it back to this site, or the person closed it.
 // A blocked popup falls back to the full-page flow, which Accounts has always used. A Meta choice (?pick=meta) stays open to be made.

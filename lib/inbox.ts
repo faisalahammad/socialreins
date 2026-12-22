@@ -1,6 +1,7 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { refreshAttention } from "@/lib/attention-signal";
 import { CONNECT_TIMEOUT_MS } from "@/lib/connections";
+import { mastodonLength } from "@/lib/counts";
 import { graphemes, threadsLength } from "@/lib/posts";
 import { platformName } from "@/components/platform-icons";
 import { defaultShortcuts, shortcutKeyLabel, typing as typingIn, type ShortcutId, type ShortcutKeys } from "@/lib/shortcuts";
@@ -23,7 +24,7 @@ export type Filters = { kinds: Kind[]; keywords: string[]; unanswered: boolean; 
 export type Inbox = { id: string; number: number; name: string; is_all: boolean; account_ids: string[]; filters: Filters; open_count?: number; open_dm_count?: number; open_comment_count?: number; created_at: string; updated_at: string };
 
 // Platforms whose accounts have an inbox.
-export const INBOX_PLATFORMS = ["bluesky", "facebook", "instagram", "threads", "x", "youtube", "telegram"];
+export const INBOX_PLATFORMS = ["bluesky", "facebook", "instagram", "threads", "x", "youtube", "telegram", "mastodon"];
 export const inboxCapable = <A extends { provider: string }>(accounts: A[]) => accounts.filter((a) => INBOX_PLATFORMS.includes(a.provider));
 export const inboxName = (i: Inbox) => (i.is_all ? "All inboxes" : i.name);
 // What an inbox listens to, in one plain line, so a DM inbox and a comments inbox are told apart:
@@ -207,9 +208,12 @@ const META_MAX: Record<string, { public: number; dm: number }> = {
   x: { public: 280, dm: 10000 },
   youtube: { public: 10000, dm: 0 },
   telegram: { public: 4096, dm: 4096 },
+  // Mastodon's own default. A server may take more or less, and brain adds the author's name in front, so brain has the last word.
+  mastodon: { public: 500, dm: 0 },
 };
-// What a reply counts against `maxFor`: Threads counts an emoji as its UTF-8 bytes, every other network a character.
-export const replyLength = (provider: string | undefined, text: string) => (provider === "threads" ? threadsLength(text) : graphemes(text));
+// What a reply counts against `maxFor`: Threads counts an emoji as its UTF-8 bytes, Mastodon a link as 23, every other network a character.
+export const replyLength = (provider: string | undefined, text: string) =>
+  provider === "threads" ? threadsLength(text) : provider === "mastodon" ? mastodonLength(text) : graphemes(text);
 export const maxFor = (kind: Item["kind"], provider?: string) => {
   const meta = provider ? META_MAX[provider] : undefined;
   if (meta) return kind === "dm" ? meta.dm : meta.public;
@@ -226,6 +230,7 @@ export function limitNote(provider: string | undefined, dm: boolean): string {
     x: " A link counts as 23 characters.",
     threads: " An emoji counts as its bytes, usually 4.",
     telegram: " Plain text only.",
+    mastodon: " A link counts as 23 characters, and the name of the person you answer counts too.",
     bluesky: dm ? "" : " A reply can carry up to 4 pictures.",
   };
   return `${name} takes ${kind} of up to ${n(max)} characters.${extra[provider ?? ""] ?? ""}`;
@@ -632,10 +637,10 @@ export const getThread = (id: string) => api<ThreadContext>(`/v1/inbox-items/${e
 export const belowPost = (posts: ThreadPost[], post: Pick<PostSummary, "remote_id" | "url"> | null | undefined) =>
   post ? posts.filter((p) => !((post.remote_id && p.uri === post.remote_id) || (post.url && p.url === post.url))) : posts;
 // Whether an item has a thread to read: replies and mentions, and the posts a like or repost points at.
-// On Threads, the posts a reply or mention answers.
+// On Threads and Mastodon, the posts a reply or mention answers.
 export const hasThread = (i: Pick<Item, "kind" | "platform">) =>
   (i.platform === "bluesky" && (i.kind === "comment" || i.kind === "mention" || i.kind === "like" || i.kind === "repost")) ||
-  (i.platform === "threads" && (i.kind === "comment" || i.kind === "mention"));
+  ((i.platform === "threads" || i.platform === "mastodon") && (i.kind === "comment" || i.kind === "mention"));
 
 // What a person does from a Bluesky item beyond replying. Brain asks for `confirm`, logs every attempt, and
 // leaves block, hide, delete and report to owners and admins.
