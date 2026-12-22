@@ -2353,7 +2353,7 @@ test("a reply still queued when the page reloads shows as Sending and lands when
   await page.goto("/inbox?item=p1");
   const chat = page.getByRole("region", { name: "Item" }).getByRole("list", { name: "Conversation" });
   await expect(chat.getByText("On its way!")).toBeVisible();
-  await expect(chat.getByRole("status")).toContainText("Sending...");
+  await expect(chat.getByRole("status").filter({ hasText: "Sending..." })).toBeVisible();
   expect(state.replies).toEqual([]);
   finished = true;
   await expect(chat.getByText("Sending...")).toHaveCount(0);
