@@ -75,6 +75,11 @@ describe("menuCommands, the pages the search lists", () => {
     expect(pages("admin")).toContain("Developers > API tokens");
     expect(pages("member")).toEqual(["Team > General", "Team > Members", "Team > Plans", "Publishing rules > Client review", "Publishing rules > AI"]);
   });
+  it("leaves out Plans on a server that does not charge", () => {
+    expect(menuCommands("owner", false).map((c) => c.label)).not.toContain("Plans");
+    expect(menuCommands("owner", false)).toHaveLength(14);
+    expect(visibleTabs(teamMenus.team, "owner", false).map((t) => t.label)).toEqual(["General", "Members", "Google Drive", "Danger zone"]);
+  });
   it("is found by a menu's name, a page's name and the names it had before", () => {
     const all = menuCommands("owner");
     const find = (q: string) => matchCommands(all, q).map((c) => `${c.menu} > ${c.label}`);

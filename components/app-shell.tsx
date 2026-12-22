@@ -43,6 +43,13 @@ export function useTeamBilling(): TeamBilling | null {
   return read && read.team === team ? read.value : null;
 }
 
+// Whether this server charges for plans. True until brain says billing is off, and when it cannot be read, so a paying team never
+// loses the way to its plan.
+export function useCharges(): boolean {
+  const billing = useTeamBilling();
+  return !(billing !== null && typeof billing === "object" && billing.enabled === false);
+}
+
 // set: the set picked in the top bar changes what this page shows, so the top bar offers the switcher there.
 // manage: only owners and admins see the link.
 // count: the number of comments waiting shows on the entry, unless the team switched counts off.

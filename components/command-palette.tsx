@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useTeamRouter } from "@/components/team-link";
-import { store, useSession, type NavItem } from "@/components/app-shell";
+import { store, useCharges, useSession, type NavItem } from "@/components/app-shell";
 import { manages } from "@/lib/teams";
 import { Icon } from "@/components/ui";
 import { entityCommands, matchCommands, opensPalette, searchRows, siteCommands, type Command } from "@/lib/palette";
@@ -59,12 +59,13 @@ export function CommandPalette({ pages, admin }: { pages: NavItem[]; admin: bool
   const { user } = useSession();
   const team = user.current_team;
   const manager = manages(team.role);
+  const charges = useCharges();
   const all: Command[] = [
     ...pages.filter((p) => !p.href.includes("#")).map((p): Command => ({ id: `p-${p.href}`, group: "Pages", label: p.label, href: p.href, keywords: p.keywords })),
     // Plans is a page of the Team menu, so the team's own list has it; the admin console has no team menus.
-    ...(admin ? account : account.filter((c) => c.id !== "p-billing")),
+    ...(admin ? account : account.filter((c) => c.id !== "p-billing")).filter((c) => charges || c.id !== "p-billing"),
     ...siteCommands(user.is_admin === true, admin),
-    ...(admin ? [] : [...menuCommands(team.role), ...teamPages, ...actions].filter((c) => !c.manage || manager)),
+    ...(admin ? [] : [...menuCommands(team.role, charges), ...teamPages, ...actions].filter((c) => !c.manage || manager)),
   ];
   const typed = query.trim();
   // Nothing typed lists the pages and actions only; what the team has (accounts, sets, lists, automations) shows once you type.

@@ -288,7 +288,7 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
           <strong>AI</strong> (<C>ANTHROPIC_API_KEY</C>, <C>AI_DAILY_CAP</C>): the server&apos;s own key for reply suggestions, and how many calls a team may use each day. Teams can also bring their own key. It works straight away.
         </li>
         <li>
-          <strong>Billing</strong> (<C>BILLING_ENABLED</C> and the <C>STRIPE_*</C> keys and prices): off by default, so a self-hosted server is free with no plan limits or charges. If you want to charge teams on your own server, connect your own Stripe account in the admin console&apos;s Billing page, paste the keys and price IDs, tick Charge for plans and restart. Leaving it off keeps every feature unlimited and charges nobody. It takes effect after the server restarts.
+          <strong>Billing</strong> (<C>BILLING_ENABLED</C> and the <C>STRIPE_*</C> keys and prices): off by default, so a self-hosted server is free with no plan limits or charges. If you want to charge teams on your own server, connect your own Stripe account in the admin console&apos;s Billing page, paste the keys and price IDs, and tick Charge for plans. It works at once, asks you first, and can be turned off again on the same page (version 0.6.0 and older need a restart after saving). While it is off, every feature is unlimited, nobody is charged and teams see no Plans page.
         </li>
         <li>
           <strong>Spam protection</strong> (<C>TURNSTILE_SITE_KEY</C>, <C>TURNSTILE_SECRET_KEY</C>, <C>CONTACT_TO</C>): a Cloudflare Turnstile check on sign-up and the contact form, and where contact messages are emailed. It takes effect after the server restarts.

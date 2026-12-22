@@ -32,7 +32,6 @@ describe("how to restart", () => {
 
   it.each([
     ["storage", "Storage", AdminStorage],
-    ["billing", "Billing", AdminBilling],
     ["site", "Spam protection", AdminSite],
   ])("the %s page says how, once, in the step that asks for a restart", async (name, _label, Page) => {
     api.getServerSettings.mockResolvedValue({ groups: [group(name)] });
@@ -41,6 +40,15 @@ describe("how to restart", () => {
     const text = document.body.textContent ?? "";
     expect(count(text, "docker compose restart brain")).toBe(1);
     expect(count(text, "Redeploy")).toBe(1);
+  });
+
+  it("the billing page asks for no restart: a save counts at once", async () => {
+    api.getServerSettings.mockResolvedValue({ groups: [group("billing")] });
+    render(<AdminBilling />);
+    await screen.findByRole("heading", { name: "billing" });
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/restart/i);
+    expect(text).not.toContain("Redeploy");
   });
 
   it("a page with no steps says how in its restart note, which still says the settings wait for a restart", async () => {

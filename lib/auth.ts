@@ -152,6 +152,7 @@ export const codes = [
   "mail_from_required",
   "mail_not_configured",
   "storage_incomplete",
+  "billing_incomplete",
   "storage_failed",
   "error_tracking_off",
   "sentry_failed",

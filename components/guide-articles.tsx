@@ -362,7 +362,7 @@ docker compose up -d`}</code>
         <li>
           Billing is optional and off by default, so self-hosted SocialReins is free with every feature and no plan
           limits. To charge teams on your own server, open Admin, Settings, Billing, connect your own Stripe account
-          and prices, tick Charge for plans and restart.
+          and prices, and tick Charge for plans.
         </li>
         <li>
           <C>TRUST_PROXY=true</C>: only when a reverse proxy sets <C>X-Forwarded-For</C> and brain cannot be reached

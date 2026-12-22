@@ -147,18 +147,17 @@ const aiGroup = (more: Record<string, Record<string, unknown>> = {}) => {
   return { group: "ai", label: "AI", help: "AI.", configured: settings[0].has_value, settings };
 };
 
-// The billing group: all restart-only; the Stripe keys are secrets and the on switch is the text "true".
+// The billing group: applied at once; the Stripe keys are secrets and the on switch is the text "true".
 const billingGroup = (more: Record<string, Record<string, unknown>> = {}) => ({
   group: "billing",
   label: "Billing",
   help: "Billing.",
   configured: false,
-  restart_pending: false,
   settings: [
     mailSetting("billing.enabled", "Charge for plans", false, "BILLING_ENABLED", more.enabled ?? {}),
     mailSetting("billing.stripe_secret_key", "Stripe secret key", true, "STRIPE_SECRET_KEY", more.key ?? {}),
     mailSetting("billing.price_scheduler", "Scheduler plan, monthly price", false, "STRIPE_PRICE_SCHEDULER", more.scheduler ?? {}),
-  ].map((x) => ({ ...x, restart: true })),
+  ],
 });
 
 // The site group: Turnstile's two keys (the secret one is a secret) and the contact address.
@@ -508,7 +507,7 @@ async function brain(page: Page, isAdmin = true) {
     }
     if (isBilling) {
       const settings = update(state.billingSettings) as typeof state.billingSettings.settings;
-      state.billingSettings = { ...state.billingSettings, restart_pending: true, settings };
+      state.billingSettings = { ...state.billingSettings, settings };
       return route.fulfill({ json: all() });
     }
     if (isAi) {
@@ -2448,7 +2447,7 @@ test("ai: brain's refusal of a value is explained", async ({ page }) => {
   await expect(main(page).getByRole("alert").first()).toContainText("the limit is a whole number from 0 to 100000");
 });
 
-test("billing: the switch is a checkbox saved as true, the Stripe key stays a secret, and a restart is due", async ({ page }) => {
+test("billing: the switch is a checkbox that asks first both ways, the Stripe key stays a secret, and no restart is due", async ({ page }) => {
   const state = await brain(page);
   await page.goto("/admin/settings/billing");
   await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
@@ -2460,14 +2459,20 @@ test("billing: the switch is a checkbox saved as true, the Stripe key stays a se
   await page.getByLabel("Stripe secret key", { exact: true }).fill("sk_test_123");
   await page.getByLabel("Scheduler plan, monthly price").fill("price_s1");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved. Restart the server for this to take effect.");
+  const ask = page.getByRole("dialog", { name: "Save this change?" });
+  await expect(ask).toContainText("A team without one can't publish");
+  expect(state.settingWrites).toEqual([]);
+  await ask.getByRole("button", { name: "Yes, save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved.");
   expect(state.settingWrites).toEqual(['PUT {"billing.enabled":"true","billing.stripe_secret_key":"sk_test_123","billing.price_scheduler":"price_s1"}']);
-  await expect(page.getByTestId("restart-pending")).toBeVisible();
+  await expect(page.getByTestId("restart-pending")).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: "Charge for plans" })).toBeChecked();
   await expect(page.getByLabel("Stripe secret key", { exact: true })).toHaveValue("••••••••");
   // Unticked, it is saved as false.
   await page.getByRole("checkbox", { name: "Charge for plans" }).uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(ask).toContainText("keep charging in Stripe until you cancel them there");
+  await ask.getByRole("button", { name: "Yes, save" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   expect(state.settingWrites.at(-1)).toBe('PUT {"billing.enabled":"false","billing.price_scheduler":"price_s1"}');
 });
@@ -2479,6 +2484,9 @@ test("billing: brain's refusal of a value is explained", async ({ page }) => {
   await page.getByLabel("Stripe secret key", { exact: true }).fill("pk_nope");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(main(page).getByRole("alert").first()).toContainText("The key starts with sk_ or rk_");
+  state.settingError = { status: 422, error: "billing_incomplete" };
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main(page).getByRole("alert").first()).toContainText("Teams couldn't pay yet");
 });
 
 test("site: the Turnstile secret stays hidden, the contact address is saved, and a restart is due", async ({ page }) => {

@@ -3,7 +3,7 @@
 import { Suspense, type ReactNode } from "react";
 import type { Role } from "@/lib/auth";
 import { teamMenus, visibleTabs, type TeamMenuId } from "@/lib/team-menus";
-import { useSession } from "@/components/app-shell";
+import { useCharges, useSession } from "@/components/app-shell";
 import { TeamLink as Link, usePagePath } from "@/components/team-link";
 
 // A page of one of the team's menus (lib/team-menus.ts): the menu's own tabs (a rail on the left on a wide screen, a row
@@ -30,7 +30,7 @@ function CurrentTabs({ menu, role }: { menu: TeamMenuId; role: Role }) {
 
 function Tabs({ menu, role, path }: { menu: TeamMenuId; role: Role; path: string }) {
   const m = teamMenus[menu];
-  const tabs = visibleTabs(m, role);
+  const tabs = visibleTabs(m, role, useCharges());
   // The longest matching href wins, so /team does not hold /team/members.
   const current = tabs
     .filter((t) => path === t.href || path.startsWith(`${t.href}/`))

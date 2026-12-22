@@ -34,6 +34,9 @@ test("a self-hosted install says nothing is capped and offers no plan or upgrade
   await expect(page.getByRole("link", { name: "AI", exact: true }).last()).toHaveAttribute("href", "/t/acme22/ai");
   await expect(page.getByRole("button", { name: /Choose|Manage billing/ })).toHaveCount(0);
   await expect(page.getByText("No plan")).toHaveCount(0);
+  // Nothing leads to a page about plans there are none of.
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "General" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Team" }).getByRole("link", { name: "Plans" })).toHaveCount(0);
 });
 
 const noPlan = { enabled: true, plan: null, limits: { accounts: 0, members: 0, automation: false, contacts: 0 }, usage: { accounts: 0, members: 1 } };
