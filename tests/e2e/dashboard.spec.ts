@@ -216,8 +216,8 @@ test("Performance shows the last 7 days against the 7 before, each number linkin
   await expect(engagement).toContainText("\u2191 30%");
   await expect(engagement).toContainText("Up 30% on the previous 7 days");
   await expect(engagement).toHaveAttribute("href", "/t/acme22/analytics?range=7");
-  await expect(engagement).toHaveAttribute("title", "Stats cover Bluesky, Facebook, Instagram, Threads and YouTube");
-  await expect(performance.getByText("Stats cover Bluesky, Facebook, Instagram, Threads and YouTube.")).toBeVisible();
+  await expect(engagement).toHaveAttribute("title", "Stats cover Bluesky, Facebook, Instagram, Mastodon, Threads and YouTube");
+  await expect(performance.getByText("Stats cover Bluesky, Facebook, Instagram, Mastodon, Threads and YouTube.")).toBeVisible();
   // Three numbers: what is open in the inbox is under Needs attention.
   await expect(performance.getByRole("list", { name: "Numbers" }).getByRole("listitem")).toHaveCount(3);
   // The Inbox lists DMs: 5 of the 12 open items.

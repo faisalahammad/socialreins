@@ -228,10 +228,10 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Publishing", state: "built", note: "Text, up to 4 images or one video. Built and tested against a mock server, and not yet tried on a real account." },
       { name: "Comments", state: "planned", note: "Replies and mentions in the Inbox are not built yet." },
       { name: "Messages (DMs)", state: "planned", note: "Not built yet." },
-      { name: "Analytics", state: "planned", note: "Post metrics are not built yet." },
+      { name: "Analytics", state: "built", note: "Favourites, replies, boosts and quotes of a post, read from your server. Tested against a mock server, not yet on a real account." },
     ],
     waitingFor: "Nothing from Mastodon. On our side, a live test on a real account is still to do.",
-    checked: "2026-12-21",
+    checked: "2026-12-22",
   },
   {
     slug: "telegram",

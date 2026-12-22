@@ -9,7 +9,7 @@ import { LoadFailed, Skeleton } from "@/components/ui";
 import { useLoad, type Load } from "@/components/use-load";
 
 const DAY = 86_400_000;
-export const STATS_NOTE = "Stats cover Bluesky, Facebook, Instagram, Threads and YouTube";
+export const STATS_NOTE = "Stats cover Bluesky, Facebook, Instagram, Mastodon, Threads and YouTube";
 const CHOICES = [7, 30] as const;
 type Choice = (typeof CHOICES)[number];
 const dateName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });

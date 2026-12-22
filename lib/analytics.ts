@@ -25,7 +25,7 @@ export const hasClicks = (data: Analytics) => [data.totals, ...data.by_platform,
 export const clickWords = (clicks?: number | null) => (clicks == null ? "" : `${compact(clicks)} ${clicks === 1 ? "click" : "clicks"}`);
 
 // The networks brain reads stats from; the Analytics page takes the list from brain's `supported` instead.
-export const STAT_NETWORKS: Platform[] = ["bluesky", "facebook", "instagram", "threads", "youtube"];
+export const STAT_NETWORKS: Platform[] = ["bluesky", "facebook", "instagram", "mastodon", "threads", "youtube"];
 export const hasStats = (p: string) => (STAT_NETWORKS as string[]).includes(p);
 export const REFRESH_NOTE = "Numbers refresh about every hour for two days after a post goes out, then twice a day, for 30 days.";
 

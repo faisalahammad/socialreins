@@ -566,7 +566,7 @@ function Use({ mode, own = false }: { mode: Mode; own?: boolean }) {
 
       <h2 id="analytics">Read your analytics</h2>
       <p>
-        Open Analytics and pick the last 7, 30 or 90 days. It shows the totals, engagement by day, a table by network and your top posts, for the set picked in the top bar. It reads likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on Bluesky, Facebook and Threads, and views on YouTube and Threads; the other networks say Not available yet. Threads post analytics is built and waits for Meta&apos;s approval of its insights permission, shown on the app status page. A published post&apos;s own page shows the numbers of each account, with Refresh stats. There are no reach, audience or follower reports yet.
+        Open Analytics and pick the last 7, 30 or 90 days. It shows the totals, engagement by day, a table by network and your top posts, for the set picked in the top bar. It reads likes and comments on Bluesky, Facebook, Instagram, Mastodon, Threads and YouTube, shares on Bluesky, Facebook, Mastodon and Threads, and views on YouTube and Threads; the other networks say Not available yet. Threads post analytics is built and waits for Meta&apos;s approval of its insights permission, shown on the app status page. A published post&apos;s own page shows the numbers of each account, with Refresh stats. There are no reach, audience or follower reports yet.
       </p>
 
       <h2 id="short-links">Shorten links and count clicks</h2>
