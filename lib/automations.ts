@@ -213,13 +213,22 @@ export function threadsProblems(trigger: Trigger, hasDm: boolean): string[] {
     ...(hasDm ? ["Threads has no DMs and no private reply. Remove the DM text and write a public reply."] : []),
   ];
 }
+export const mastodonOnly = (providers: string[]) => providers.length > 0 && providers.every((p) => p === "mastodon");
+// The same for Mastodon, which also has replies and mentions only here.
+export function mastodonProblems(trigger: Trigger, hasDm: boolean): string[] {
+  return [
+    ...(trigger === "comment_received" || trigger === "mention_received" ? [] : ["Mastodon has replies and mentions only: use a comment or a mention, or leave the Mastodon account out."]),
+    ...(hasDm ? ["Automations send no private messages on Mastodon. Remove the DM text and write a public reply."] : []),
+  ];
+}
 // What a commenter called Sam would get, for the preview.
 export const sample = (text: string, name = "Sam") => text.replaceAll("{name}", name).replaceAll("{page}", "(link to the public page)");
 
 const plain = /^[A-Za-z0-9.\-_~:]+$/;
 
 // A post link as the id brain matches comments against, for every network whose link carries that
-// id: Bluesky (an at:// URI), X (the tweet id) and YouTube (the video id). A post's own id works
+// id: Bluesky (an at:// URI), X (the tweet id), YouTube (the video id) and Mastodon (on the
+// account's own server; every other server has its own id for the post). A post's own id works
 // too when `numbers` is set. Instagram, Threads, Facebook and LinkedIn links hold a code that is
 // not the id, so those are picked from the team's published posts instead. null when it isn't one.
 export function postUri(input: string, accounts: Pick<Connection, "provider" | "handle" | "external_id">[], numbers = false): string | null {
@@ -242,6 +251,12 @@ export function postUri(input: string, accounts: Pick<Connection, "provider" | "
   if (x) {
     const [, handle, id] = x as unknown as [string, string, string];
     return accounts.some((a) => a.provider === "x" && a.handle?.toLowerCase() === handle.toLowerCase()) ? id : null;
+  }
+  const toot = /^https:\/\/([^/\s?#]+)\/@([^/@\s?#]+)\/(\d{1,25})\/?(?:[?#]\S*)?$/.exec(s);
+  if (toot) {
+    const [, host, user, id] = toot as unknown as [string, string, string, string];
+    const whole = `@${user}@${host}`.toLowerCase();
+    return accounts.some((a) => a.provider === "mastodon" && a.handle?.toLowerCase() === whole) ? id : null;
   }
   // YouTube: watch, youtu.be, shorts and embed links all name the video's id.
   const youtube = [
@@ -295,9 +310,9 @@ const activity = (what: string): Capability => ({
 export const triggers: Record<Trigger, Capability> = {
   like_received: activity("like"),
   repost_received: activity("repost"),
-  comment_received: { label: "When someone comments", keywords: true, posts: true, firstPerAuthor: true, firstMessage: false, publicReply: true, payloads: false, text: true, networkFilter: true, note: null, networks: ["bluesky", "facebook", "instagram", "threads", "x", "youtube"] },
+  comment_received: { label: "When someone comments", keywords: true, posts: true, firstPerAuthor: true, firstMessage: false, publicReply: true, payloads: false, text: true, networkFilter: true, note: null, networks: ["bluesky", "facebook", "instagram", "mastodon", "threads", "x", "youtube"] },
   dm_received: { label: "When someone sends a DM", keywords: true, posts: false, firstPerAuthor: false, firstMessage: true, publicReply: false, payloads: false, text: true, note: null, networks: ["bluesky", "facebook", "instagram", "x"] },
-  mention_received: { label: "When someone mentions you", keywords: true, posts: false, firstPerAuthor: true, firstMessage: false, publicReply: true, payloads: false, text: true, networkFilter: true, note: null, networks: ["bluesky", "threads", "x"] },
+  mention_received: { label: "When someone mentions you", keywords: true, posts: false, firstPerAuthor: true, firstMessage: false, publicReply: true, payloads: false, text: true, networkFilter: true, note: null, networks: ["bluesky", "mastodon", "threads", "x"] },
   new_follower: {
     label: "When someone follows you",
     keywords: false,
@@ -628,6 +643,14 @@ export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: st
       if (s.type === "send_dm" || s.type === "ai_send_dm") out.push({ step, text: "Threads has no DMs and no private reply. Use a public reply." });
       else if (s.type === "reply_publicly" && replyLimit(providers).size(s.text) > 500)
         out.push({ step, text: "Too long for Threads, which takes 500 characters and counts an emoji as its bytes (4 for most), with {name} up to 256." });
+    });
+  }
+  // Mastodon: replies and mentions only, answered in public.
+  if (mastodonOnly(providers)) {
+    if (trigger !== "comment_received" && trigger !== "mention_received") out.push({ step: null, text: blockText.mastodon_unsupported_trigger! + "." });
+    steps.forEach((s, step) => {
+      if (s.type === "send_dm" || s.type === "ai_send_dm") out.push({ step, text: "Automations send no private messages on Mastodon. Use a public reply." });
+      else if (s.type === "like_comment" || s.type === "hide_comment") out.push({ step, text: blockText.mastodon_replies_only! + "." });
     });
   }
   if (providers.length && providers.every((p) => p === "facebook" || p === "instagram")) {
@@ -1111,6 +1134,11 @@ export const reasonText: Record<string, string> = {
   ai_rule: "Not sent: the AI broke one of your reply rules twice",
   no_reply: "They did not answer in time, so the rest of the flow never went out",
   reply_gone: "Their answer was deleted, so the flow stopped rather than send a second private reply",
+  mastodon_no_dm: "Automations send no private messages on Mastodon: nothing was sent unless the automation also has a public reply",
+  mastodon_post_gone: "The post was deleted, or its server does not show it any more, so no reply was sent",
+  mastodon_unsure: "The server gave no clear answer, so the reply may be up. Look at the post before sending it again",
+  mastodon_failed: "The Mastodon server refused it or could not be reached",
+  mastodon_reconnect_required: "The Mastodon server refused the account's sign-in. Reconnect the account",
   threads_no_dm: "Threads has no DMs and no private reply: nothing was sent unless the automation also has a public reply",
   threads_no_like: "Threads has no like for apps",
   threads_nested: "Threads can only hide a reply directly under a post of this account, not one deeper in the thread",
@@ -1149,6 +1177,7 @@ export const reasonWhy: Record<string, string> = {
   x_budget: "Each X account has a monthly budget (Accounts, the X account's settings) that pays for reading and for what automations write. Automations start again on the 1st (UTC), or when you raise it.",
   x_reconnect_required: "Open the account's X inbox settings and use Reconnect: X asks again for the direct message, like and hide permissions.",
   paused: "Someone switched on Pause all automations under Publishing rules. Nothing is sent, and flows waiting at a wait end, until it is switched off.",
+  mastodon_no_dm: "SocialReins sends no private messages on Mastodon, so an automation on a Mastodon account answers with a public reply only. Keep a public reply in the automation.",
   threads_no_dm: "Threads has no direct messages and no private reply to a comment, so an automation on a Threads account answers with a public reply only. Keep a public reply in the automation.",
   threads_replies_closed: "Threads lets the author of a post choose who may reply to it. This one takes replies from its own author only.",
   threads_permission_missing: "The account was connected before SocialReins asked Threads to let it read and send replies. Reconnect it under Accounts and accept the new permissions.",
@@ -1199,13 +1228,16 @@ export const whyNot = (code: string) => notRunText[code] ?? reason(code) ?? code
 export const blockText: Record<string, string> = {
   bluesky_only_trigger: "Likes and reposts come only from Bluesky: use a Bluesky account, or leave the others out",
   bluesky_only_action: "Reposting and following back go to Bluesky only: use a Bluesky account, or leave the others out",
-  unsupported_account: "Automations run only on Bluesky, Facebook, Instagram, LinkedIn Pages, Threads, X and YouTube accounts",
+  unsupported_account: "Automations run only on Bluesky, Facebook, Instagram, LinkedIn Pages, Mastodon, Threads, X and YouTube accounts",
   linkedin_unsupported_trigger: "LinkedIn has comments only to trigger on",
   linkedin_no_dm: "LinkedIn gives apps no messages: only a public reply can answer a comment",
   linkedin_no_hide: "LinkedIn lets an app delete a comment but not hide it, and an automation never deletes",
   linkedin_needs_approval: "LinkedIn has not approved this app to read comments yet, so nothing on LinkedIn runs",
   linkedin_personal_profile: "LinkedIn lets an app read comments on a Page's posts, not on a personal profile's",
   linkedin_needs_scope: "This LinkedIn Page was connected without the comment permissions. Reconnect it",
+  mastodon_unsupported_trigger: "Mastodon has replies and mentions only: use a comment or a mention",
+  mastodon_no_dm: "Automations send no private messages on Mastodon: use a public reply",
+  mastodon_replies_only: "Automations do not like or hide on Mastodon: a public reply works",
   threads_unsupported_trigger: "Threads has replies and mentions only: use a comment or a mention",
   threads_no_dm: "Threads has no DMs and no private reply: use a public reply",
   threads_no_like: "Threads has no like for apps: hiding a reply and a public reply work",

@@ -15,6 +15,7 @@ import {
   flowOutline,
   flowProblems,
   replyLimit,
+  mastodonProblems,
   threadsProblems,
   newStep,
   payloadOk,
@@ -53,6 +54,7 @@ import {
   timeProblems,
   whenOf,
   reasonLabel,
+  type Trigger,
 } from "@/lib/automations";
 import { apiUrl } from "@/lib/waitlist";
 
@@ -655,6 +657,35 @@ describe("tag the contact", () => {
     // 126 emoji are 504 bytes.
     expect(flowProblems([reply("😀".repeat(126))], "comment_received", ["threads"])[0]?.text).toContain("Too long for Threads");
     expect(flowProblems([reply("😀".repeat(125))], "comment_received", ["threads"])).toEqual([]);
+  });
+
+  it("holds a Mastodon automation to replies and mentions, answered in public", () => {
+    const said = (steps: StepDraft[], trigger: Trigger, networks = ["mastodon"]) => flowProblems(steps, trigger, networks);
+    const reply = newStep("reply_publicly", "Thanks!");
+    expect(said([reply], "comment_received")).toEqual([]);
+    expect(said([reply], "mention_received")).toEqual([]);
+    expect(said([newStep("send_dm", "Hi")], "comment_received")).toEqual([{ step: 0, text: "Automations send no private messages on Mastodon. Use a public reply." }]);
+    expect(said([reply, newStep("like_comment"), newStep("hide_comment")], "comment_received").map((p) => p.step)).toEqual([1, 2]);
+    expect(said([newStep("send_dm", "Hi")], "dm_received").map((p) => p.step)).toEqual([null, 0]);
+    // A mixed scope is left to brain, which skips the Mastodon items.
+    expect(said([newStep("send_dm", "Hi")], "comment_received", ["mastodon", "bluesky"])).toEqual([]);
+    expect(mastodonProblems("mention_received", false)).toEqual([]);
+    expect(mastodonProblems("dm_received", true)).toHaveLength(2);
+    for (const t of ["comment_received", "mention_received"] as const) expect(triggers[t].networks).toContain("mastodon");
+    for (const code of ["mastodon_unsupported_trigger", "mastodon_no_dm", "mastodon_replies_only"]) expect(blockText[code], code).toBeTruthy();
+    for (const code of ["mastodon_no_dm", "mastodon_post_gone", "mastodon_unsure", "mastodon_failed", "mastodon_reconnect_required"]) {
+      expect(reason(code), code).not.toBe(code.replaceAll("_", " "));
+    }
+  });
+
+  it("reads a Mastodon link as a post only on the account's own server, whose id it holds", () => {
+    const accounts = [{ provider: "mastodon", handle: "@us@m.example", external_id: "109@m.example" }];
+    expect(postUri("https://m.example/@us/113650000000000001", accounts)).toBe("113650000000000001");
+    expect(postUri("https://M.example/@Us/113650000000000001/?x=1", accounts)).toBe("113650000000000001");
+    // Another server numbers the same post its own way, and another person's post is not ours.
+    for (const other of ["https://far.example/@us@m.example/5", "https://far.example/@us/5", "https://m.example/@bob/5", "https://m.example/@us"]) {
+      expect(postUri(other, accounts), other).toBeNull();
+    }
   });
 
   it("is a flow step that sends nothing: saved clean, outlined, and never the flow's only step", () => {

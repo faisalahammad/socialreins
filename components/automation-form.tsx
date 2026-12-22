@@ -33,6 +33,8 @@ import {
   replyLimit,
   stepName,
   templateLength,
+  mastodonOnly,
+  mastodonProblems,
   threadsOnly,
   threadsProblems,
   toFlow,
@@ -61,7 +63,7 @@ import { platformName } from "@/components/platform-icons";
 import { Icon, type IconName } from "@/components/ui";
 
 // Networks whose inbox can fire an automation; brain refuses an account on any other (unsupported_account).
-const AUTOMATED = ["bluesky", "facebook", "instagram", "linkedin", "threads", "x", "youtube"];
+const AUTOMATED = ["bluesky", "facebook", "instagram", "linkedin", "mastodon", "threads", "x", "youtube"];
 // What a LinkedIn account that cannot run automations shows, until brain says otherwise.
 const LINKEDIN_WAIT = "Needs LinkedIn approval";
 const linkedinNote: Record<string, string> = {
@@ -71,7 +73,7 @@ const linkedinNote: Record<string, string> = {
 };
 
 export const automationMessages: Partial<Record<Failure, ReactNode>> = {
-  unsupported_account: "Automations run only on Bluesky, Facebook, Instagram, LinkedIn Pages, Threads, X and YouTube accounts. Remove the others.",
+  unsupported_account: "Automations run only on Bluesky, Facebook, Instagram, LinkedIn Pages, Mastodon, Threads, X and YouTube accounts. Remove the others.",
   linkedin_unsupported_trigger: "LinkedIn has comments only to trigger on. Pick a comment, or leave the LinkedIn Page out.",
   linkedin_no_dm: "LinkedIn gives apps no messages, so it takes a public reply only. Remove the DM, or leave the LinkedIn Page out.",
   linkedin_no_hide: "LinkedIn lets an app delete a comment but not hide it. Remove the hide, or leave the LinkedIn Page out.",
@@ -80,6 +82,9 @@ export const automationMessages: Partial<Record<Failure, ReactNode>> = {
   linkedin_needs_scope: "This LinkedIn Page was connected without the comment permissions. Reconnect it under Accounts, or leave it out.",
   youtube_unsupported_trigger: "YouTube only has comments to trigger on. Pick a comment, or leave the YouTube channel out.",
   youtube_no_dm: "YouTube has no DMs and no private replies. Answer with a public reply, or leave the YouTube channel out.",
+  mastodon_unsupported_trigger: "Mastodon has replies and mentions only. Pick a comment or a mention, or leave the Mastodon account out.",
+  mastodon_no_dm: "Automations send no private messages on Mastodon, so it takes a public reply only. Remove the DM, or leave the Mastodon account out.",
+  mastodon_replies_only: "Automations do not like or hide on Mastodon. Remove that, or leave the Mastodon account out.",
   threads_unsupported_trigger: "Threads has replies and mentions only. Pick a comment or a mention, or leave the Threads account out.",
   threads_no_dm: "Threads has no DMs and no private reply, so it takes a public reply only. Remove the DM, or leave the Threads account out.",
   threads_no_like: "Threads has no like for apps. Hiding a reply directly under your post and a public reply work; remove the like, or leave the Threads account out.",
@@ -241,7 +246,7 @@ export function AutomationForm({
   // Everything that stops a save, with the field to fix it in, for the bar's count.
   const issues: { text: string; field: string }[] = [
     ...(d.name.trim() ? [] : [{ text: "Give it a name.", field: "automation-name" }]),
-    ...(stuck.length ? [{ text: `Untick ${stuck.join(", ")}: automations run only on Bluesky, Facebook, Instagram, LinkedIn Pages, Threads, X and YouTube.`, field: "automation-scope" }] : []),
+    ...(stuck.length ? [{ text: `Untick ${stuck.join(", ")}: automations run only on Bluesky, Facebook, Instagram, LinkedIn Pages, Mastodon, Threads, X and YouTube.`, field: "automation-scope" }] : []),
     ...(t.payloads && !d.payloads.length ? [{ text: "Add at least one button payload.", field: "automation-payloads" }] : []),
     ...timeProblems(d).map((text) => ({ text, field: "automation-from-hour" })),
     ...(Number.isNaN(limitOf(d.cooldown, MAX_COOLDOWN)) ? [{ text: "The wait must be 1 to 10080 minutes, or empty.", field: "automation-cooldown" }] : []),
@@ -257,6 +262,7 @@ export function AutomationForm({
           ...(hasDm || (t.publicReply && d.publicReply.trim()) || drafting || acts ? [] : [{ text: nobody ? "Tick something to do under Also." : t.publicReply ? "Write a DM text or a public reply." : "Write the DM text.", field: nobody ? "automation-also" : "automation-dm" }]),
           ...(templateLength(d.dm) > MAX_DM ? [{ text: "The DM text is too long.", field: "automation-dm" }] : []),
           ...(t.publicReply && limit.size(d.publicReply) > limit.max ? [{ text: "The public reply is too long.", field: "automation-public-reply" }] : []),
+          ...(mastodonOnly(providers) ? mastodonProblems(d.trigger, hasDm).map((text) => ({ text, field: hasDm ? "automation-dm" : "automation-scope" })) : []),
           ...(threadsOnly(providers) ? threadsProblems(d.trigger, hasDm).map((text) => ({ text, field: hasDm ? "automation-dm" : "automation-scope" })) : []),
         ]),
   ];
@@ -351,7 +357,7 @@ export function AutomationForm({
   const specific = t.posts && d.specific;
   // The accounts the scope reaches, for what the post lines may be: a set or all accounts reach every account in them.
   const reached = scope.mode === "accounts" ? picked : scope.mode === "set" ? accounts.filter((x) => x.set_ids.includes(scope.setId)) : accounts;
-  const numbered = reached.some((x) => ["threads", "facebook", "instagram"].includes(x.provider));
+  const numbered = reached.some((x) => ["threads", "facebook", "instagram", "mastodon"].includes(x.provider));
   // The ids of the team's published posts the picker offers, so a picked line is kept as it is.
   const [postChoices, setPostChoices] = useState<string[]>([]);
   const uris = specific ? postIds(lines, (a ?? copyOf)?.conditions.post_remote_ids ?? [], accounts, numbered, postChoices) : [];

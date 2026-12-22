@@ -241,7 +241,7 @@ export const guides: Guide[] = [
       {
         question: "Which network do automations work on today?",
         answer:
-          "Bluesky, Facebook Pages and Instagram work end to end. Threads, X and YouTube are in testing, within the limits in this guide. LinkedIn is built and switched off until LinkedIn approves the app, and Pinterest has no inbox or automations.",
+          "Bluesky, Facebook Pages and Instagram work end to end. Mastodon, Threads, X and YouTube are in testing, within the limits in this guide. LinkedIn is built and switched off until LinkedIn approves the app, and Pinterest has no inbox or automations.",
       },
       {
         question: "Can an automation answer the same person twice?",

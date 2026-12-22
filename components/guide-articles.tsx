@@ -558,6 +558,11 @@ export function InboxAutomations() {
           run log says why.
         </li>
         <li>
+          <strong>Mastodon</strong> takes a reply or a mention, and the answer is a public reply that starts with the
+          person&apos;s name. Automations send no private message, like or hide there, and never answer an account its
+          owner marked as a bot.
+        </li>
+        <li>
           <strong>YouTube</strong> has only the comment trigger, and the answer is a public reply. It has no DMs and
           no private reply.
         </li>
