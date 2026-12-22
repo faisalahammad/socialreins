@@ -37,8 +37,8 @@ const comment = (extra = {}) => ({
   ...extra,
 });
 
-async function brain(page: Page, extra = {}) {
-  const state = { item: comment(), sent: [] as unknown[] };
+async function brain(page: Page, extra = {}, over = {}) {
+  const state = { item: comment(over), sent: [] as unknown[] };
   await page.route("**/auth/me", (route) => route.fulfill({ json: me }));
   await page.route("**/v1/connections", (route) => route.fulfill({ json: [account(extra)] }));
   await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [{ id: "d", name: "All sets", is_default: true, account_ids: ["m1"], account_count: 1, created_at: "", deleted_at: null }] }));
@@ -47,6 +47,7 @@ async function brain(page: Page, extra = {}) {
   );
   await page.route(/\/v1\/inboxes\/[^/]+\/items/, (route) => route.fulfill({ json: { items: state.item.state === "open" ? [{ ...state.item, conversation: null }] : [], next_cursor: null } }));
   await page.route(/\/v1\/inbox-items\/c1\/replies$/, (route) => route.fulfill({ json: { items: [] } }));
+  await page.route(/\/v1\/inbox-items\/c1\/conversation/, (route) => route.fulfill({ json: { items: [state.item], has_more: false } }));
   await page.route(/\/v1\/inbox-items\/c1$/, (route) => route.fulfill({ json: state.item }));
   await page.route(/\/v1\/inbox-items\/c1\/thread$/, (route) =>
     route.fulfill({
@@ -59,7 +60,7 @@ async function brain(page: Page, extra = {}) {
   await queueReplies(page, /\/v1\/inbox-items\/c1\/reply-jobs$/, (route) => {
     const body = route.request().postDataJSON();
     state.sent.push(body);
-    state.item = comment({ replied_at: new Date().toISOString(), replies: [{ id: "r1", kind: "public", text: body.text, remote_id: "410", remote_url: null, sent_by: "u-me", automation_id: null, created_at: new Date().toISOString() }] });
+    state.item = comment({ ...over, replied_at: new Date().toISOString(), replies: [{ id: "r1", kind: state.item.kind === "dm" ? "dm" : "public", text: body.text, remote_id: "410", remote_url: null, sent_by: "u-me", automation_id: null, created_at: new Date().toISOString() }] });
     return route.fulfill({ status: 201, json: state.item });
   });
   return state;
@@ -80,6 +81,20 @@ test("a Mastodon reply shows the post above it, counts a link as 23 and is answe
   await box.fill("Yes, it is.");
   await detail.getByRole("button", { name: "Reply", exact: true }).click();
   await expect.poll(() => state.sent).toEqual([{ text: "Yes, it is." }]);
+});
+
+test("a private Mastodon message is answered in Inbox, and naming someone else says they can read it", async ({ page }) => {
+  const state = await brain(page, {}, { kind: "dm", parent_remote_id: null, root_remote_id: null, convo_id: "7@mastodon.social" });
+  await page.goto("/inbox?item=c1");
+  const detail = page.getByRole("region", { name: "Item" });
+  const box = detail.getByLabel("Send DM");
+  await box.fill("Ask @ann@other.example");
+  await expect(detail.getByText("@ann@other.example can read this message too.")).toBeVisible();
+  await box.fill("Yes, it is.");
+  await expect(detail.getByText("can read this message too.")).toHaveCount(0);
+  await expect(detail.getByText("11 of 500 characters")).toBeVisible();
+  await box.press("ControlOrMeta+Enter");
+  await expect.poll(() => state.sent).toMatchObject([{ text: "Yes, it is." }]);
 });
 
 test("a Mastodon account from before the inbox is asked to reconnect on its own server", async ({ page }) => {

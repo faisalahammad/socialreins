@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, reactNote, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { alsoReads, accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, reactNote, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -33,6 +33,8 @@ describe("accountGroups", () => {
 
   it("offers nothing for an inbox with no accounts", () => {
     expect(accountGroups([], [account("b1", "bluesky", "Alice", "alice.bsky.social")])).toEqual([]);
+    // Mastodon's own handles already start with an @.
+    expect(accountGroups(["m1"], [account("m1", "mastodon", "Demo", "@demo@mastodon.social")])[0].accounts[0].label).toBe("Demo (@demo@mastodon.social)");
   });
 });
 
@@ -471,7 +473,17 @@ describe("reply limits", () => {
     expect(replyLength("bluesky", "😀")).toBe(1);
     expect(replyLength("mastodon", "see https://example.com/a-very-long-address-that-counts-as-a-link")).toBe(27);
     expect(maxFor("comment", "mastodon")).toBe(500);
+    expect(maxFor("dm", "mastodon")).toBe(500);
     expect(replyLength(undefined, "ab")).toBe(2);
+  });
+
+  it("says who else reads a private Mastodon message, and nobody anywhere else", () => {
+    const author = { id: "7@m.example", handle: "bob@far.example", name: null, avatar_url: null };
+    const dm = { kind: "dm", platform: "mastodon", author } as const;
+    expect(alsoReads(dm, "@bob@far.example ask @ann or @Cy@other.example. @ann knows")).toEqual(["@ann", "@Cy@other.example"]);
+    expect(alsoReads(dm, "mail me@example.com or see https://m.example/@ann")).toEqual([]);
+    expect(alsoReads({ ...dm, kind: "comment" }, "@ann")).toEqual([]);
+    expect(alsoReads({ ...dm, platform: "bluesky" }, "@ann")).toEqual([]);
   });
 });
 

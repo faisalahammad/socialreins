@@ -227,7 +227,7 @@ export const appStatus: AppStatusEntry[] = [
     features: [
       { name: "Publishing", state: "works", note: "Text, up to 4 images or one video, and taking a post down again." },
       { name: "Comments", state: "works", note: "Replies to your posts and mentions arrive in Comments, and you can reply. An automation can answer them in public too." },
-      { name: "Messages (DMs)", state: "planned", note: "Private mentions are not shown or sent yet." },
+      { name: "Messages (DMs)", state: "works", note: "Private mentions reach the Inbox and can be answered there. Automations never answer them." },
       { name: "Analytics", state: "works", note: "Favourites, replies, boosts and quotes of a post, read from your server." },
     ],
     waitingFor: "Nothing. Tested on a real mastodon.social account on 2026-12-22.",

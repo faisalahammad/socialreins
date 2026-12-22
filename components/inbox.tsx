@@ -11,6 +11,7 @@ import { listConnections, safeAvatar, type Connection } from "@/lib/connections"
 import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
+  alsoReads,
   accountGroups,
   assignItem,
   bulkChange,
@@ -3040,6 +3041,11 @@ function Detail({
         {note && (
           <p id="window-note" className={`text-sm ${note.blocked ? "font-bold text-signal-deep" : "text-ink-soft"}`}>
             {note.text}
+          </p>
+        )}
+        {alsoReads(item, text).length > 0 && (
+          <p role="status" className="text-sm font-bold">
+            {alsoReads(item, text).join(", ")} can read this message too.
           </p>
         )}
         <ReplyImages pictures={attached} platform={item.platform} dm={dm} />
