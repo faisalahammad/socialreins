@@ -377,14 +377,19 @@ test("the top bar starts with the team switcher, its menu ends with Upgrade, whi
   await expect(menu.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/t/acme22/billing");
 });
 
-test("the set switcher shows only on the pages the set filters, with no visible label", async ({ page }) => {
+// Two tests, not one: nineteen page loads in a row ran past the 30 second limit on a busy runner.
+async function twoSets(page: Page) {
   await brain(page);
   const sets = [
     { id: "d", name: "Everything", is_default: true },
     { id: "s1", name: "Clients", is_default: false },
   ].map((s) => ({ ...s, account_ids: [], account_count: 0, created_at: "2026-10-01T10:00:00Z", deleted_at: null }));
   await page.route(/\/v1\/social-sets(\?.*)?$/, (route) => route.fulfill({ json: sets }));
-  const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+  return page.getByRole("navigation", { name: "Breadcrumb" });
+}
+
+test("the set switcher shows on the pages the set filters, with no visible label", async ({ page }) => {
+  const crumbs = await twoSets(page);
   const picker = crumbs.getByRole("button", { name: "Set: Everything", exact: true });
   for (const path of ["/home", "/posts", "/posts/new", "/calendar", "/lists", "/connections", "/inbox", "/inbox/all", "/comments", "/automations", "/contacts"]) {
     await page.goto(path);
@@ -392,6 +397,10 @@ test("the set switcher shows only on the pages the set filters, with no visible 
   }
   // The button shows the set's own name and nothing else.
   await expect(picker).toHaveText("Everything");
+});
+
+test("the set switcher stays off the pages the set does not filter", async ({ page }) => {
+  const crumbs = await twoSets(page);
   for (const path of ["/library", "/tasks", "/sets", "/team", "/api-tokens", "/profile", "/security", "/billing"]) {
     await page.goto(path);
     await expect(crumbs.getByRole("heading", { level: 1 }), path).toBeVisible();

@@ -15,7 +15,9 @@ export default defineConfig({
   // Run each test on its own so Playwright can spread a file's tests across the four workers. Files that answer
   // brain's public routes with a stand-in server on port 8080 opt out with mode "default" (one worker each).
   fullyParallel: true,
-  retries: 0,
+  // CI tries a failed test once more: a slow runner then costs seconds, not a rerun of the job and a skipped deploy. A real
+  // break fails twice, and a test that passed on the second try is listed as "flaky" in the job log, to be fixed.
+  retries: process.env.CI ? 1 : 0,
   // The service worker is off unless a test turns it on (tests/e2e/pwa.spec.ts): it would route page loads past page.route mocks.
   // Every test starts with the cookie banner already answered (Reject), so it never covers the page; tests/e2e/consent.spec.ts starts clean.
   use: {
