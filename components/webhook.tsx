@@ -16,6 +16,7 @@ const overrides = {
   not_found: "This team has no webhook now. Reload the page to see the latest.",
 };
 const events = [
+  ["post.target.publishing", "A post started going out on one account. A retry sends it again, then its own result."],
   ["post.target.published", "A post went out on one account."],
   ["post.target.failed", "A post could not be published on one account."],
   ["post.target.deleted", "A published post was deleted from one account."],
