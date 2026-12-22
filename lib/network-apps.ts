@@ -218,7 +218,7 @@ export const networkApps: NetworkApp[] = [
     ],
     redirect: [{ path: "/connect/linkedin/callback", use: "Auth tab, Authorized redirect URLs" }],
     webhooks: [],
-    scopes: ["openid", "profile", "email", "w_member_social", "rw_organization_admin", "r_organization_social_feed", "w_organization_social_feed", "w_organization_social"],
+    scopes: ["openid", "profile", "email", "w_member_social", "rw_organization_admin", "r_organization_social_feed", "w_organization_social_feed", "w_organization_social", "r_member_postAnalytics"],
     env: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
     time:
       "No review for the two products. LinkedIn's access tokens last 60 days and only a limited set of partners get a refresh token, so each person reconnects about every two months: SocialReins shows the account as expiring. Share on LinkedIn allows 150 requests per member a day and 100,000 per app a day.",
@@ -281,6 +281,7 @@ export const networkApps: NetworkApp[] = [
       "There is no test mode and no approval to wait for. The app works for any account that connects, as soon as it has credits.",
       "The last four scopes are for the inbox (direct messages, likes, hiding a reply). A person may untick them when X asks, and still publish. An account connected without them is asked to reconnect once before it can read DMs, like and hide. Reconnecting from the reply screens asks for all of them again.",
       "The inbox is off for each account until a team turns it on and sets its monthly budget, because X bills every post, user and message it returns.",
+      "Post stats are off too: X bills about $0.005 for each post read. Switch them on on the X card (Settings, Social apps) or with X_POST_STATS=true. A post is read once a day for a week, and reading stops at 1,000 posts a month (X_STATS_MONTHLY_READS).",
       "X limits calls. Its documentation lists 100 posts per 15 minutes for each user and 10,000 posts a day for each app, and 15 direct messages per 15 minutes for each user.",
       "X's permission menus are OAuth 1.0a only and are disabled for newly created apps, with OAuth 1.0a retiring on 31 March 2027. SocialReins uses OAuth 2.0 Authorization Code with PKCE and asks for scopes at connect. X replaced the media.write scope with media; tokens granted the old alias keep working.",
     ],
@@ -330,7 +331,7 @@ export const networkApps: NetworkApp[] = [
     ],
     redirect: [{ path: "/connect/tiktok/callback", use: "Login Kit, Redirect URI" }],
     webhooks: [],
-    scopes: ["user.info.basic", "video.upload", "video.publish"],
+    scopes: ["user.info.basic", "video.upload", "video.publish", "video.list"],
     env: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
     time:
       "TikTok's FAQ says the app review takes several days to two weeks: ours took 11 days. It publishes no time for the Direct Post audit. We expect 2 to 4 weeks. Our first application was refused with no reason given, and we applied again. The domain check is quick once the DNS record shows up.",
@@ -338,6 +339,7 @@ export const networkApps: NetworkApp[] = [
       "In the sandbox, only the target users you added can sign in, and TikTok does not offer public videos there.",
       "Until the Direct Post audit passes, an app can only post as private, and only to an account whose own privacy is set to private in TikTok, and TikTok limits it to 5 posting users in 24 hours. TikTok refuses a public account with unaudited_client_can_only_post_to_private_accounts, and SocialReins words it as \"set the account to private in TikTok\".",
       "TikTok has no call to delete a post, so a post is taken down by hand in the TikTok app. It has no comment or message calls either, so there is no TikTok inbox.",
+      "video.list is only for post stats of public videos, and SocialReins does not ask for it at first. After TikTok approves the Display API for your app, tick \"TikTok approved the Display API (video.list)\" on the TikTok card (Settings, Social apps), or set TIKTOK_VIDEO_LIST=true, and connect each account again. Ticked too early, TikTok refuses every connect.",
       "TikTok lists an app for private or personal use as a reason to refuse it. A personal self-hosted install may therefore not pass the review. We found no way round that.",
     ],
     prepare: [

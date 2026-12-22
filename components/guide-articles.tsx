@@ -1463,10 +1463,9 @@ export function LinkedInPages() {
         answered in hours rather than seconds.
       </p>
       <p>
-        Analytics are not available for LinkedIn yet. The app reads likes and comments on Bluesky, Facebook,
-        Instagram, Threads and YouTube, shares on Bluesky, Facebook and Threads, and views on YouTube and Threads;
-        Threads analytics waits for Meta&apos;s approval. A LinkedIn post is published and listed, but its numbers are
-        read on LinkedIn.
+        Post numbers wait for the same approval. Reading the reactions, comments, reshares and impressions of a
+        LinkedIn post is built, but not tried on a real account yet. Until LinkedIn approves the app, a post is
+        published and listed, and its numbers are read on LinkedIn.
       </p>
       <p>
         No messaging also changes the shape of a reply plan. A team cannot assign a LinkedIn conversation in the inbox,

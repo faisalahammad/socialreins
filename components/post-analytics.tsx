@@ -308,11 +308,11 @@ function DayChart({ days, range }: { days: Analytics["by_day"]; range: number })
 export function TargetStats({ platform, metrics }: { platform: string; metrics?: Metrics | null }) {
   return (
     <span className="basis-full text-ink-soft" data-stats>
-      {!hasStats(platform)
-        ? `Stats are not available for ${platformName(platform)} yet.`
-        : metrics
-          ? `${statWords(metrics) || "No numbers"}, as of ${relativeTime(metrics.fetched_at)}.`
-          : "No stats read yet."}
+      {metrics
+        ? `${statWords(metrics) || "No numbers"}, as of ${relativeTime(metrics.fetched_at)}.`
+        : hasStats(platform)
+          ? "No stats read yet."
+          : `Stats are not available for ${platformName(platform)} yet.`}
     </span>
   );
 }

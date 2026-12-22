@@ -436,7 +436,7 @@ function Version({ v, d, byId, onAskDown, confirming, confirmCard }: { v: Post; 
             <OverallBadge overall={versionStatus(v)} />
           </h3>
           <div className="flex flex-wrap items-center gap-2">
-            {v.status === "published" && hasStats(v.platform) && <RefreshStats post={v} onPost={d.onPost} />}
+            {v.status === "published" && (hasStats(v.platform) || v.targets.some((t) => t.metrics)) && <RefreshStats post={v} onPost={d.onPost} />}
             {canDown && !confirming && (
               <ActionMenu label={`Actions for ${platformName(v.platform)}`} className="btn btn-secondary btn-sm" trigger={<><Icon name="more" className="size-4" />Actions</>}>
                 <button type="button" data-ask={v.id} className={`${menuItem} text-[#d63a2f]`} disabled={d.busy !== null} onClick={onAskDown}>

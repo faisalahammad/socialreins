@@ -30,7 +30,7 @@ describe("numbers", () => {
   });
 
   it("knows which networks have stats", () => {
-    expect(["bluesky", "facebook", "instagram", "mastodon", "threads", "youtube"].every(hasStats)).toBe(true);
+    expect(["bluesky", "facebook", "instagram", "mastodon", "pinterest", "threads", "youtube"].every(hasStats)).toBe(true);
     expect(["linkedin", "x", "tiktok"].some(hasStats)).toBe(false);
   });
 });
