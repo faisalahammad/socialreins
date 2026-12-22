@@ -24,7 +24,7 @@ services:
   brain:
     # SOCIALREINS_VERSION is the image tag. Left unset it is the newest release this checkout knows
     # (scripts/release.sh moves it with each release): git pull, then pull the images, to upgrade.
-    image: ghcr.io/socialreins/brain:${SOCIALREINS_VERSION:-v0.5.0}
+    image: ghcr.io/socialreins/brain:${SOCIALREINS_VERSION:-v0.6.0}
     restart: unless-stopped
     # brain waits up to PUBLISH_DRAIN_SECONDS (120 by default) for posts in flight when it is stopped.
     # Compose's own 10 seconds would kill it mid-publish.
@@ -52,7 +52,7 @@ services:
     ports: ["127.0.0.1:${BRAIN_PORT:-8080}:8080"]
 
   web:
-    image: ghcr.io/socialreins/web:${SOCIALREINS_VERSION:-v0.5.0}
+    image: ghcr.io/socialreins/web:${SOCIALREINS_VERSION:-v0.6.0}
     restart: unless-stopped
     environment:
       BRAIN_URL: ${BRAIN_URL:-http://localhost:8080}
