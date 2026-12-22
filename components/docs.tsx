@@ -1551,7 +1551,7 @@ function Operate({ own = false }: { own?: boolean }) {
         </li>
       </ul>
       <p>
-        It changes nothing except that one test file, and it never shows a password, key or environment value. Only site admins can run it. It needs a release newer than {RELEASE}; on an older one the page is missing.
+        It changes nothing except that one test file, and it never shows a password, key or environment value. Only site admins can run it. It needs release <C>v0.6.0</C> or newer; on an older one the page is missing.
       </p>
 
       <h2 id="logs">Logs and health</h2>
