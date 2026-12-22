@@ -199,7 +199,7 @@ function Start({ mode, own = false }: { mode: Mode; own?: boolean }) {
       </p>
       <Code>{`app.example.com {\n\treverse_proxy 127.0.0.1:3000\n}\napi.example.com {\n\treverse_proxy 127.0.0.1:8080\n}`}</Code>
       <p>
-        Then set <C>WEB_URL=https://app.example.com</C> and <C>BRAIN_URL=https://api.example.com</C>. Both hostnames must be on the same domain (<C>example.com</C> here), or the browser will not keep you signed in. Set <C>TRUST_PROXY=true</C> when brain is reachable only through the proxy.
+        Then set <C>WEB_URL=https://app.example.com</C> and <C>BRAIN_URL=https://api.example.com</C>. Both hostnames must be on the same domain (<C>example.com</C> here), or the browser will not keep you signed in. Set <C>TRUST_PROXY=true</C> when brain is reachable only through the proxy. On a home network you can use an IP address instead of a name, but passkeys need a domain name, so sign in with the email link there.
       </p>
       <p>
         <strong>One address instead.</strong> If you cannot give both services names on one domain, give web the only public address and tell it where brain is: set <C>BRAIN_PROXY_URL=http://brain:8080</C> on web (brain&apos;s private address), and set <C>BRAIN_URL</C> and <C>WEB_URL</C> on brain, and <C>BRAIN_URL</C> on web, to web&apos;s public address. Web then passes brain&apos;s paths (<C>/v1</C>, <C>/auth</C>, <C>/mcp</C>, <C>/connect</C>, <C>/webhooks</C>, <C>/media</C> and a few more) on to brain, so sign-in works with one hostname. Register your network apps&apos; redirect and webhook addresses with that same address.
