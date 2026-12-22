@@ -225,12 +225,12 @@ export const appStatus: AppStatusEntry[] = [
     state: "not-needed",
     summary: "Mastodon does not review apps. SocialReins registers itself on your server when you connect, so there is nothing to approve.",
     features: [
-      { name: "Publishing", state: "built", note: "Text, up to 4 images or one video. Built and tested against a mock server, and not yet tried on a real account." },
-      { name: "Comments", state: "built", note: "Replies to your posts and mentions arrive in Comments, and you can reply. An automation can answer them in public too. Tested against a mock server, not yet on a real account." },
+      { name: "Publishing", state: "works", note: "Text, up to 4 images or one video, and taking a post down again." },
+      { name: "Comments", state: "works", note: "Replies to your posts and mentions arrive in Comments, and you can reply. An automation can answer them in public too." },
       { name: "Messages (DMs)", state: "planned", note: "Private mentions are not shown or sent yet." },
-      { name: "Analytics", state: "built", note: "Favourites, replies, boosts and quotes of a post, read from your server. Tested against a mock server, not yet on a real account." },
+      { name: "Analytics", state: "works", note: "Favourites, replies, boosts and quotes of a post, read from your server." },
     ],
-    waitingFor: "Nothing from Mastodon. On our side, a live test on a real account is still to do.",
+    waitingFor: "Nothing. Tested on a real mastodon.social account on 2026-12-22.",
     checked: "2026-12-22",
   },
   {
