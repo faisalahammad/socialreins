@@ -854,6 +854,19 @@ test("short links: off by default and nothing is sent; ticked, the post saves it
   expect(sent[2]).not.toHaveProperty("short_links");
 });
 
+test("short links: the preview shows them and the count is of the text as it goes out", async ({ page }) => {
+  await brain(page, { accounts: [alice] });
+  await page.goto("/posts/new");
+  const text = `${"a".repeat(240)} https://example.com/${"p".repeat(100)}`;
+  await page.getByLabel("Post", { exact: true }).fill(text);
+  await expect(page.getByRole("alert").filter({ hasText: "over Bluesky's limit of 300" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Shorten links and count clicks" }).check();
+  await expect(page.getByRole("alert").filter({ hasText: "over Bluesky's limit" })).toHaveCount(0);
+  const preview = page.getByRole("region", { name: /Preview/ });
+  await expect(preview.getByText(/\/l\/\u2022{7}$/).first()).toBeVisible();
+  await expect(preview.getByText("https://example.com/")).toHaveCount(0);
+});
+
 test("short links on for the team: a new post starts ticked, a group sends an unticked choice, and an older post keeps its own", async ({ page }) => {
   await brain(page, { accounts: [alice, linkedinAcc] });
   await page.route("**/auth/me", (route) => route.fulfill({ json: { ...me, current_team: { ...me.current_team, short_links: true } } }));

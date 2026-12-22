@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { analyticsCsv, clickWords, hasClicks } from "@/lib/analytics";
 import { httpAddress, isShortCode, isVisit, resolveShortLink, shortLinkPage } from "@/lib/short-link-redirect";
-import { shortLinksOut, shortLinkText } from "@/lib/short-links";
+import { shortCodeIn } from "@/lib/admin";
+import { commentOut, shortened, shortLinksOut, shortLinkText, textMeasured, textOut } from "@/lib/short-links";
 import { forgetWalls } from "@/lib/wall-address";
 import { proxy } from "@/proxy";
 
@@ -176,6 +177,43 @@ describe("a post's short links setting", () => {
   });
   it("shows a short link without its scheme", () => {
     expect(shortLinkText("https://socialreins.com/l/Ab3dEf9")).toBe("socialreins.com/l/Ab3dEf9");
+  });
+});
+
+describe("the text with short links in it, before there are any codes", () => {
+  const base = "https://sr.example";
+  const short = (text: string) => shortened(text, "0000000", base);
+  it("swaps each web link and leaves the punctuation around it", () => {
+    expect(short("see https://example.com/a?x=1#top, (https://two.example/b) and http://three.example.")).toBe(`see ${base}/l/0000000, (${base}/l/0000000) and ${base}/l/0000000.`);
+    expect(short("https://example.com/a https://example.com/b")).toBe(`${base}/l/0000000 ${base}/l/0000000`);
+    expect(short("\u898b\u3066 https://example.com/b\u3002\u6b21")).toBe(`\u898b\u3066 ${base}/l/0000000\u3002\u6b21`);
+  });
+  it("leaves what brain leaves: short links, our own, one cut at its own bracket and one inside a word", () => {
+    for (const text of ["https://bit.ly/x", "https://go.bit.ly/x", `${base}/l/Ab3dEf9`, "https://en.wikipedia.org/wiki/Foo_(bar)", "xhttps://example.com", "no link", `https://example.com/${"p".repeat(2100)}`]) expect(short(text), text).toBe(text);
+  });
+  const long = `${"a".repeat(250)} https://example.com/${"p".repeat(200)}`;
+  it("is measured short where that fits, and only with the switch on", () => {
+    expect(textMeasured("bluesky", long, true)).toMatch(/\/l\/0000000$/);
+    expect(textMeasured("bluesky", long, false)).toBe(long);
+    expect(textOut("bluesky", "see https://example.com/a", true)).toMatch(/\/l\/\u2022{7}$/);
+  });
+  it("stays as written where the short link does not fit", () => {
+    const tight = `${"a".repeat(287)} https://e.co`;
+    expect(textOut("bluesky", tight, true)).toBe(tight);
+    const over = `${"a".repeat(400)} https://example.com/a`;
+    expect(textOut("bluesky", over, true)).toBe(over);
+  });
+  it("measures a first comment by its own limit", () => {
+    const comment = `${"a".repeat(1200)} https://example.com/${"p".repeat(200)}`;
+    expect([...commentOut("linkedin", comment, true)].length).toBeLessThan(1250);
+    expect(commentOut("linkedin", comment, false)).toBe(comment);
+  });
+});
+
+describe("the short link an admin pastes", () => {
+  it("is read as a whole link, without its scheme, or as the code", () => {
+    for (const t of ["https://socialreins.com/l/Ab3dEf9", "socialreins.com/l/Ab3dEf9", " Ab3dEf9 ", "https://socialreins.com/l/Ab3dEf9?x=1"]) expect(shortCodeIn(t), t).toBe("Ab3dEf9");
+    for (const t of ["", "Ab3dEf", "https://example.com/Ab3dEf9", "Ab3dEf9x"]) expect(shortCodeIn(t), t).toBeNull();
   });
 });
 

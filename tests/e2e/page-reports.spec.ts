@@ -82,3 +82,54 @@ test("an admin sees the reports and takes a page down and a wall down", async ({
     { path: "wall", body: { hidden: false } },
   ]);
 });
+
+test("an admin looks a short link up and switches it, and all links of its team, off and on", async ({ page }) => {
+  await page.route("**/auth/me", (route) =>
+    route.fulfill({ json: { id: "u-me", email: "me@example.com", name: "Me", username: null, is_admin: true, current_team: { id: "t1", name: "Acme", code: "acme22", role: "owner" } } }),
+  );
+  await page.route(/\/v1\/social-sets$/, (route) => route.fulfill({ json: [] }));
+  await page.route("**/v1/admin/page-reports", (route) => route.fulfill({ json: { reports: [] } }));
+  const link = { code: "Ab3dEf9", url: "https://login.example.net/verify", disabled: false, team: "shady", team_id: "t9", team_disabled: false, platform: "x", clicks: 1204 };
+  const calls: unknown[] = [];
+  await page.route("**/v1/admin/short-links/*", (route) => {
+    if (!route.request().url().endsWith("/Ab3dEf9")) return route.fulfill({ status: 404, json: { error: "not_found" } });
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON();
+      calls.push({ link: body });
+      link.disabled = body.disabled;
+    }
+    return route.fulfill({ json: link });
+  });
+  await page.route("**/v1/admin/teams/t9/short-links", (route) => {
+    calls.push({ team: route.request().postDataJSON() });
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/admin/reports");
+  const field = page.getByLabel("Reported short link");
+  const lookUp = page.getByRole("button", { name: "Look up" });
+  await field.fill("https://example.com/page");
+  await lookUp.click();
+  await expect(page.getByText("Paste a short link, or its 7 characters.")).toBeVisible();
+  await field.fill("ZZZZZZZ");
+  await lookUp.click();
+  await expect(page.getByText("No short link has that code.")).toBeVisible();
+
+  await field.fill("https://socialreins.com/l/Ab3dEf9");
+  await lookUp.click();
+  // Shown as text: an admin does not open a phishing page by a slip.
+  await expect(page.getByText("https://login.example.net/verify")).toBeVisible();
+  await expect(page.getByRole("link", { name: /login\.example/ })).toHaveCount(0);
+  await expect(page.getByText("1,204")).toBeVisible();
+  await page.getByRole("button", { name: "Switch this link off" }).click();
+  await expect(page.getByText("The link is off.")).toBeVisible();
+  await page.getByRole("button", { name: "Switch this link on" }).click();
+  await expect(page.getByText("The link works again.")).toBeVisible();
+
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Switch off all links of the team" }).click();
+  await expect(page.getByText("All short links of shady are off.")).toBeVisible();
+  await expect(page.getByText("Off with all links of its team")).toBeVisible();
+  await page.getByRole("button", { name: "Switch the team's links on" }).click();
+  await expect(page.getByText("The short links of shady work again.")).toBeVisible();
+  expect(calls).toEqual([{ link: { disabled: true } }, { link: { disabled: false } }, { team: { disabled: true } }, { team: { disabled: false } }]);
+});

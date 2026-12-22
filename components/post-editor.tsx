@@ -105,7 +105,7 @@ import { UtmPanel, type UtmForm } from "@/components/utm-panel";
 import { LabelPicker, useLabels } from "@/components/labels";
 import { setPostLabels, unionLabels } from "@/lib/labels";
 import { decisionName } from "@/lib/review";
-import { shortLinksOut } from "@/lib/short-links";
+import { commentOut, shortLinksOut, textMeasured, textOut } from "@/lib/short-links";
 import { teamUtm, utmOut, type UtmTemplate } from "@/lib/utm";
 import { noPin, PinterestPanel, pinForm, pinLinkOk, pinNeedsBoard, pinOut, pinTitleOk, type PinForm } from "@/components/pinterest-settings";
 import { listMembers, manages } from "@/lib/teams";
@@ -482,9 +482,10 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     if (selected.length === 0) return setLocal("Pick at least one platform to post to.");
     for (const p of selected) {
       const e = entry(p);
-      const invalid = checkThread(e.body, e.media, e.thread, p, xLong);
+      // The length of what goes out, short links included, as brain measures it.
+      const invalid = checkThread(textMeasured(p, e.body, shortLinks, xLong), e.media, e.thread.map((t) => ({ ...t, body: textMeasured(p, t.body, shortLinks, xLong) })), p, xLong);
       if (invalid) return setLocal(<>{invalid.part ? `Post ${invalid.part + 1} of the thread: ` : ""}{platformProblem(p, invalid.failure, xLong)}</>);
-      const bad = checkComment(commentText(p), p) ?? checkCover(coverFor(p) ?? "", p, mediaFor(p).length);
+      const bad = checkComment(commentOut(p, commentText(p), shortLinks), p) ?? checkCover(coverFor(p) ?? "", p, mediaFor(p).length);
       if (bad) return setLocal(platformProblem(p, bad));
     }
     const none = selected.find((p) => accountIdsFor(p)?.length === 0);
@@ -917,11 +918,13 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           ...(youtubeText(ytBody).title ? [] : [{ ...ytWhere, text: "YouTube needs a title: write it as the first line of the post." }]),
           ...(/[<>]/.test(ytBody) ? [{ ...ytWhere, text: platformProblem("youtube", "invalid_text") }] : []),
         ];
+  // Over the limit in what goes out: a long link behind a short one costs only the short one.
+  const over = (p: Platform, text: string) => overLimit(p, textMeasured(p, text, shortLinks, xLong), xLong);
   const tooLong: Issue[] = selected.flatMap((p) =>
-    overLimit(p, customFor(p) ?? body, xLong) ? [{ platform: p, inline: false, text: platformProblem(p, "too_long", xLong), ...place(p, customFor(p) !== undefined, `post-body-${p}`, "post-body") }] : [],
+    over(p, customFor(p) ?? body) ? [{ platform: p, inline: false, text: platformProblem(p, "too_long", xLong), ...place(p, customFor(p) !== undefined, `post-body-${p}`, "post-body") }] : [],
   );
   const commentLong: Issue[] = commentable.flatMap((p) =>
-    commentOver(p, commentText(p)) ? [{ platform: p, inline: false, text: platformProblem(p, "first_comment_too_long"), ...place(p, commentCustomFor(p) !== undefined, `post-comment-${p}`, "post-comment") }] : [],
+    commentOver(p, commentText(p), shortLinks) ? [{ platform: p, inline: false, text: platformProblem(p, "first_comment_too_long"), ...place(p, commentCustomFor(p) !== undefined, `post-comment-${p}`, "post-comment") }] : [],
   );
   // TikTok's own blockers, once its account is read (tiktokProblem says the same on save).
   const ttBad = !selected.includes("tiktok") || creator === null ? null : !tt ? "The TikTok account couldn't be read." : !tt.can_post ? `${tt.reason ?? "TikTok does not let this account post right now."} Try again later.` : checkTikTok(tiktokOut) && platformProblem("tiktok", checkTikTok(tiktokOut)!);
@@ -946,9 +949,12 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const left = (downs ?? []).filter((d) => d.state === "failed");
   const downNames = (downs ?? []).filter((d) => d.state === "taken_down").map((d) => d.platform);
 
+  // As it goes out: with short links on, each link shows as the short link that takes its place.
+  const asSent = (t: string) => textOut(shown ?? "bluesky", t, shortLinks, xLong);
+  const written = shown ? [{ body: entry(shown).body, media: entry(shown).media, media_alt: entry(shown).media_alt }, ...entry(shown).thread] : [{ body, media: images, media_alt: altList(images, alts) }];
   const preview = (
     <Preview
-      posts={shown ? [{ body: entry(shown).body, media: entry(shown).media, media_alt: entry(shown).media_alt }, ...entry(shown).thread] : [{ body, media: images, media_alt: altList(images, alts) }]}
+      posts={written.map((p) => ({ ...p, body: asSent(p.body) }))}
       platform={shown ?? "bluesky"}
       account={shown ? (inSet(shown).find((a) => (accountIdsFor(shown) ?? [a.id]).includes(a.id)) ?? inSet(shown)[0]) : undefined}
     />
@@ -1307,10 +1313,10 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           placeholder="What do you want to say?"
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          aria-invalid={mainPlatforms.some((p) => overLimit(p, body, xLong)) || undefined}
+          aria-invalid={mainPlatforms.some((p) => over(p, body)) || undefined}
           aria-describedby="post-count post-keys"
         />
-        <Counts id="post-count" text={body} platforms={mainPlatforms} xLong={xLong} alerts />
+        <Counts id="post-count" text={body} platforms={mainPlatforms} xLong={xLong} short={shortLinks} alerts />
         <WritingHelp
           text={body}
           platforms={mainPlatforms}
@@ -1378,10 +1384,10 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
             placeholder="Optional: sources, caveats, a link"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            aria-invalid={commentMain.some((p) => commentOver(p, comment)) || undefined}
+            aria-invalid={commentMain.some((p) => commentOver(p, comment, shortLinks)) || undefined}
             aria-describedby="post-comment-note post-comment-count"
           />
-          <CommentCounts id="post-comment-count" text={comment} platforms={commentMain} />
+          <CommentCounts id="post-comment-count" text={comment} platforms={commentMain} short={shortLinks} />
         </div>
       )}
       {Array.isArray(teamLabels) && teamLabels.length > 0 && (
@@ -1411,7 +1417,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           {thread.length > 0 && (
             <ol className="grid gap-3">
               {thread.map((p, i) => {
-                const over = threadable.some((x) => charCount(x, p.body) > charLimit(x, xLong));
+                const partOver = threadable.some((x) => charCount(x, textMeasured(x, p.body, shortLinks, xLong)) > charLimit(x, xLong));
                 return (
                   <li key={i} className="grid gap-1 border-l-2 border-[var(--line)] pl-3">
                     <div className="flex items-center justify-between gap-2">
@@ -1431,10 +1437,10 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                       className="field resize-y"
                       value={p.body}
                       onChange={(e) => setThread((list) => list.map((v, j) => (j === i ? { ...v, body: e.target.value } : v)))}
-                      aria-invalid={over || undefined}
+                      aria-invalid={partOver || undefined}
                       aria-describedby={`post-part-${i}-count`}
                     />
-                    <Counts id={`post-part-${i}-count`} text={p.body} platforms={threadable} xLong={xLong} />
+                    <Counts id={`post-part-${i}-count`} text={p.body} platforms={threadable} xLong={xLong} short={shortLinks} />
                     <ImageLinks media={p.media} alts={alts} onAlts={setAlts} max={cap(threadable)} post={i + 2} onChange={(m) => setThread((list) => list.map((v, j) => (j === i ? { ...v, media: m } : v)))} onUploading={onUploading} />
                   </li>
                 );
@@ -1513,7 +1519,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 Customize for {name}
               </button>
             </div>
-            <Counts id={`post-count-${p}`} text={body} platforms={[p]} xLong={xLong} alerts />
+            <Counts id={`post-count-${p}`} text={body} platforms={[p]} xLong={xLong} short={shortLinks} alerts />
           </div>
         ) : (
           <div className="grid gap-1.5">
@@ -1534,10 +1540,10 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
               className="field resize-y"
               value={custom[p]}
               onChange={(e) => setCustom((c) => ({ ...c, [p]: e.target.value }))}
-              aria-invalid={overLimit(p, custom[p]!, xLong) || undefined}
+              aria-invalid={over(p, custom[p]!) || undefined}
               aria-describedby={`post-body-${p}-count`}
             />
-            <Counts id={`post-body-${p}-count`} text={custom[p]!} platforms={[p]} xLong={xLong} alerts />
+            <Counts id={`post-body-${p}-count`} text={custom[p]!} platforms={[p]} xLong={xLong} short={shortLinks} alerts />
           </div>
         )}
         {p === "youtube" && <YouTubeNote />}
@@ -1588,10 +1594,10 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
               className="field resize-y"
               value={commentCustom[p]}
               onChange={(e) => setCommentCustom((c) => ({ ...c, [p]: e.target.value }))}
-              aria-invalid={commentOver(p, commentCustom[p]!) || undefined}
+              aria-invalid={commentOver(p, commentCustom[p]!, shortLinks) || undefined}
               aria-describedby={`post-comment-${p}-count`}
             />
-            <CommentCounts id={`post-comment-${p}-count`} text={commentCustom[p]!} platforms={[p]} />
+            <CommentCounts id={`post-comment-${p}-count`} text={commentCustom[p]!} platforms={[p]} short={shortLinks} />
           </div>
         )}
         {settings(p)}
@@ -1958,16 +1964,18 @@ function commentStatus(t: Target): string {
 const links = (media: string[]) => media.map((m) => m.trim()).filter(Boolean);
 
 // "N/M" chips for each platform, red when over; `alerts` also says how far over a limit the text is.
-function Counts({ id, text, platforms, xLong = false, alerts }: { id: string; text: string; platforms: Platform[]; xLong?: boolean; alerts?: boolean }) {
+function Counts({ id, text: written, platforms, xLong = false, short, alerts }: { id: string; text: string; platforms: Platform[]; xLong?: boolean; short: boolean; alerts?: boolean }) {
   // YouTube counts its title (the first line) in characters and its description (the rest) in bytes.
-  const counts = platforms.flatMap((p) =>
-    p === "youtube"
+  // With short links on (`short`) it counts the text as it goes out.
+  const counts = platforms.flatMap((p) => {
+    const text = textMeasured(p, written, short, xLong);
+    return p === "youtube"
       ? [
           { key: p, name: "YouTube title", n: charCount(p, text), max: limits[p].chars, unit: "characters" },
           { key: `${p}-description`, name: "YouTube description", n: utf8Bytes(youtubeText(text).description), max: YOUTUBE_DESCRIPTION_BYTES, unit: "bytes" },
         ]
-      : [{ key: p, name: platformName(p), n: charCount(p, text), max: charLimit(p, xLong), unit: "characters" }],
-  );
+      : [{ key: p, name: platformName(p), n: charCount(p, text), max: charLimit(p, xLong), unit: "characters" }];
+  });
   return (
     <>
       <CountChips id={id} counts={counts} />
@@ -2001,19 +2009,19 @@ function CountChips({ id, counts }: { id: string; counts: { key: string; name: s
   );
 }
 
-const commentOver = (p: Platform, text: string) => [...text].length > (limits[p].comment ?? Infinity);
+const commentOver = (p: Platform, text: string, short: boolean) => [...commentOut(p, text, short)].length > (limits[p].comment ?? Infinity);
 
 // The first comment's count for each platform that takes one; over a limit it also says by how much.
-function CommentCounts({ id, text, platforms }: { id: string; text: string; platforms: Platform[] }) {
-  const n = [...text].length;
+function CommentCounts({ id, text, platforms, short }: { id: string; text: string; platforms: Platform[]; short: boolean }) {
+  const length = (p: Platform) => [...commentOut(p, text, short)].length;
   return (
     <>
-      <CountChips id={id} counts={platforms.map((p) => ({ key: p, name: platformName(p), n, max: limits[p].comment!, unit: "characters" }))} />
+      <CountChips id={id} counts={platforms.map((p) => ({ key: p, name: platformName(p), n: length(p), max: limits[p].comment!, unit: "characters" }))} />
       {platforms
-        .filter((p) => commentOver(p, text))
+        .filter((p) => commentOver(p, text, short))
         .map((p) => (
           <p key={p} role="alert" className="waitlist-error">
-            That is {(n - limits[p].comment!).toLocaleString("en")} over {platformName(p)}&apos;s first comment limit of {limits[p].comment!.toLocaleString("en")} characters.
+            That is {(length(p) - limits[p].comment!).toLocaleString("en")} over {platformName(p)}&apos;s first comment limit of {limits[p].comment!.toLocaleString("en")} characters.
           </p>
         ))}
     </>

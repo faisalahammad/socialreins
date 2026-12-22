@@ -137,6 +137,29 @@ export const takeDownPage = (code: string, takenDown: boolean) =>
 export const hideWall = (team: string, hidden: boolean) =>
   api(`/v1/admin/walls/${encodeURIComponent(team)}/takedown`, "PUT", { hidden });
 
+export type AdminShortLink = {
+  code: string;
+  // Where the link goes.
+  url: string;
+  // Switched off by itself.
+  disabled: boolean;
+  team: string;
+  team_id: string;
+  // All of the team's short links are switched off, this one with them.
+  team_disabled: boolean;
+  platform: string;
+  clicks: number;
+};
+// The code in what an admin pastes: a whole short link, one without its scheme, or the code. Null for anything else.
+export const shortCodeIn = (typed: string) => /^(?:\S*\/l\/)?([2-9A-Za-z]{7})(?:[?#]\S*)?$/.exec(typed.trim())?.[1] ?? null;
+const shortLinkPath = (code: string) => `/v1/admin/short-links/${encodeURIComponent(code)}`;
+export const findShortLink = (code: string) => api<AdminShortLink>(shortLinkPath(code));
+// A link that is off answers "switched off" to everyone and its team cannot undo it.
+export const switchShortLink = (code: string, disabled: boolean) => api<AdminShortLink>(shortLinkPath(code), "PUT", { disabled });
+// All of a team's, the ones it makes later too.
+export const switchTeamShortLinks = (teamId: string, disabled: boolean) =>
+  api(`/v1/admin/teams/${encodeURIComponent(teamId)}/short-links`, "PUT", { disabled });
+
 export type Overview = {
   users: number;
   new_users_7d: number;
