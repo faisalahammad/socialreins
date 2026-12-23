@@ -77,6 +77,7 @@ import {
   type TrialReel,
   trialReelName,
 } from "@/lib/posts";
+import { tiktokTooLong } from "@/lib/media-preview";
 import { fitsList, listLists, partLabel, type PostList } from "@/lib/lists";
 import { listSets, type SocialSet } from "@/lib/sets";
 import { getQueue, hasKind, kindName, kindTone, nextOf, SLOT_KINDS, startZone, type Queue, type SlotKind } from "@/lib/queue";
@@ -99,7 +100,7 @@ import { RefreshStats, TargetStats } from "@/components/post-analytics";
 import { hasStats } from "@/lib/analytics";
 import { useCurrentSet, useSession } from "@/components/app-shell";
 import { ReconnectNotice } from "@/components/connections";
-import { TikTokConsent, TikTokPanel } from "@/components/tiktok-settings";
+import { TikTokConsent, TikTokPanel, VideoLength } from "@/components/tiktok-settings";
 import { ShortLinksToggle } from "@/components/short-links";
 import { UtmPanel, type UtmForm } from "@/components/utm-panel";
 import { LabelPicker, useLabels } from "@/components/labels";
@@ -203,6 +204,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [cover, setCover] = useState("");
   // The TikTok settings, and the creator info of the set's TikTok accounts (read live, keyed by what was asked).
   const [tiktok, setTikTok] = useState<TikTokSettings>(noTikTok);
+  const [videoRead, setVideoRead] = useState<{ url: string; seconds: number } | null>(null);
   const [creatorRead, setCreatorRead] = useState<{ key: string; value: TikTokCreator | Failure } | null>(null);
   const [creatorTry, setCreatorTry] = useState(0);
   // The picked set's queue, for Add to queue on a new post (keyed by the set it was read for).
@@ -855,6 +857,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   // stitch, and an interaction the creator turned off in TikTok stays off.
   const creator = creatorRead?.key === ttKey && ttKey ? creatorRead.value : null;
   const tt = creator && !isFailure(creator) ? creator : null;
+  const oneVideo = (list: string[]) => list.length === 1 && !/\.(jpe?g|png|gif|webp)([?#]|$)/i.test(list[0]!);
   const ttMedia = mediaFor("tiktok");
   const photosOnly = ttMedia.length > 0 && ttMedia.every((m) => /\.(jpe?g|png|gif|webp)([?#]|$)/i.test(m));
   const tiktokOut: TikTokSettings = {
@@ -866,6 +869,18 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     your_brand: tiktok.commercial_content && tiktok.your_brand,
     branded_content: tiktok.commercial_content && tiktok.branded_content,
   };
+  // The guidelines have the publish button disabled, with the reason on hover, while the account cannot post, the video is longer than the
+  // account may post, or the disclosure is on with neither box ticked. A draft may still be saved with a long video.
+  const ttVideo = selected.includes("tiktok") && oneVideo(ttMedia) ? ttMedia[0]! : null;
+  const ttLong = tt && ttVideo ? tiktokTooLong(videoRead?.url === ttVideo ? videoRead.seconds : null, tt.max_video_post_duration_sec) : null;
+  const ttStop = !selected.includes("tiktok") || !tt
+    ? null
+    : !tt.can_post
+      ? `${tt.reason ?? "TikTok does not let this account post right now."} Try again later.`
+      : checkTikTok(tiktokOut) === "tiktok_disclosure_incomplete"
+        ? "You need to indicate if your content promotes yourself, a third party, or both."
+        : ttLong;
+  const stopped = ttStop ? { title: ttStop, style: { cursor: "not-allowed" } } : {};
   // What stops a TikTok post from being saved: the account is not read or cannot post now, or TikTok's rules.
   function tiktokProblem(): ReactNode {
     if (creator === null) return "The TikTok account is still loading. Try again in a moment.";
@@ -878,7 +893,6 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   // plainly an image, and a ticked platform takes one. brain checks the file once it downloads it.
   const coverable = selected.filter((p) => limits[p].cover);
   const noCover = selected.filter((p) => !limits[p].cover);
-  const oneVideo = (list: string[]) => list.length === 1 && !/\.(jpe?g|png|gif|webp)([?#]|$)/i.test(list[0]!);
   // A platform with its own media gets the cover only if that media is one video.
   const covered = coverable.filter((p) => oneVideo(mediaFor(p)));
   const noVideo = coverable.filter((p) => !covered.includes(p));
@@ -927,7 +941,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     commentOver(p, commentText(p), shortLinks) ? [{ platform: p, inline: false, text: platformProblem(p, "first_comment_too_long"), ...place(p, commentCustomFor(p) !== undefined, `post-comment-${p}`, "post-comment") }] : [],
   );
   // TikTok's own blockers, once its account is read (tiktokProblem says the same on save).
-  const ttBad = !selected.includes("tiktok") || creator === null ? null : !tt ? "The TikTok account couldn't be read." : !tt.can_post ? `${tt.reason ?? "TikTok does not let this account post right now."} Try again later.` : checkTikTok(tiktokOut) && platformProblem("tiktok", checkTikTok(tiktokOut)!);
+  const ttBad = !selected.includes("tiktok") || creator === null ? null : !tt ? "The TikTok account couldn't be read." : !tt.can_post ? `${tt.reason ?? "TikTok does not let this account post right now."} Try again later.` : checkTikTok(tiktokOut) ? platformProblem("tiktok", checkTikTok(tiktokOut)!) : ttLong;
   const ttIssues: Issue[] = ttBad ? [{ platform: "tiktok", inline: false, text: ttBad, tab: tabbed ? "tiktok" : "all", field: "tiktok-privacy" }] : [];
   // Pinterest's own blockers: the title, the link, and a board when neither the pin nor its account names one.
   const pinWhere = { platform: "pinterest" as const, inline: false, tab: tabbed ? ("pinterest" as const) : ("all" as const) };
@@ -1796,6 +1810,12 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 ))}
               </ul>
             )}
+            {ttVideo && <VideoLength url={ttVideo} onRead={setVideoRead} />}
+            {ttLong && (
+              <p role="alert" className="waitlist-error text-sm">
+                {ttLong}
+              </p>
+            )}
             {selected.includes("tiktok") && <TikTokConsent settings={tiktokOut} />}
             <div className="flex flex-wrap items-center gap-2">
               {issues.length > 0 && (
@@ -1829,7 +1849,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 <button type="submit" name="mode" value="draft" className="btn btn-secondary" disabled={busy !== null || uploading > 0} aria-describedby={uploading > 0 ? "post-upload-note" : undefined}>
                   {busy === "draft" ? "Saving..." : "Save draft"}
                 </button>
-                <button type="submit" name="mode" value="publish" className="btn btn-primary" disabled={busy !== null || needsApproval || uploading > 0} aria-describedby={needsApproval ? "post-approval-note" : uploading > 0 ? "post-upload-note" : undefined}>
+                <button type="submit" name="mode" value="publish" className="btn btn-primary" {...stopped} disabled={busy !== null || needsApproval || ttStop !== null || uploading > 0} aria-describedby={needsApproval ? "post-approval-note" : uploading > 0 ? "post-upload-note" : undefined}>
                   <Icon name="send" className="size-4" />
                   {busy === "publish" ? "Publishing..." : "Publish now"}
                 </button>
@@ -1861,7 +1881,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 }}
                 aria-describedby="post-at-note"
               />
-              <button type="submit" name="mode" value="schedule" className="btn btn-secondary" disabled={busy !== null || uploading > 0} aria-describedby={uploading > 0 ? "post-upload-note" : undefined}>
+              <button type="submit" name="mode" value="schedule" className="btn btn-secondary" {...stopped} disabled={busy !== null || ttStop !== null || uploading > 0} aria-describedby={uploading > 0 ? "post-upload-note" : undefined}>
                 <Icon name="clock" className="size-4" />
                 {busy === "schedule" ? "Scheduling..." : "Schedule"}
               </button>
@@ -1869,7 +1889,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                 <>
                   {split ? (
                     <span className="inline-flex">
-                      <button type="submit" name="mode" value="queue" className="btn btn-secondary rounded-r-none" disabled={busy !== null || queueEmpty || uploading > 0} aria-describedby={uploading > 0 ? "post-queue-note post-upload-note" : "post-queue-note"}>
+                      <button type="submit" name="mode" value="queue" className="btn btn-secondary rounded-r-none" {...stopped} disabled={busy !== null || queueEmpty || ttStop !== null || uploading > 0} aria-describedby={uploading > 0 ? "post-queue-note post-upload-note" : "post-queue-note"}>
                         <span aria-hidden="true" className="dot" data-status={kindTone(slotKind)} />
                         {busy === "queue" ? "Adding..." : `Next ${slotKind} slot`}
                       </button>
@@ -1883,7 +1903,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                       </ActionMenu>
                     </span>
                   ) : (
-                    <button type="submit" name="mode" value="queue" className="btn btn-secondary" disabled={busy !== null || queueEmpty || uploading > 0} aria-describedby={uploading > 0 ? "post-queue-note post-upload-note" : "post-queue-note"}>
+                    <button type="submit" name="mode" value="queue" className="btn btn-secondary" {...stopped} disabled={busy !== null || queueEmpty || ttStop !== null || uploading > 0} aria-describedby={uploading > 0 ? "post-queue-note post-upload-note" : "post-queue-note"}>
                       <Icon name="lists" className="size-4" />
                       {busy === "queue" ? "Adding..." : "Add to queue"}
                     </button>

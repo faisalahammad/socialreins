@@ -21,6 +21,14 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+describe("the CSP and a post's video", () => {
+  it("lets a team's pages play the video a post links, and every other page only ours", async () => {
+    vi.stubGlobal("fetch", brain(false));
+    expect((await policy("/t/acme/posts/new"))["media-src"]).toBe("media-src 'self' https://api.example.com https:");
+    for (const path of ["/", "/pricing", "/login", "/l/someone"]) expect((await policy(path))["media-src"], path).toBe("media-src 'self' https://api.example.com");
+  });
+});
+
 describe("the CSP and Google Drive for media", () => {
   it("lets Google's Picker load on a team's pages when brain offers Drive, and only its script and frames", async () => {
     vi.stubGlobal("fetch", brain(true));

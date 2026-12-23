@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import type { Failure } from "@/lib/auth";
+import { mediaPreview } from "@/lib/media-preview";
 import { privacyName, type TikTokCreator, type TikTokSettings } from "@/lib/posts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { postMessages } from "@/components/posts";
@@ -29,6 +31,25 @@ export function TikTokConsent({ settings }: { settings: TikTokSettings }) {
       <External href={MUSIC}>Music Usage Confirmation</External>.
     </p>
   );
+}
+
+// Reads how long the post's video is, for TikTok's limit on the account. It shows nothing and loads the file's first bytes only; a file the
+// browser cannot read tells nothing.
+export function VideoLength({ url, onRead }: { url: string; onRead: (read: { url: string; seconds: number }) => void }) {
+  useEffect(() => {
+    const file = mediaPreview(url);
+    if (file?.kind !== "video") return;
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.onloadedmetadata = () => onRead({ url, seconds: video.duration });
+    video.src = file.src;
+    return () => {
+      video.onloadedmetadata = null;
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [url, onRead]);
+  return null;
 }
 
 // The controls TikTok asks for on a direct post: who can see it (no default), the interactions (all off), the

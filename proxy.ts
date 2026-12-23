@@ -38,7 +38,7 @@ const picker = {
 // 'strict-dynamic' lets the app add Google Analytics and Turnstile after consent without a nonce on those tags; Next.js puts the nonce on its own scripts from the request's CSP header.
 // One image policy for every page: a public page's pictures come from brain (/v1/public/image), never from the author's host.
 // `sentry` is the origin error reports go to, from the DSN in force at run time (lib/error-tracking-runtime.ts): none while error tracking is off.
-const csp = (api: string, ga: boolean, nonce: string, sentry: string | null, drive: boolean) =>
+const csp = (api: string, ga: boolean, nonce: string, sentry: string | null, drive: boolean, team: boolean) =>
   [
     "default-src 'self'",
     // Cloudflare Turnstile loads its script and runs its check in a frame (components/turnstile.tsx).
@@ -48,6 +48,8 @@ const csp = (api: string, ga: boolean, nonce: string, sentry: string | null, dri
     // The footer badges (components/featured-badges.tsx), then Bluesky, Facebook, Instagram, YouTube, X, Pinterest and TikTok avatars; safeAvatar in lib/connections.ts keeps to the same sources.
     // Brain serves what a post's author linked (a public page's picture, GET /v1/public/image), so the reader only ever loads it from us.
     `img-src 'self' data: ${api} https://twelve.tools https://startupfa.me https://img.turbo0.com https://shiporsleep.com https://launchstag.com https://nicklaunches.com https://auraplusplus.com https://api.useneedle.net https://submitforbacklinks.com https://found.joinvalley.co https://peerpush.com https://launchigniter.com https://huzzler.so https://www.opensourcealternatives.to https://cdn.bsky.app/img/ https://*.fbcdn.net https://*.cdninstagram.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://i.ytimg.com https://pbs.twimg.com https://i.pinimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com${ga ? ` ${gaHits}` : ""}`,
+    // Our own clips, and the composer's preview of a post's video: an upload from brain, or on a team's pages the https link the author gave.
+    `media-src 'self' ${api}${team ? " https:" : ""}`,
     "font-src 'self'",
     `connect-src 'self' ${api}${ga ? ` ${gaHits}` : ""}${sentry ? ` ${sentry}` : ""}${dev ? " ws:" : ""}`,
     "object-src 'none'",
@@ -72,8 +74,9 @@ export async function proxy(req: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const sentry = ingestOrigin(await runtimeBrowserDsn());
   // Only a team's pages hold the composer, so only they ask brain whether Drive is offered.
-  const drive = path.startsWith("/t/") && (await brainOffersDrive());
-  const policy = () => csp(new URL(brainUrl()).origin, gaId() !== null, nonce, sentry, drive);
+  const teamPage = path.startsWith("/t/");
+  const drive = teamPage && (await brainOffersDrive());
+  const policy = () => csp(new URL(brainUrl()).origin, gaId() !== null, nonce, sentry, drive, teamPage);
 
   // A self-hosted install (lib/edition.ts) has no marketing site: `/` is the sign-in page (which sends a signed-in visitor on to the app), the
   // pages that sell the hosted service are a 404, and its own robots.txt, sitemap.xml and llms.txt name only what it serves. Cloud skips all of it.

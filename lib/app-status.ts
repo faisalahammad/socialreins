@@ -160,15 +160,15 @@ export const appStatus: AppStatusEntry[] = [
     name: "TikTok",
     state: "none",
     summary:
-      "TikTok refused our Direct Post audit and we applied again on 2026-12-02. Until it passes, SocialReins can post only to an account set to private in TikTok, and every post stays private.",
+      "TikTok has not passed our Direct Post audit yet: its answer of 2026-12-23 asked for changes, and we are applying again. Until it passes, SocialReins can post only to an account set to private in TikTok, and every post stays private.",
     features: [
       { name: "Publishing", state: "limited", note: "Posts go out private only, to an account whose own privacy is set to private. Real users cannot yet sign in through our production app key." },
       { name: "Comments", state: "unavailable", note: "TikTok's posting API has no calls for comments." },
       { name: "Messages (DMs)", state: "unavailable", note: "TikTok gives apps no messages." },
       { name: "Analytics", state: "built", note: "Likes, comments, shares and views of a public video are built and tested against a mock. They need the Display API video.list scope after the audit." },
     ],
-    waitingFor: "TikTok's answer to the new Direct Post application sent on 2026-12-02. We expect it in 2 to 4 weeks.",
-    checked: "2026-12-21",
+    waitingFor: "TikTok's Direct Post audit. An answer takes 2 to 4 weeks from when we apply.",
+    checked: "2026-12-23",
   },
   {
     slug: "youtube",

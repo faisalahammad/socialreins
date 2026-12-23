@@ -1717,7 +1717,15 @@ test("TikTok settings: privacy is chosen, the disclosure and consent follow TikT
 
   // The disclosure needs one of its two boxes; Branded content adds the policy and cannot be private.
   await privacy.selectOption("SELF_ONLY");
+  const publish = page.getByRole("button", { name: "Publish now" });
+  await expect(publish).toBeEnabled();
   await page.getByRole("switch", { name: "Disclose post content" }).check();
+  // TikTok's guidelines: nothing can be published until one is ticked, and the button says why on hover.
+  for (const name of ["Publish now", "Schedule"]) {
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("title", "You need to indicate if your content promotes yourself, a third party, or both.");
+  }
   await expect(page.getByRole("alert").filter({ hasText: "You need to indicate if your content promotes yourself, a third party, or both." })).toBeVisible();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "You need to indicate" }).first()).toBeVisible();
@@ -1725,6 +1733,8 @@ test("TikTok settings: privacy is chosen, the disclosure and consent follow TikT
   await expect(page.getByLabel("Branded content")).toBeDisabled();
   await privacy.selectOption("PUBLIC_TO_EVERYONE");
   await page.getByLabel("Your brand").check();
+  await expect(publish).toBeEnabled();
+  await expect(publish).not.toHaveAttribute("title");
   await expect(page.getByText("labeled as 'Promotional content'")).toBeVisible();
   await page.getByLabel("Branded content").check();
   await expect(page.getByText("labeled as 'Paid partnership'")).toBeVisible();
@@ -1769,10 +1779,46 @@ test("TikTok settings: photos have no duet or stitch, and an account that cannot
   await expect(page.getByLabel(/^Duet/)).toHaveCount(0);
   await expect(page.getByLabel("Stitch")).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: "reached its limit of posts for the day. Try again later." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish now" })).toBeDisabled();
   await page.getByLabel("Who can view this photo").selectOption("SELF_ONLY");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "reached its limit of posts for the day. Try again later." }).last()).toBeVisible();
   expect(sent).toBe(false);
+});
+
+// The bytes are a WebM, which every test browser plays: a browser goes by what the server says a file is, not by its name.
+const clip = (page: Page) =>
+  page.route("https://example.com/clip.mp4", (route) => route.fulfill({ path: "public/demo/comments-inbox.webm", contentType: "video/webm" }));
+
+test("the preview plays the post's video, and a video longer than the TikTok account may post cannot be published", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright's WebKit does not play a file a test serves whole");
+  await clip(page);
+  await brain(page, { accounts: [tiktokAcc] });
+  await tiktokCreator(page, { ...creatorInfo, max_video_post_duration_sec: 1 });
+  await page.goto("/posts/new");
+  await page.getByLabel("Post", { exact: true }).fill("Clip");
+  await page.getByRole("button", { name: "Add image" }).click();
+  await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
+  const video = page.getByRole("region", { name: /^Preview/ }).locator("video");
+  await expect(video).toBeVisible();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration)).toBeGreaterThan(1);
+  await expect(page.getByRole("alert").filter({ hasText: /This video is .* long\. TikTok lets this account post videos up to 1 second\./ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish now" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+});
+
+test("a video the TikTok account may post can be published", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright's WebKit does not play a file a test serves whole");
+  await clip(page);
+  await brain(page, { accounts: [tiktokAcc] });
+  await tiktokCreator(page, creatorInfo);
+  await page.goto("/posts/new");
+  await page.getByRole("button", { name: "Add image" }).click();
+  await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
+  const video = page.getByRole("region", { name: /^Preview/ }).locator("video");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.duration)).toBeGreaterThan(1);
+  await expect(page.getByText(/This video is .* long/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Publish now" })).toBeEnabled();
 });
 
 test("TikTok settings: an account that cannot be read says so and can be tried again", async ({ page }) => {
