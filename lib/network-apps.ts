@@ -173,6 +173,7 @@ export const networkApps: NetworkApp[] = [
       "While the app is in development, only people you add as Threads testers can connect, and for them every permission works with no review.",
       "Anyone else can connect only after the app is published and Meta has approved each permission.",
       "threads_read_replies, threads_manage_mentions and threads_manage_insights (the Threads inbox and post analytics) are the ones to watch: until Meta approves them, only testers can use them. The app status page shows where our own Cloud app stands on them.",
+      "From March 22, 2027 Meta lets only public profiles of people 18 or older use the Threads API. Any other profile is disconnected that day and cannot connect.",
       "Threads gives apps no messages, no like, no repost and no follow, so none of those exist in SocialReins.",
     ],
     prepare: [

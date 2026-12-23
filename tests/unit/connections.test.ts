@@ -187,6 +187,7 @@ describe("provider state", () => {
     expect(text("?connected=threads")).toBe("Connected your Threads account.");
     expect(text("?connect_error=cancelled&provider=threads")).toBe("Threads connection was cancelled.");
     expect(text("?connect_error=threads_failed&provider=threads")).toMatch(/^Threads didn't let SocialReins connect/);
+    expect(text("?connect_error=threads_not_eligible&provider=threads")).toMatch(/only lets public profiles of people 18 or older/);
     expect(text("?connect_error=forbidden&provider=threads")).toMatch(/owners and admins/);
     expect(text("?connect_error=whatever&provider=threads")).toBe("Something went wrong connecting Threads. Try again.");
   });

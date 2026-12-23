@@ -99,7 +99,7 @@ export const appStatus: AppStatusEntry[] = [
     state: "partial",
     summary: "Meta approved publishing, reply threads and deleting posts on Threads. Reading replies and mentions, and post analytics, need permissions that are not approved yet.",
     features: [
-      { name: "Publishing", state: "works", note: "Text, photos, videos and reply threads, and taking a post down again." },
+      { name: "Publishing", state: "works", note: "Text, photos, videos and reply threads, and taking a post down again. From March 22, 2027 Meta allows only public profiles of people 18 or older." },
       {
         name: "Comments",
         state: "waiting",

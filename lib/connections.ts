@@ -211,6 +211,8 @@ export function connectResultText({ provider, error }: ConnectResult, name: stri
       return `That ${platform} sign-in expired or didn't start in this browser. Try again.`;
     case "cancelled":
       return `${platform} connection was cancelled.`;
+    case "threads_not_eligible":
+      return "Threads only lets public profiles of people 18 or older use apps like SocialReins. Make the profile public in Threads, then connect again.";
     case `${provider}_failed`:
       return `${platform} didn't let SocialReins connect the account. Try again in a moment.`;
     default:
