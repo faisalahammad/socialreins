@@ -97,6 +97,12 @@ jobs:
   e2e-engines:
     name: e2e-engines (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    # Playwright's own image, with the browsers and the 100 or more system packages WebKit needs. Installing those from the
+    # Ubuntu mirror took from 20 seconds to 6 minutes, and twice on 2026-12-23 it failed main and with it the deploy.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute@sha256:07fc423d482c7c7f6d901f2f0ed3b1c8d091210f10d413a4ea03d8d3a24ec8d7
+      # The user that owns the runner's files: Firefox does not start when its home belongs to somebody else.
+      options: --user 1001
     timeout-minutes: 22
     strategy:
       fail-fast: false
@@ -110,10 +116,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Room for the script's three tries of 4 minutes each: at 9 the third never ran.
-      - name: Install Playwright browsers
-        timeout-minutes: 14
-        run: .github/scripts/playwright-install.sh webkit firefox
+      # Does nothing while the image is of the version in package-lock.json. When npm moved ahead it fetches the newer
+      # browsers (no system packages): then move the image above to the same version.
+      - name: Browsers of the locked Playwright version
+        timeout-minutes: 5
+        run: npx playwright install webkit firefox
       - run: npm run test:e2e:engines -- --shard=${{ matrix.shard }}/4 --workers=4
         env:
           # Test counts for the four shards, weighted for the engine suite's measured runtimes.
