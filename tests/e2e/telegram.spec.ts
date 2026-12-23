@@ -336,7 +336,7 @@ test("with media, a Telegram text over a caption's 1,024 characters is said to g
   await body.fill("a".repeat(1024));
   await expect(note).toHaveCount(0);
   // A file type Telegram does not take is said before saving.
-  await page.getByLabel("Image 1 link").fill("https://example.com/moving.gif");
+  await page.getByLabel("Video 1 link").fill("https://example.com/moving.gif");
   await expect(page.getByRole("listitem").filter({ hasText: /^Telegram takes JPEG, PNG or WebP images or MP4 videos\.$/ })).toBeVisible();
 });
 

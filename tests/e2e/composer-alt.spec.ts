@@ -102,8 +102,11 @@ test("a video or a PDF link gets no alt text field", async ({ page }) => {
   await page.goto("/posts/new");
   await page.getByRole("button", { name: "Add image" }).click();
   await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
-  await expect(page.getByLabel("Image 1 link")).toHaveValue("https://example.com/clip.mp4");
-  await expect(page.getByRole("button", { name: "Add alt text for image 1" })).toHaveCount(0);
+  // The field says what the link is, and typing on does not lose the focus.
+  await expect(page.getByLabel("Video 1 link")).toHaveValue("https://example.com/clip.mp4");
+  await expect(page.getByLabel("Video 1 link")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Remove video 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Add alt text/ })).toHaveCount(0);
   await expect(page.getByText(warning)).toHaveCount(0);
 });
 

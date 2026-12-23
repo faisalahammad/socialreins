@@ -17,6 +17,7 @@ import {
   altOut,
   altPlatforms,
   isImageLink,
+  isVideoLink,
   keepsAlt,
   capAlt,
   charCount,
@@ -2233,7 +2234,7 @@ function ImageLinks({
               <div className="flex items-end gap-2">
                 <label className="grid flex-1 gap-1 text-sm font-bold">
                   <span>
-                    Image {i + 1} link<span className="sr-only">{of}</span>
+                    {isVideoLink(m) ? "Video" : "Image"} {i + 1} link<span className="sr-only">{of}</span>
                   </span>
                   <input
                     ref={(el) => {
@@ -2258,8 +2259,8 @@ function ImageLinks({
                   />
                 </label>
                 {/* An upload in the library is kept while it is there (brain's sweep checks the library). */}
-                <SaveToLibrary url={m} label={`Image ${i + 1}${of}`} onResult={(text, ok) => setSaved({ text, ok })} />
-                <button type="button" className="icon-btn mb-1" aria-label={`Remove image ${i + 1}${of}`} onClick={() => removeImage(i)}>
+                <SaveToLibrary url={m} label={`${isVideoLink(m) ? "Video" : "Image"} ${i + 1}${of}`} onResult={(text, ok) => setSaved({ text, ok })} />
+                <button type="button" className="icon-btn mb-1" aria-label={`Remove ${isVideoLink(m) ? "video" : "image"} ${i + 1}${of}`} onClick={() => removeImage(i)}>
                   <Icon name="close" className="size-4" />
                 </button>
               </div>

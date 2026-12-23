@@ -14,6 +14,7 @@ import {
   altMap,
   altOut,
   isImageLink,
+  isVideoLink,
   charCount,
   checkComment,
   checkCover,
@@ -860,6 +861,12 @@ describe("alt text", () => {
     expect(isImageLink("https://example.com/pic.GIF?x=1")).toBe(true);
     expect(isImageLink("https://example.com/clip.mp4")).toBe(false);
     expect(isImageLink("https://example.com/doc.pdf")).toBe(false);
+  });
+
+  it("knows a video by its extension only", () => {
+    expect(isVideoLink("https://example.com/clip.MP4?x=1")).toBe(true);
+    expect(isVideoLink("https://example.com/clip.mov")).toBe(true);
+    for (const url of ["", a, "https://drive.google.com/file/d/abc/view", "https://example.com/doc.pdf"]) expect(isVideoLink(url), url).toBe(false);
   });
 
   it("stays with a link only while the same link is typed on", () => {

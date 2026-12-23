@@ -71,6 +71,23 @@ test("a published post lists its short links with their clicks, and a post witho
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("a post's video shows as a still that links to the file, and as its name when it cannot be shown", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright's WebKit does not play a file a test serves whole");
+  const posts = await group(page);
+  await page.route("https://example.com/clip.mp4", (route) => route.fulfill({ path: "public/demo/comments-inbox.webm", contentType: "video/webm" }));
+  await page.route("https://example.com/gone.mp4", (route) => route.fulfill({ status: 404 }));
+  const withVideo = { ...posts[0]!, media: ["https://example.com/clip.mp4", "https://example.com/gone.mp4"], media_alt: [] };
+  await page.route(/\/v1\/posts\/(p-b|11)$/, (route) => route.fulfill({ json: withVideo }));
+  await page.route(/\/v1\/posts\?group_id=g1$/, (route) => route.fulfill({ json: [withVideo] }));
+  await page.goto("/posts/11");
+  const shown = page.getByRole("link", { name: "Open clip.mp4 in a new tab" });
+  await expect(shown).toHaveAttribute("href", "https://example.com/clip.mp4");
+  await expect.poll(() => shown.locator("video").evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+  const gone = page.getByRole("link", { name: "Open gone.mp4 in a new tab" });
+  await expect(gone).toContainText("Video or file");
+  await expect(gone.locator("video")).toHaveCount(0);
+});
+
 test("a post made for two networks is one post: status, author, tabs, a failure with what to do, media with alt text and a timeline", async ({ page }) => {
   await group(page);
   await page.goto("/posts/11");

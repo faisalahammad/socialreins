@@ -26,7 +26,7 @@ function Media({ url, alt, alone }: { url: string; alt: string; alone: boolean }
   const shown = broken ? null : mediaPreview(url);
   const size = alone ? "max-h-[28rem] w-full object-contain" : "size-full object-cover";
   if (shown?.kind === "video")
-    return <video src={shown.src} controls playsInline preload="metadata" aria-label={alt || `Video ${fileName(url)}`} onError={() => setBroken(true)} className={`${size} bg-ink`} />;
+    return <video src={shown.src} controls playsInline preload="metadata" aria-label={alt || `Video ${fileName(url)}`} onError={() => setBroken(true)} className={`${size} bg-black`} />;
   if (shown)
     // eslint-disable-next-line @next/next/no-img-element -- fetched by brain, never from the author's host
     return <img src={shown.src} alt={alt} referrerPolicy="no-referrer" onError={() => setBroken(true)} className={size} />;
@@ -101,7 +101,7 @@ function PreviewPost({ body, media, alt = [], platform, account, inline }: { bod
                   <Media key={m} url={m} alt={alt[i]?.trim() ?? ""} alone={media.length === 1} />
                   {alt[i]?.trim() && (
                     <span className="flex max-w-full items-start gap-1 p-2 text-left" data-preview-alt>
-                      <span className="rounded bg-ink/70 px-1 text-[0.65rem] font-bold text-white">ALT</span>
+                      <span className="rounded bg-ink/70 px-1 text-[0.65rem] font-bold text-paper">ALT</span>
                       <span className="line-clamp-3 break-words">{alt[i]}</span>
                     </span>
                   )}

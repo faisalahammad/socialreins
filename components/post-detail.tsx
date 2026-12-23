@@ -17,6 +17,7 @@ import { address } from "@/lib/ref";
 import { hasStats } from "@/lib/analytics";
 import { PostLabels } from "@/components/labels";
 import { atHandle, type Connection } from "@/lib/connections";
+import { mediaPreview } from "@/lib/media-preview";
 import { canRetry, charCount, charLimit, failureAdvice, isImageLink, limits, listPostEvents, overallName, overallStatus, postRef, privacyName, proxiedImage, timeline, trialReelName, youtubePrivacyName, youtubeText, type Overall, type Post, type PostEvent, type PostEventPage, type Target, type TakedownResult, type ThreadPart } from "@/lib/posts";
 
 const names = (list: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(list.map(platformName));
@@ -657,11 +658,19 @@ function Gallery({ title, media, alt }: { title: string; media: string[]; alt: s
 function Tile({ url, alt }: { url: string; alt: string }) {
   const [broken, setBroken] = useState(false);
   const image = isImageLink(url);
+  const shown = mediaPreview(url);
+  const video = !broken && shown?.kind === "video" ? shown.src : null;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="group relative grid aspect-square place-items-center overflow-hidden rounded-lg bg-ink/[0.06] text-center text-xs text-ink-soft" aria-label={`Open ${fileName(url)} in a new tab`}>
       {image && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element -- links of any host; the CSP allows https images on team pages
         <img src={proxiedImage(url)} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="size-full object-cover" />
+      ) : video ? (
+        // A still, as a picture has: the link opens the file. Safari paints no frame of an unplayed video without a start time.
+        <>
+          <video src={`${video}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" onError={() => setBroken(true)} className="size-full bg-black object-cover" />
+          <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 font-bold text-white">Video</span>
+        </>
       ) : (
         <span className="grid justify-items-center gap-1 p-2">
           <Icon name={image ? "image" : "monitor"} className="size-6" />

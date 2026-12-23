@@ -408,6 +408,11 @@ export const isImageLink = (url: string) => {
   const t = linkType(url);
   return t === null || [JPEG, PNG, GIF, WEBP].includes(t);
 };
+// Whether a link's extension says it is a video.
+export const isVideoLink = (url: string) => {
+  const t = linkType(url);
+  return t === MP4 || t === MOV;
+};
 // What a link's extension says its file is; null when it says nothing (a Drive link, no extension).
 export function linkType(url: string): string | null {
   const ext = /\.([a-z0-9]+)(?:[?#]|$)/i.exec(url.split(/[?#]/)[0] ?? "")?.[1]?.toLowerCase();
