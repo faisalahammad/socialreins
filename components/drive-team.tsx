@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import type { Failure } from "@/lib/auth";
 import { useSession } from "@/components/app-shell";
 import { disconnectDrive, DRIVE_TICK, DRIVE_WARNING, driveConnectUrl, driveLanding, driveMessages, forgetDriveStatus, getDriveStatus, setDriveEnabled, type DriveLanding, type DriveStatus } from "@/lib/drive";
+import { isSelfHostedPage } from "@/lib/edition-client";
 import { manages } from "@/lib/teams";
 import { ConfirmDialog } from "@/components/dialog";
 import { managersOnly, TabIntro } from "@/components/team-tabs";
@@ -55,8 +56,12 @@ function DrivePanel() {
       )}
       {!status.offered ? (
         <section className={card} aria-labelledby="drive-off">
-          <h2 id="drive-off" className="text-base font-semibold">Not set up on this server</h2>
-          <p className="hint">Google Drive for media is optional, and this server has not set it up yet. Whoever runs the server can do it under Admin, Social apps, Google.</p>
+          <h2 id="drive-off" className="text-base font-semibold">{isSelfHostedPage() ? "Not set up on this server" : "Coming soon"}</h2>
+          <p className="hint">
+            {isSelfHostedPage()
+              ? "Google Drive for media is optional, and this server has not set it up yet. Whoever runs the server can do it under Admin, Social apps, Google."
+              : "Google Drive is not open on SocialReins Cloud yet. Until then, upload the file or paste a link to it."}
+          </p>
         </section>
       ) : (
         <>

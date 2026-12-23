@@ -106,7 +106,7 @@ test("lists accounts and the provider grid", { tag: "@cross-browser" }, async ({
   for (const name of ["Facebook", "Instagram"]) {
     await expect(dialog.getByRole("link", { name })).toHaveAttribute("href", "http://localhost:8080/connections/meta/redirect?team=acme22");
   }
-  await expect(dialog.getByRole("listitem").filter({ hasText: "YouTube" })).toContainText("Not set up");
+  await expect(dialog.getByRole("listitem").filter({ hasText: "YouTube" })).toContainText("Coming soon");
   await expect(dialog.getByRole("link", { name: "YouTube" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Bluesky" }).click();
   const link = page.getByRole("link", { name: "make one in Bluesky" });
@@ -152,21 +152,17 @@ test("a member who is not a site admin never sees the setup banner", async ({ pa
   expect(asked).toBe(0);
 });
 
-test("a network this server has no app for tells a member to ask the administrator", async ({ page }) => {
+test("a network Cloud has no app for is shown as coming soon, with nobody to ask", async ({ page }) => {
   await signedIn(page, "owner");
   await page.goto("/connections");
   await openAdd(page);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("listitem").filter({ hasText: "LinkedIn" })).toContainText("Not set up");
+  await expect(dialog.getByRole("listitem").filter({ hasText: "LinkedIn" })).toContainText("Coming soon");
   await expect(dialog.getByRole("link", { name: /LinkedIn/ })).toHaveCount(0);
-  await expect(dialog.getByTestId("not-set-up")).toHaveText(
-    "A network marked Not set up needs an app first. Ask the administrator of this server to set it up (Admin console, Social apps).",
-  );
+  await expect(dialog.getByTestId("not-set-up")).toHaveCount(0);
   await expect(dialog.getByRole("link", { name: "Social apps" })).toHaveCount(0);
   await page.goto("/connections?connect_error=not_configured&provider=x");
-  await expect(page.getByRole("alert").filter({ hasText: "isn't set up" })).toHaveText(
-    "X isn't set up on this server yet. Ask the administrator of this server to set up X (Admin console, Social apps).",
-  );
+  await expect(page.getByRole("alert").filter({ hasText: "isn't available" })).toHaveText("X isn't available on SocialReins Cloud yet.");
   await expect(page.getByRole("link", { name: "Open Social apps" })).toHaveCount(0);
 });
 

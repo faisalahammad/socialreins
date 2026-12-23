@@ -110,7 +110,7 @@ test("sign up explains a Google account with no account yet, and starts Google w
 test("sign up shows a Google sign-up brain put on the waitlist as a status, then drops the param", async ({ page }) => {
   await page.goto("/signup?waitlisted=1&next=%2Fposts");
   const note = page.getByRole("status").filter({ hasText: "You're on the waitlist." });
-  await expect(note).toHaveText("You're on the waitlist. Sign-ups are closed for now, and whoever runs this server can invite you.");
+  await expect(note).toHaveText("You're on the waitlist. We'll email you when your invite is ready.");
   await expect(page).toHaveURL("/signup?next=%2Fposts");
   await expect(note).toBeVisible();
   await expect(page.locator(".waitlist-error")).toHaveCount(0);
@@ -120,7 +120,7 @@ test("login explains Google and closed sign-up errors", { tag: "@cross-browser" 
   await page.goto("/login?error=google_failed");
   await expect(page.getByRole("alert").filter({ hasText: "Google sign-in didn't finish" })).toBeVisible();
   await page.goto("/login?error=registration_disabled");
-  await expect(page.getByRole("alert").filter({ hasText: "New accounts are closed on this server" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "SocialReins Cloud is by invitation for now" })).toBeVisible();
 });
 
 test("only sign up shows the terms, and neither page has a password field", { tag: "@cross-browser" }, async ({ page }) => {
@@ -156,35 +156,35 @@ test("Continue with Google appears after one retry when the first providers call
   expect(calls).toBe(2);
 });
 
-test("sign up says plainly when sign-up is closed and points to the waitlist, and says nothing when it is open", async ({ page }) => {
+test("sign up says plainly when sign-up is by invitation and points to the waitlist, and says nothing when it is open", async ({ page }) => {
   await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "closed" } }));
   await page.goto("/signup");
-  const note = page.getByRole("status").filter({ hasText: "Sign-up is closed for now." });
+  const note = page.getByRole("status").filter({ hasText: "SocialReins Cloud is by invitation for now." });
   await expect(note).toBeVisible();
-  await expect(note.getByRole("link", { name: "join the waitlist" })).toHaveAttribute("href", "/#waitlist");
-  // True on a self-hosted server too: it promises no email from the hosted service.
-  await expect(note).toContainText("whoever runs this server can invite you");
-  await expect(note).not.toContainText("we'll email you");
+  await expect(note.getByRole("link", { name: "Join the waitlist" })).toHaveAttribute("href", "/#waitlist");
+  // Cloud speaks as the service: nobody signing up there has a server to ask about.
+  await expect(note).toContainText("we'll email you");
+  await expect(note).not.toContainText("whoever runs this server");
   // Invited and approved emails still sign up, so the ways in stay.
   await expect(page.getByRole("link", { name: "Sign up with Email" })).toBeVisible();
 
   await page.unrouteAll();
   await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "domains" } }));
   await page.reload();
-  await expect(page.getByRole("status").filter({ hasText: "open only to some workplaces" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "SocialReins Cloud is by invitation for now." })).toBeVisible();
 
   await page.unrouteAll();
   await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "open" } }));
   await page.reload();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
-  await expect(page.getByText("join the waitlist")).toHaveCount(0);
+  await expect(page.getByText("Join the waitlist")).toHaveCount(0);
 
   // The login page never says it.
   await page.unrouteAll();
   await page.route("**/auth/providers", (route) => route.fulfill({ json: { google: true, signup: "closed" } }));
   await page.goto("/login");
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
-  await expect(page.getByText("Sign-up is closed")).toHaveCount(0);
+  await expect(page.getByText("by invitation for now")).toHaveCount(0);
 });
 
 test("a server whose mail only goes to its log says so on the sign-in page", async ({ page }) => {

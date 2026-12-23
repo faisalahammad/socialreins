@@ -277,7 +277,7 @@ test("on a phone the posts list fits the screen", async ({ page }) => {
 test("a team without Bluesky sees a note linking to connections", async ({ page }) => {
   await brain(page, { accounts: [] });
   await page.goto("/posts/new");
-  const note = page.getByText("No Bluesky, Threads, LinkedIn, X, TikTok, YouTube, Pinterest, Telegram, Facebook or Instagram account is connected to this team yet");
+  const note = page.getByText("No social account is connected to this team yet");
   await expect(note).toBeVisible();
   await expect(page.getByRole("link", { name: "Connect an account" })).toHaveAttribute("href", "/t/acme22/connections");
 });

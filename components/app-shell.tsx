@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { TeamCode, TeamLink as Link, usePagePath } from "@/components/team-link";
 import { usePathname, useRouter } from "next/navigation";
 import { getMe, getTabTeam, setTabTeam, termsGate, type Failure, type MeResult, type Team, type User } from "@/lib/auth";
+import { takeInvitation } from "@/lib/pending-invite";
 import { loadBilling, type Billing } from "@/lib/billing";
 import { tabAt, teamMenus, visibleTabs, type TeamMenuId } from "@/lib/team-menus";
 import { isTeamSegment, MY_TEAM, splitTeamPath, teamPath, teamSegment } from "@/lib/team-path";
@@ -233,6 +234,9 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
       if (gate) return router.replace(gate);
       // brain refuses admin calls from anyone else; this only spares them a page of errors.
       if (admin && !r.user.is_admin) return router.replace(teamPath(MY_TEAM, "/home"));
+      // Where every sign-in ends: whoever came from a team invitation goes back to it.
+      const invitation = urlTeam === MY_TEAM && splitTeamPath(location.pathname)[1] === "/home" ? takeInvitation() : null;
+      if (invitation) return router.replace(invitation);
       const team = r.user.current_team;
       setTabTeam(team.code);
       setMe(r);

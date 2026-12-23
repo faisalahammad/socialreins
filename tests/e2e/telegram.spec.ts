@@ -221,7 +221,7 @@ test("Telegram is not offered when brain does not list it", async ({ page }) => 
   const dialog = page.getByRole("dialog", { name: "Add account" });
   await expect(dialog.getByRole("button", { name: "Bluesky" })).toBeVisible();
   // Another network without an app on this server is still listed, as not set up. Telegram is not listed at all.
-  await expect(dialog.getByRole("listitem").filter({ hasText: "Pinterest" })).toContainText("Not set up");
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Pinterest" })).toContainText("Coming soon");
   await expect(dialog.getByText("Telegram")).toHaveCount(0);
 });
 

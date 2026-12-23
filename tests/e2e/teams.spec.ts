@@ -293,9 +293,24 @@ test("invitation preview asks a signed-out visitor to sign in and come back", as
   await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/invitations/tok");
   await expect(page.getByText("Olive invited me@example.com to join Acme as admin.")).toBeVisible();
-  await expect(page.getByText(/open this invitation link again/)).toBeVisible();
+  await expect(page.getByText("as me@example.com in this browser, and you come back here to join.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Log in", exact: true })).toHaveAttribute("href", "/login");
   await expect(page.getByRole("button", { name: /Join/ })).toHaveCount(0);
+});
+
+test("signing in after opening an invitation goes back to it, once", { tag: "@cross-browser" }, async ({ page }) => {
+  await page.route("**/v1/invitations/tok", (route) => route.fulfill({ json: preview }));
+  await page.route("**/auth/me", (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
+  await page.goto("/invitations/tok");
+  await expect(page.getByRole("link", { name: "sign up", exact: true })).toHaveAttribute("href", "/signup");
+  // Every way in ends on the current team's home.
+  await page.unroute("**/auth/me");
+  await signedIn(page, "owner");
+  await page.goto("/t/_/home");
+  await expect(page).toHaveURL("/invitations/tok");
+  await expect(page.getByRole("button", { name: "Join Acme" })).toBeVisible();
+  await page.goto("/t/_/home");
+  await expect(page).toHaveURL("/t/acme22/home");
 });
 
 test("an invitation to a team with no free seat says so, with no link to the team's billing", async ({ page }) => {

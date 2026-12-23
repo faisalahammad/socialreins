@@ -329,7 +329,7 @@ test("the home page lists the seven feature groups and links each to its page", 
   await expect(section.getByText("Live on Bluesky")).toHaveCount(2);
   // The old undersold claims are gone: approvals and analytics exist, and nothing is promised beyond them.
   await expect(section).toContainText("approval step");
-  await expect(section).toContainText("shares on Bluesky and Facebook, and views on YouTube");
+  await expect(section).toContainText("shares on Bluesky, Facebook and Mastodon, and views on YouTube");
   await expect(page.getByRole("main")).not.toContainText(/AI writer|WhatsApp|mobile app/i);
 });
 
@@ -347,7 +347,7 @@ test("the features page groups every feature and marks what is in testing", asyn
     await expect(page.getByRole("region", { name, exact: true })).toContainText("Live on Bluesky, Facebook Pages and Instagram. X is in testing");
   }
   const measure = page.getByRole("region", { name: "Measure", exact: true });
-  await expect(measure).toContainText("Bluesky, Facebook, Instagram and YouTube");
+  await expect(measure).toContainText("Bluesky, Facebook, Instagram, Mastodon and YouTube");
   await expect(measure).toContainText("no reach, audience or follower reports yet");
   await expect(page.getByRole("region", { name: "Plan and schedule" })).toContainText("Not for TikTok, YouTube or Pinterest");
   await expect(page.getByRole("region", { name: "Publish" })).toContainText("Writing help");

@@ -1290,7 +1290,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
           : commentCapable(accountList).length > 0 && commentCapable(inSet(accountList, setId)).length === 0
             ? "No account in this set has comments to read. Pick another set at the top, or add accounts to this set on the Sets page."
             : commentCapable(accountList).length === 0
-            ? "None of your accounts has comments to read yet. Connect Bluesky, Facebook, Instagram, Threads, X or YouTube under Accounts."
+            ? "None of your accounts has comments to read yet. Connect Bluesky, Facebook, Instagram, Mastodon, Threads, X or YouTube under Accounts."
             : "No comments yet. New comments and mentions show up here within a minute.";
   // What a comment is on: the text of our post, else the caption brain read from the network, or
   // the video's title on YouTube.
@@ -1905,8 +1905,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <strong className="block">No accounts connected</strong>
                 <span className="text-ink-soft">
                   {comments
-                    ? "Connect a Bluesky, Facebook, Instagram, Threads, X or YouTube account and the comments and mentions on it land here. LinkedIn comments need LinkedIn's approval."
-                    : "Connect a Bluesky, Facebook, Instagram or X account and its DMs land here. Comments and mentions are on the Comments page."}
+                    ? "Connect a Bluesky, Facebook, Instagram, Mastodon, Threads, X or YouTube account and the comments and mentions on it land here. LinkedIn comments need LinkedIn's approval."
+                    : "Connect a Bluesky, Facebook, Instagram, Mastodon or X account and its DMs land here. Comments and mentions are on the Comments page."}
                 </span>
               </p>
               <Link href="/connections" className="btn btn-primary justify-self-start">

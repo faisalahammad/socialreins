@@ -47,6 +47,7 @@ import {
 } from "@/lib/connections";
 import { SocialAppsLink } from "@/components/social-apps-link";
 import { joinSet, listSets, setAccountSets, setNames, type SocialSet } from "@/lib/sets";
+import { isSelfHostedPage } from "@/lib/edition-client";
 import { manages } from "@/lib/teams";
 import { PlatformIcon, platformName, platformOf, platforms } from "@/components/platform-icons";
 import { getPinterestBoards, setDefaultBoard, type PinterestBoard } from "@/lib/posts";
@@ -1122,7 +1123,7 @@ function AddAccount({
                     <span className={`${tile} border-dashed text-ink-soft`}>
                       <span className="opacity-60">{icon}</span>
                       {p.name}
-                      <span className="ml-auto text-xs font-normal">{stateText[state]}</span>
+                      <span className="ml-auto text-xs font-normal">{isSelfHostedPage() ? stateText[state] : stateText.coming_soon}</span>
                     </span>
                   ) : formProviders.has(p.id) ? (
                     <button
@@ -1150,7 +1151,7 @@ function AddAccount({
               );
             })}
           </ul>
-          {missing && (
+          {missing && (isAdmin || isSelfHostedPage()) && (
             <p className="hint" data-testid="not-set-up">
               {isAdmin ? (
                 <>

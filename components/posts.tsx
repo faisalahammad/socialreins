@@ -298,7 +298,7 @@ export function AccountNote() {
       </span>
       <p className="min-w-0 flex-1 basis-60">
         <strong className="block">Connect an account first</strong>
-        <span className="text-ink-soft">No Bluesky, Threads, LinkedIn, X, TikTok, YouTube, Pinterest, Telegram, Facebook or Instagram account is connected to this team yet, so posts have nowhere to go.</span>
+        <span className="text-ink-soft">No social account is connected to this team yet, so posts have nowhere to go.</span>
       </p>
       <Link href="/connections" className="btn btn-primary">
         Connect an account

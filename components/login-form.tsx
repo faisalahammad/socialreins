@@ -13,10 +13,13 @@ const unreachable = "Sign-in couldn't be reached. Try again in a moment.";
 // Values brain puts in /login?error= when an emailed link or Google sign-in cannot be used.
 const linkErrors: Record<string, string> = {
   invalid_link: "That sign-in link has expired or was already used. Ask for a new one below.",
-  registration_disabled: "New accounts are closed on this server, so you can't create one here.",
   google_failed: "Google sign-in didn't finish. Try again, or use an email link instead.",
   no_account: "There's no account for that Google sign-in yet. Sign up below to create one.",
 };
+// Cloud speaks as the service itself; a self-hosted install has its own operator to ask.
+const closedText = () =>
+  isSelfHostedPage() ? "New accounts are closed on this server, so you can't create one here." : "SocialReins Cloud is by invitation for now, and this email has no invite yet.";
+const linkErrorText = (code: string) => (code === "registration_disabled" ? closedText() : Object.hasOwn(linkErrors, code) ? linkErrors[code] : unknownLinkError);
 const unknownLinkError = "That sign-in didn't work. Try again, or ask for an email link below.";
 
 const passkeyFailures: Partial<Record<Failure | "cancelled", string>> = {
@@ -44,7 +47,10 @@ function GoogleMark() {
   );
 }
 
-const waitlistedNote = "You're on the waitlist. Sign-ups are closed for now, and whoever runs this server can invite you.";
+const waitlistedNote = () =>
+  isSelfHostedPage()
+    ? "You're on the waitlist. Sign-ups are closed for now, and whoever runs this server can invite you."
+    : "You're on the waitlist. We'll email you when your invite is ready.";
 
 // Reads ?error= and brain's ?waitlisted=1 (a Google sign-up it put on the waitlist) on the client;
 // the page shows <LoginForm linkError={null} /> as its server-rendered fallback.
@@ -123,22 +129,24 @@ export function LoginForm({
     <div className="grid gap-6">
       {waitlisted && !tried && (
         <p role="status" className="waitlist-done">
-          {waitlistedNote}
+          {waitlistedNote()}
         </p>
       )}
       {!login && !waitlisted && (signup === "closed" || signup === "domains") && (
         // Invited and approved waitlist emails pass in every mode, so the form stays for them.
         <p role="status" className="waitlist-done">
-          {signup === "closed" ? "Sign-up is closed for now." : "Sign-up is open only to some workplaces for now."} Invited, or approved from the
-          waitlist? Sign up below with that email. Everyone else,{" "}
           {isSelfHostedPage() ? (
-            "ask whoever runs this server to invite you."
+            <>
+              {signup === "closed" ? "Sign-up is closed for now." : "Sign-up is open only to some workplaces for now."} Invited, or approved from the
+              waitlist? Sign up below with that email. Everyone else, ask whoever runs this server to invite you.
+            </>
           ) : (
             <>
+              SocialReins Cloud is by invitation for now. Got an invite? Sign up with that email. No invite yet?{" "}
               <Link href="/#waitlist" className="font-bold underline decoration-signal decoration-2 underline-offset-4">
-                join the waitlist
+                Join the waitlist
               </Link>{" "}
-              and whoever runs this server can invite you.
+              and we&apos;ll email you.
             </>
           )}
         </p>
@@ -151,7 +159,7 @@ export function LoginForm({
       )}
       {linkError !== null && !tried && (
         <p role="alert" className="waitlist-error">
-          {Object.hasOwn(linkErrors, linkError) ? linkErrors[linkError] : unknownLinkError}
+          {linkErrorText(linkError)}
         </p>
       )}
       <div className="grid gap-3">

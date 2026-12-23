@@ -875,8 +875,8 @@ export function PostingCadence() {
 
       <h2>Measure the few numbers that exist</h2>
       <p>
-        SocialReins reads likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on
-        Bluesky, Facebook and Threads, and views on YouTube and Threads. Threads post analytics is built and waits
+        SocialReins reads likes and comments on Bluesky, Facebook, Instagram, Mastodon, Threads and YouTube, shares on
+        Bluesky, Facebook, Mastodon and Threads, and views on YouTube and Threads. Threads post analytics is built and waits
         for Meta&apos;s approval of its insights permission. It does not read reach, audience or follower reports yet,
         so a cadence review should not pretend to have them. Look at the posts that started a conversation, the ones that got shared, and
         the ones nobody answered. Then drop the format that never earns a reply.
@@ -1025,8 +1025,8 @@ export function SlashingTime() {
 
       <h2>What the app cannot show you</h2>
       <p>
-        Post analytics reads likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on
-        Bluesky, Facebook and Threads, and views on YouTube and Threads. Threads analytics is built and waits for
+        Post analytics reads likes and comments on Bluesky, Facebook, Instagram, Mastodon, Threads and YouTube, shares on
+        Bluesky, Facebook, Mastodon and Threads, and views on YouTube and Threads. Threads analytics is built and waits for
         Meta&apos;s approval of its insights permission. There are no reach, audience or follower reports. A plan to save time therefore
         cannot be justified with reach numbers inside the app. Use the replies, the comments and the posts that started
         a conversation, and keep a separate record if reach matters to your team.

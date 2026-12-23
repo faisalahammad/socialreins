@@ -146,13 +146,13 @@ describe("the sign-in page a self-hosted install's front door leads to", () => {
     document.documentElement.dataset.edition = "self-hosted";
     render(<LoginFormWithError mode="signup" />);
     await screen.findByText(/Sign-up is closed for now/);
-    expect(screen.queryByRole("link", { name: "join the waitlist" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Join the waitlist" })).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("ask whoever runs this server to invite you");
   });
 
   it("keeps the waitlist link on Cloud", async () => {
     auth.getProviders.mockResolvedValue(providers("closed"));
     render(<LoginFormWithError mode="signup" />);
-    expect((await screen.findByRole("link", { name: "join the waitlist" })).getAttribute("href")).toBe("/#waitlist");
+    expect((await screen.findByRole("link", { name: "Join the waitlist" })).getAttribute("href")).toBe("/#waitlist");
   });
 });

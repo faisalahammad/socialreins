@@ -153,7 +153,7 @@ describe("provider state", () => {
     expect(text("?connect_error=missing_scopes&provider=x")).toBe(
       "Tick every permission when X asks, they are all needed to post, upload media and delete posts.",
     );
-    expect(text("?connect_error=not_configured&provider=x")).toBe("X isn't set up on this server yet. Ask the administrator of this server to set up X (Admin console, Social apps).");
+    expect(text("?connect_error=not_configured&provider=x")).toBe("X isn't available on SocialReins Cloud yet.");
   });
 
   it("explains how a YouTube connect went", () => {
@@ -305,10 +305,11 @@ describe("a network this server has no app for", () => {
     expect(text).toBe(notSetUpText("X", true));
   });
 
-  it("tells anyone else whom to ask", () => {
+  it("tells anyone else it is not open yet on Cloud, and whom to ask on a self-hosted server", () => {
     const text = connectResultText(back, "X");
-    expect(text).toBe("X isn't set up on this server yet. Ask the administrator of this server to set up X (Admin console, Social apps).");
+    expect(text).toBe("X isn't available on SocialReins Cloud yet.");
     expect(text).toBe(notSetUpText("X", false));
+    expect(notSetUpText("X", false, true)).toBe("X isn't set up on this server yet. Ask the administrator of this server to set up X (Admin console, Social apps).");
     expect(text).not.toContain("\u2014");
   });
 });

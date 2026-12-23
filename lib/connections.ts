@@ -1,4 +1,5 @@
 import { api, getTabTeam, type Failure } from "@/lib/auth";
+import { isSelfHostedPage } from "@/lib/edition-client";
 import { apiUrl } from "@/lib/waitlist";
 
 export type XPlan = "free" | "paid";
@@ -221,8 +222,10 @@ export function connectResultText({ provider, error }: ConnectResult, name: stri
 }
 
 // What to say about a network this server has no app for: connecting needs an app made at that network, with its credentials
-// pasted in the admin console (Social apps). A site admin can do it; anyone else is told whom to ask.
-export function notSetUpText(platform: string, admin: boolean): string {
+// pasted in the admin console (Social apps). A site admin can do it; anyone else is told whom to ask. On Cloud there is nobody to ask:
+// the network is simply not open yet.
+export function notSetUpText(platform: string, admin: boolean, selfHosted: boolean = isSelfHostedPage()): string {
+  if (!admin && !selfHosted) return `${platform} isn't available on SocialReins Cloud yet.`;
   return admin
     ? `${platform} isn't set up on this server yet. Create an app on ${platform} and paste its credentials under Social apps.`
     : `${platform} isn't set up on this server yet. Ask the administrator of this server to set up ${platform} (Admin console, Social apps).`;

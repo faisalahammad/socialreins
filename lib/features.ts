@@ -301,11 +301,11 @@ export const groups: Group[] = [
   {
     id: "measure",
     name: "Measure",
-    summary: "For each post: likes and comments on Bluesky, Facebook, Instagram and YouTube, shares on Bluesky and Facebook, and views on YouTube. Threads analytics is built and waits for Meta's approval.",
-    pill: "On 4 networks",
-    note: "On Bluesky, Facebook, Instagram and YouTube. Threads waits for Meta's approval; the other networks do not have analytics yet.",
+    summary: "For each post: likes and comments on Bluesky, Facebook, Instagram, Mastodon and YouTube, shares on Bluesky, Facebook and Mastodon, and views on YouTube. Threads analytics is built and waits for Meta's approval.",
+    pill: "On 5 networks",
+    note: "On Bluesky, Facebook, Instagram, Mastodon and YouTube. Threads waits for Meta's approval; the other networks do not have analytics yet.",
     items: [
-      { name: "Post analytics", text: "For each post: likes and comments on Bluesky, Facebook, Instagram, Threads and YouTube, shares on Bluesky, Facebook and Threads, and views on YouTube and Threads. Threads analytics is built and waits for Meta's approval of its insights permission." },
+      { name: "Post analytics", text: "For each post: likes and comments on Bluesky, Facebook, Instagram, Mastodon, Threads and YouTube, shares on Bluesky, Facebook, Mastodon and Threads, and views on YouTube and Threads. Threads analytics is built and waits for Meta's approval of its insights permission." },
       { name: "Not yet", text: "There are no reach, audience or follower reports yet." },
     ],
   },

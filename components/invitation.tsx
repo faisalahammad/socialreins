@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { getMe, type Failure, type MeResult, type Team } from "@/lib/auth";
+import { forgetInvitation, rememberInvitation } from "@/lib/pending-invite";
 import { acceptInvitation, previewInvitation, type InvitationPreview } from "@/lib/teams";
 import { isFailure, linkButton, problemText, roleName, Status, useAction } from "@/components/team-ui";
 
@@ -18,7 +19,12 @@ export function InvitationView({ token }: { token: string }) {
 
   useEffect(() => {
     previewInvitation(token).then(setPreview);
-    getMe().then(setMe);
+    getMe().then((r) => {
+      // Signed out: signing in brings the reader back here (components/app-shell.tsx). Signed in: they are here already.
+      if (r === "signed_out") rememberInvitation(token);
+      else if (typeof r === "object") forgetInvitation();
+      setMe(r);
+    });
   }, [token]);
 
   if (preview === null || me === null) return <p className="text-ink-soft">Loading the invitation...</p>;
@@ -48,14 +54,14 @@ export function InvitationView({ token }: { token: string }) {
       </p>
       {joined ? null : me === "signed_out" ? (
         <p>
-          Log in as {preview.email} first, then open this invitation link again to accept it.{" "}
           <Link href="/login" className={linkButton}>
             Log in
           </Link>{" "}
           or{" "}
           <Link href="/signup" className={linkButton}>
             sign up
-          </Link>
+          </Link>{" "}
+          as {preview.email} in this browser, and you come back here to join.
         </p>
       ) : me === "error" ? (
         <p role="alert" className="waitlist-error">
