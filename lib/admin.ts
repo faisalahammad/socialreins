@@ -114,9 +114,9 @@ export function resendText({ signup, mail }: Approval, who = signup.email) {
 
 export type PageReport = {
   id: string;
-  // "page" for a public post page, "wall" for a team's public wall.
-  kind: "page" | "wall";
-  // The page's code (/p/<code>) or the team's address now (/wall/<target>).
+  // "page" for a public post page, "wall" for a team's public wall, "bio" for a link in bio page.
+  kind: "page" | "wall" | "bio";
+  // The page's code (/p/<code>), the team's address now (/wall/<target>) or the page's handle now (/l/<target>).
   target: string;
   team_id: string;
   team: string;
@@ -133,6 +133,9 @@ export const listPageReports = () => api<{ reports: PageReport[] }>("/v1/admin/p
 // A taken-down page is a 404 for everyone and its team cannot switch it back on.
 export const takeDownPage = (code: string, takenDown: boolean) =>
   api(`/v1/admin/pages/${encodeURIComponent(code)}/takedown`, "PUT", { taken_down: takenDown });
+// The same for a link in bio page: its buttons stop too, and its team cannot delete it to start over.
+export const takeDownBio = (handle: string, takenDown: boolean) =>
+  api(`/v1/admin/bio/${encodeURIComponent(handle)}/takedown`, "PUT", { taken_down: takenDown });
 // A hidden wall is a 404 for everyone and its team cannot bring it back.
 export const hideWall = (team: string, hidden: boolean) =>
   api(`/v1/admin/walls/${encodeURIComponent(team)}/takedown`, "PUT", { hidden });

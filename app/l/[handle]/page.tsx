@@ -5,9 +5,10 @@ import { brainUrl } from "@/lib/brain-url";
 import { getPublicBio } from "@/lib/bio";
 import { BioView } from "@/components/bio-view";
 import { LogoMark } from "@/components/logo";
+import { PublicReport } from "@/components/public-report";
 
 // A link in bio page at /l/<handle>: a brand's buttons for a social profile. One server-rendered answer for any
-// visitor, cached for a minute, with no script on it: a click goes through brain's redirect, which counts it.
+// visitor, cached for a minute. Its buttons need no script: a click goes through brain's redirect, which counts it.
 // Not for search engines (the page is a signpost, and its owner may turn it off), and never framed (proxy.ts).
 // `l` is one letter, so no team address or handle can be the same segment.
 
@@ -49,13 +50,14 @@ export default async function BioPage({ params }: Params) {
       ) : (
         <BioView page={page} api={brainUrl()} />
       )}
-      <footer className="justify-self-center text-sm text-ink-soft">
+      <footer className="grid justify-items-center gap-3 text-sm text-ink-soft">
         {/* A full page load, so the home page gets its own image policy (proxy.ts). */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className="inline-flex items-center gap-2 font-bold text-ink">
           <LogoMark className="size-6" />
           Made with SocialReins
         </a>
+        {page !== "error" && <PublicReport kind="bio" target={page.handle} />}
       </footer>
     </main>
   );

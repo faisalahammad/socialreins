@@ -10,6 +10,8 @@ export type BioPage = {
   bio: string;
   avatar_url: string | null;
   enabled: boolean;
+  // An admin of the server took the page down: it is not public whatever `enabled` says, and cannot be deleted.
+  taken_down?: boolean;
   links: BioLink[];
 };
 // What the public page shows: only the buttons that are on, and no count.

@@ -279,6 +279,7 @@ export const codes = [
   "invalid_testimonial",
   "invalid_bio",
   "handle_taken",
+  "taken_down",
   "not_a_comment",
   // A DM that cannot take a reply or a generated suggestion, worded in the reader.
   "no_dm_access",

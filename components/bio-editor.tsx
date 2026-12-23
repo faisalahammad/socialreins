@@ -109,6 +109,7 @@ function Editor({ setId }: { setId: string }) {
       (r) => {
         setPage(r);
         setDraft(draftOf(r));
+        if (r.taken_down) return "Saved. The page stays down.";
         return r.enabled ? "Saved. The page is public." : "Saved. The page is off, so only you can see it here.";
       },
     );
@@ -139,6 +140,11 @@ function Editor({ setId }: { setId: string }) {
           <EmptyState title="No link in bio page yet" className="card p-4">
             One address for your profiles: your name, a line about you and the buttons you choose. It stays off until you turn it on.
           </EmptyState>
+        )}
+        {page?.taken_down && (
+          <p role="note" className="waitlist-error">
+            This page was taken down after a report, so nobody can open it. Contact support if you think that is a mistake.
+          </p>
         )}
         <fieldset disabled={!canEdit || !!busy} className="grid gap-4">
           <label className="grid gap-1.5">
@@ -240,14 +246,14 @@ function Editor({ setId }: { setId: string }) {
                 Discard changes
               </button>
             )}
-            {page && (
+            {page && !page.taken_down && (
               <button type="button" className="btn btn-danger ml-auto" disabled={!!busy} onClick={() => setRemoving(true)}>
                 Delete the page
               </button>
             )}
           </div>
         )}
-        {page?.enabled && (
+        {page?.enabled && !page.taken_down && (
           <p className="text-sm">
             Public at{" "}
             <a className="font-bold underline underline-offset-4" href={bioAddress(page.handle)} target="_blank" rel="noreferrer">

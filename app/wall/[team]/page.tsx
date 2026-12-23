@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { brainUrl } from "@/lib/brain-url";
 import { getWall, wallMeta } from "@/lib/testimonials";
-import { PublicWallView, WallReport } from "@/components/public-wall";
+import { PublicReport } from "@/components/public-report";
+import { PublicWallView } from "@/components/public-wall";
 import { LogoMark } from "@/components/logo";
 
 // The public wall of a team: the quotes it granted and chose to show, at /wall/<team>. `wall` is a
@@ -56,7 +57,7 @@ export default async function WallPage({ params }: Params) {
           <LogoMark className="size-6" />
           Made with SocialReins
         </a>
-        <WallReport team={team} />
+        <PublicReport kind="wall" target={team} />
       </footer>
     </main>
   );

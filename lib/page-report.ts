@@ -50,3 +50,7 @@ export const reportPage = (code: string, report: Report) =>
 // "Report this wall": the same form for a team's wall at /wall/<team>.
 export const reportWall = (team: string, report: Report) =>
   send(`/v1/public/testimonials/${encodeURIComponent(team)}/report`, report);
+
+// "Report this page" on a link in bio page at /l/<handle>.
+export const reportBio = (handle: string, report: Report) =>
+  send(`/v1/public/bio/${encodeURIComponent(handle)}/report`, report);

@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { getProviders } from "@/lib/auth";
-import { REPORT_REASONS, reportWall, type ReportReason, type ReportResult } from "@/lib/page-report";
+import { useEffect, useState } from "react";
 import { getWall, wallAttribution, type Wall } from "@/lib/testimonials";
-import { captchaMessages, useTurnstile } from "@/components/turnstile";
 
 // What a wall's address says when it is no team's, or when its wall was taken down: the page has
 // always worded it so, and its own not-found page keeps the words.
@@ -89,66 +86,5 @@ export function PublicWallView({ team }: { team: string }) {
         </ul>
       )}
     </>
-  );
-}
-
-const reportProblems: Record<Exclude<ReportResult, "ok">, string> = {
-  ...captchaMessages,
-  invalid: "Check the reason and the email address.",
-  gone: "This wall is not available any more.",
-  rate_limited: "Too many reports from this connection. Try again later.",
-  timeout: "That took too long. Try again in a moment.",
-  error: "The report didn't go through. Try again in a moment.",
-};
-
-// "Report this wall": anyone may tell the operators a wall is phishing, spam or illegal. Brain
-// stores the report and mails them, and an admin can take the wall down.
-export function WallReport({ team }: { team: string }) {
-  const [reason, setReason] = useState<ReportReason>("phishing");
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<ReportResult | "idle" | "sending">("idle");
-  const [siteKey, setSiteKey] = useState<string | null>();
-  const turnstile = useTurnstile(siteKey, "report");
-  useEffect(() => {
-    getProviders().then((p) => setSiteKey(p.turnstileSiteKey));
-  }, []);
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setStatus("sending");
-    setStatus(await reportWall(team, { reason, email, token: turnstile.token }));
-    turnstile.reset();
-  }
-
-  if (status === "ok")
-    return (
-      <p role="status" tabIndex={-1} ref={(el) => el?.focus()} className="text-sm outline-none">
-        Thank you. We read every report.
-      </p>
-    );
-  const failed = status !== "idle" && status !== "sending";
-  return (
-    <details className="text-sm text-ink-soft">
-      <summary className="cursor-pointer font-bold text-ink">Report this wall</summary>
-      <form onSubmit={onSubmit} className="waitlist mt-3">
-        <label htmlFor="wall-report-reason">What is wrong with it?</label>
-        <select id="wall-report-reason" value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
-          {REPORT_REASONS.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="wall-report-email">Email for an answer (optional)</label>
-        <input id="wall-report-email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
-        {turnstile.widget}
-        <button type="submit" disabled={status === "sending" || siteKey === undefined || turnstile.missing}>
-          {status === "sending" ? "Sending..." : "Send the report"}
-        </button>
-        <p role="status" aria-live="polite" className={failed ? "waitlist-error" : "waitlist-empty"}>
-          {failed ? reportProblems[status] : ""}
-        </p>
-      </form>
-    </details>
   );
 }

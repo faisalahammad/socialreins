@@ -88,6 +88,29 @@ test("the public page shows the brand and its buttons, which go through brain's 
   expect(serious.map((v) => v.id)).toEqual([]);
 });
 
+test("a visitor reports the page, and nothing is asked of brain before the form is opened", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/auth/providers", (r) => {
+    asked++;
+    return r.fulfill({ json: { google: false, turnstile_site_key: null } });
+  });
+  const sent: unknown[] = [];
+  await page.route("**/v1/public/bio/acme-coffee/report", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill(sent.length === 1 ? { status: 404, json: { error: "not_found" } } : { status: 202, json: {} });
+  });
+  await page.goto("/l/acme-coffee");
+  await expect(page.getByText("Report this page")).toBeVisible();
+  expect(asked).toBe(0);
+  await page.getByText("Report this page").click();
+  await page.getByLabel("Email for an answer (optional)").fill("me@example.com");
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByText("This page is not available any more.")).toBeVisible();
+  await page.getByRole("button", { name: "Send the report" }).click();
+  await expect(page.getByText("Thank you. We read every report.")).toBeVisible();
+  expect(sent[1]).toEqual({ reason: "phishing", email: "me@example.com" });
+});
+
 test("the public page is readable in the dark and on a phone", async ({ browser }) => {
   const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
@@ -256,6 +279,15 @@ test("the editor shows each button's clicks, says why a handle is refused, and a
   await expect(page.getByText("That address is reserved. Pick another.")).toBeVisible();
   expect(puts).toHaveLength(1);
   await expect(page.getByRole("link", { name: "socialreins.com/l/acme-coffee" })).toHaveAttribute("href", "https://socialreins.com/l/acme-coffee");
+});
+
+test("a page that was taken down says so, and offers no public address and no delete", async ({ page }) => {
+  await editor(page, "owner", saved({ taken_down: true }));
+  await page.goto("/bio");
+  await expect(page.getByText("This page was taken down after a report")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save the page" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Delete the page" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "socialreins.com/l/acme-coffee" })).toHaveCount(0);
 });
 
 test("a member reads the page and its counts but cannot change it", async ({ page }) => {
