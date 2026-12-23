@@ -1715,9 +1715,16 @@ test("TikTok settings: privacy is chosen, the disclosure and consent follow TikT
   await expect(page.getByRole("alert").filter({ hasText: "Choose who can view the TikTok post." })).toBeVisible();
   expect(sent).toBeUndefined();
 
+  // An unfinished disclosure stops publishing before a privacy level is chosen too.
+  const publish = page.getByRole("button", { name: "Publish now" });
+  await page.getByRole("switch", { name: "Disclose post content" }).check();
+  await expect(publish).toBeDisabled();
+  await expect(publish).toHaveAttribute("title", "You need to indicate if your content promotes yourself, a third party, or both.");
+  await page.getByRole("switch", { name: "Disclose post content" }).uncheck();
+  await expect(publish).toBeEnabled();
+
   // The disclosure needs one of its two boxes; Branded content adds the policy and cannot be private.
   await privacy.selectOption("SELF_ONLY");
-  const publish = page.getByRole("button", { name: "Publish now" });
   await expect(publish).toBeEnabled();
   await page.getByRole("switch", { name: "Disclose post content" }).check();
   // TikTok's guidelines: nothing can be published until one is ticked, and the button says why on hover.

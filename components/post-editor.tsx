@@ -877,7 +877,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     ? null
     : !tt.can_post
       ? `${tt.reason ?? "TikTok does not let this account post right now."} Try again later.`
-      : checkTikTok(tiktokOut) === "tiktok_disclosure_incomplete"
+      : // Asked on its own: checkTikTok names the first problem only, so a privacy level not chosen yet would hide this one.
+        tiktokOut.commercial_content && !tiktokOut.your_brand && !tiktokOut.branded_content
         ? "You need to indicate if your content promotes yourself, a third party, or both."
         : ttLong;
   const stopped = ttStop ? { title: ttStop, style: { cursor: "not-allowed" } } : {};
