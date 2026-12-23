@@ -277,10 +277,9 @@ export function summaryLine(counts: StateCounts = stateCounts()): string {
   return `${parts.join(", ")}.`;
 }
 
-// Whether /app-status is offered to search engines. It is off until 2026-12-23: no new indexable page before
-// then. Set it to true to put the page in the sitemap and drop its noindex; tests/e2e/app-status.spec.ts
-// follows this value.
-export const appStatusIndexed = false;
+// Whether /app-status is offered to search engines: in the sitemap and without a noindex, since 2026-12-23.
+// tests/e2e/app-status.spec.ts follows this value.
+export const appStatusIndexed = true;
 
 // The page's entry for lib/seo.ts: its title, description and keywords, kept to the same rules as every public page.
 export const appStatusPage = {
