@@ -4,7 +4,7 @@
 # node:24-alpine is the Active LTS line (Node 25 is an odd release and is end of life, so
 # Dependabot ignores node major bumps; move to the next even LTS by hand). The digest is the
 # multi-arch index, so linux/amd64 (CI, Railway) and linux/arm64 (image.yml) both resolve.
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -14,7 +14,7 @@ COPY . .
 RUN npm run build
 
 # The same node:24-alpine digest as the builder stage.
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 WORKDIR /app
 # Set BRAIN_URL at run time: one image serves any domain.
 # The commit and the release tag /version reports in a published image (Railway sets RAILWAY_GIT_COMMIT_SHA instead).
