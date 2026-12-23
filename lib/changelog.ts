@@ -12,6 +12,12 @@ export type Change = {
 
 export const changes: Change[] = [
   {
+    date: "2026-12-23",
+    title: "Version 0.6.1, the emailed sign-in button works in Chrome, and safer retries",
+    body: "If you host SocialReins yourself with the app and the server on two addresses, update: in version 0.6.0 the Sign in button behind an emailed link does nothing in Chrome. Publishing recovers better: when a network drops the call before a post is made, it is tried once more by itself, and when nobody can tell whether a post went out, SocialReins looks at the account first instead of risking it twice. Private messages on Mastodon reach the Inbox and are answered in private. The composer plays the video you attached, checks its length against what your TikTok account may post, and the post page shows a still of it. Pinterest posts have stats; LinkedIn, TikTok and X can have them once the server's admin switches them on, and none of the four is tried on a real account yet. A link in bio page can be reported, and an admin can take one down or switch off all short links of a team. Billing is a switch in the admin console that works without a restart.",
+    link: { href: "/docs/self-hosted/operate", label: "Back up and update" },
+  },
+  {
     date: "2026-12-22",
     title: "Version 0.6.0, Mastodon in full, client review passwords and a setup check for self-hosters",
     body: "Mastodon now has post stats, replies and mentions in Comments, and automations that answer in public. Client review links can have a password, end when the person who made them leaves the team, and tell you by email or chat when a client answers. Automations can send link buttons in a direct message and assign a conversation to a teammate, and automatic AI replies follow your team's own instructions and rules. AI assistants can read and retry a group of posts, and they connect by signing in: an address with a token in it no longer works, so connect again if you used one. Single-key shortcuts can be changed in your profile. If you host SocialReins yourself, the admin console has a Check my setup page, a list of failed posts across all teams, and a Server page for terms, retention and storage. The server refuses to start on the wrong encryption key instead of breaking your accounts, and it starts on an IP address. LinkedIn company Pages and Google Drive for media are built but have not been tried on real accounts. Everyone signs in again once after the update on an https address. Take a backup first, because updates only move the database forward.",
