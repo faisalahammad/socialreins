@@ -529,19 +529,23 @@ function MoveDialog({ posts, onClose, onMove }: { posts: Post[]; onClose: () => 
   );
 }
 
-// The month's days that have posts, in order, for screens too narrow for the grid.
-function MonthList({ posts, y, m, title }: { posts: Post[]; y: number; m: number; title: string }) {
+// The month's days that have posts, in order, for screens too narrow for the grid. This month starts at today, its earlier days folded.
+function MonthList({ posts, y, m, title, now }: { posts: Post[]; y: number; m: number; title: string; now: Date }) {
   const days = new Map<number, Post[]>();
   for (const p of posts.filter(postDay).sort((a, b) => postDay(a)!.getTime() - postDay(b)!.getTime())) {
     const d = at(p)!;
     if (d.getFullYear() === y && d.getMonth() === m) days.set(d.getDate(), [...(days.get(d.getDate()) ?? []), p]);
   }
   if (days.size === 0) return <EmptyState title={`Nothing scheduled or published in ${title}.`} />;
-  return (
-    <ol aria-label={`Posts in ${title}`} className="enter card divide-y divide-ink/10">
-      {[...days].map(([date, list]) => (
-        <li key={date} className="grid gap-2 p-3">
+  const thisMonth = now.getFullYear() === y && now.getMonth() === m;
+  const earlier = thisMonth ? [...days].filter(([d]) => d < now.getDate()) : [];
+  const upcoming = [...days].slice(earlier.length);
+  const dayList = (label: string, entries: [number, Post[]][], className: string) => (
+    <ol aria-label={label} className={`divide-y divide-ink/10 ${className}`}>
+      {entries.map(([date, list]) => (
+        <li key={date} aria-current={thisMonth && date === now.getDate() ? "date" : undefined} className="grid gap-2 p-3">
           <p className="text-xs font-bold text-ink-soft">
+            {thisMonth && date === now.getDate() && <span className="text-signal-deep">Today, </span>}
             {new Date(y, m, date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
           </p>
           <ul className="grid gap-1">
@@ -552,6 +556,29 @@ function MonthList({ posts, y, m, title }: { posts: Post[]; y: number; m: number
         </li>
       ))}
     </ol>
+  );
+  return (
+    <div className="enter grid gap-4">
+      {upcoming.length > 0 && dayList(`Posts in ${title}`, upcoming, "card")}
+      {earlier.length > 0 && (
+        <EarlierDays posts={earlier.reduce((n, [, l]) => n + chips(l).length, 0)} open={upcoming.length === 0}>
+          {dayList(`Earlier posts in ${title}`, earlier, "border-t border-[var(--line-soft)]")}
+        </EarlierDays>
+      )}
+    </div>
+  );
+}
+
+// This month's days before today, folded under one line.
+function EarlierDays({ posts, open, children }: { posts: number; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="card group overflow-hidden" open={open}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-bold sm:px-4 [&::-webkit-details-marker]:hidden">
+        <Icon name="right" className="size-4 transition-transform group-open:rotate-90" />
+        Earlier this month ({posts === 1 ? "1 post" : `${posts} posts`})
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -783,15 +810,11 @@ function PostList({ rows: all, y, m, title, filters, onClear, review, now }: { r
         <p className="card p-5 text-ink-soft">Nothing else planned in {title}.</p>
       )}
       {earlier.length > 0 && (
-        <details className="card group overflow-hidden">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-bold sm:px-4 [&::-webkit-details-marker]:hidden">
-            <Icon name="right" className="size-4 transition-transform group-open:rotate-90" />
-            Earlier this month ({count === 1 ? "1 post" : `${count} posts`})
-          </summary>
+        <EarlierDays posts={count}>
           <ol aria-label={`Earlier posts in ${title}`} className="border-t border-[var(--line-soft)]">
             {earlier.map(group)}
           </ol>
-        </details>
+        </EarlierDays>
       )}
     </div>
   );
@@ -1123,7 +1146,7 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
             {/* Narrow screens get the month as a list of days; the grid needs about 46rem. */}
             {view === "calendar" && (
             <div className="lg:hidden">
-              {posts === null ? <SkeletonRows label="Loading posts..." rows={5} /> : <MonthList posts={calendarPosts} y={month.y} m={month.m} title={title} />}
+              {posts === null ? <SkeletonRows label="Loading posts..." rows={5} /> : <MonthList posts={calendarPosts} y={month.y} m={month.m} title={title} now={now} />}
             </div>
             )}
             {view === "calendar" && (

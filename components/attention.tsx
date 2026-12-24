@@ -142,7 +142,7 @@ export function AttentionBadge() {
         className="hidden h-8 items-center rounded-md px-1.5 hover:bg-ink/[0.045] sm:flex"
       >
         <span aria-hidden="true" className="grid h-5 min-w-5 place-items-center rounded-full bg-signal-deep px-1 text-xs font-bold text-paper">
-          {attention.total}
+          {attention.total > 99 ? "99+" : attention.total}
         </span>
       </button>
       <div

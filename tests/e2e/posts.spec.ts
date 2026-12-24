@@ -216,6 +216,17 @@ test("posts shows today and later first and folds the earlier days of the month"
   await expect(page.getByText(/Earlier this month/)).toHaveCount(0);
 });
 
+test("the calendar on a phone starts at today and folds the earlier days", async ({ page }) => {
+  await listMonth(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/calendar");
+  await expect(page.getByRole("list", { name: "Posts in November 2026" })).toBeVisible();
+  const earlier = page.getByRole("list", { name: "Earlier posts in November 2026" });
+  await expect(earlier).toBeHidden();
+  await page.getByText("Earlier this month (2 posts)").click();
+  await expect(earlier).toBeVisible();
+});
+
 test("posts search matches the text of posts and drafts, in the URL", async ({ page }) => {
   await listMonth(page);
   await page.goto("/posts");
