@@ -25,6 +25,7 @@ const messages: Partial<Record<Failure, string>> = {
   threads_no_dm: "Threads has no direct messages, so there is nothing to send.",
   youtube_no_dm: "YouTube has no DMs, so a comment takes only a public reply.",
   linkedin_no_dm: "LinkedIn gives apps no messages, so a comment takes only a public reply.",
+  linkedin_no_ai: "LinkedIn does not let its members' comments go to an AI. Write the reply yourself.",
   unsupported_platform: "This kind of item can't take a message.",
   invalid_feedback: `Keep the note under ${MAX_FEEDBACK} characters.`,
 };

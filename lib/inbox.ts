@@ -174,18 +174,20 @@ export type ReplyWindow = { last_message_at: string; closes_at: string; human_ag
 export type Attachment = { kind: "image" | "video" | "sticker" | "gif" | "audio" | "file" | "link"; url: string; preview_url?: string };
 export const attachmentName: Record<Attachment["kind"], string> = { image: "Photo", video: "Video", sticker: "Sticker", gif: "GIF", audio: "Audio", file: "File", link: "Link" };
 // What a list row says: the text, else what the item carries ("Photo", "Sticker and 1 more"), never "(no text)" when it carries something.
-export function itemSummary(i: Pick<Item, "text" | "attachments"> & { kind?: Item["kind"] }): string {
+export function itemSummary(i: Pick<Item, "text" | "attachments"> & { kind?: Item["kind"]; platform?: string }): string {
   if (i.text) return i.text;
   if (i.kind === "like") return "Liked your post";
   if (i.kind === "repost") return "Reposted your post";
   if (i.kind === "follow") return "Followed you";
   const [first, ...rest] = i.attachments ?? [];
-  if (!first) return "(no text)";
+  if (!first) return i.platform === "linkedin" ? "LinkedIn comment, open it to read" : "(no text)";
   return rest.length ? `${attachmentName[first.kind]} and ${rest.length} more` : attachmentName[first.kind];
 }
 // A Facebook or Instagram comment that arrives with no text and nothing attached: the network did not pass on what it holds
-// (a sticker, an emoji or a picture are the usual). Said so in the reader, with the way to see it; null for anything else.
+// (a sticker, an emoji or a picture are the usual), and a LinkedIn one whose text brain blanked after two days, as LinkedIn
+// asks. Said so in the reader, with the way to see it; null for anything else.
 export function missingContent(i: Pick<Item, "text" | "kind" | "platform" | "attachments">): string | null {
+  if (!i.text && i.kind === "comment" && i.platform === "linkedin") return "LinkedIn lets us keep a comment's text for two days. Use View on LinkedIn to read it.";
   if (i.text || i.attachments?.length || i.kind !== "comment" || (i.platform !== "facebook" && i.platform !== "instagram")) return null;
   const name = platformName(i.platform);
   return `${name} did not pass on what this comment holds (a sticker, an emoji or a picture). Use View on ${name} to see it.`;

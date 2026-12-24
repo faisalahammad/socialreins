@@ -35,6 +35,8 @@ export function testimonialText(p: Problem): string | null {
   switch (p.code) {
     case "not_a_comment":
       return "Only a comment or a mention can become a testimonial. A DM stays in the Inbox.";
+    case "linkedin_no_testimonial":
+      return "LinkedIn lets nobody keep a member's comment, so it cannot become a testimonial.";
     case "already_testimonial":
       return "This comment is already a testimonial. Open Testimonials to find it.";
     case "invalid_testimonial":

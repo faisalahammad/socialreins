@@ -42,7 +42,6 @@ import {
   isSend,
   linkOk,
   whyNot,
-  linkedinAutomation,
   blockText,
   type Automation,
   type Run,
@@ -1060,16 +1059,8 @@ describe("x cost", () => {
 });
 
 describe("linkedin", () => {
-  it("asks brain which LinkedIn accounts can run automations", async () => {
-    const fetch = vi.fn(async () => Response.json({ approved: false, accounts: [{ id: "l1", status: "linkedin_needs_approval", message: "m" }] }));
-    vi.stubGlobal("fetch", fetch);
-    const got = await linkedinAutomation();
-    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[0]).toBe(`${apiUrl}/v1/automations/linkedin`);
-    expect(got).toMatchObject({ approved: false });
-  });
-
   it("words every LinkedIn reason and block", () => {
-    for (const code of ["linkedin_no_dm", "linkedin_needs_approval", "linkedin_personal_profile", "linkedin_needs_scope"]) {
+    for (const code of ["linkedin_no_dm", "linkedin_needs_approval", "linkedin_personal_profile", "linkedin_needs_scope", "linkedin_no_automations"]) {
       expect(reason(code), code).not.toBe(code.replaceAll("_", " "));
       expect(blockText[code], code).toBeTruthy();
     }

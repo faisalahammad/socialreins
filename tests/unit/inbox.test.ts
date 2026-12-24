@@ -74,6 +74,10 @@ describe("missingContent", () => {
     expect(missingContent(blank)).toBe("Facebook did not pass on what this comment holds (a sticker, an emoji or a picture). Use View on Facebook to see it.");
     expect(missingContent({ ...blank, platform: "instagram" })).toMatch(/^Instagram did not pass on/);
   });
+  it("says why an older LinkedIn comment has no text, and how to read it", () => {
+    expect(missingContent({ ...blank, platform: "linkedin" })).toBe("LinkedIn lets us keep a comment's text for two days. Use View on LinkedIn to read it.");
+    expect(missingContent({ ...blank, platform: "linkedin", text: "hi" })).toBeNull();
+  });
   it("says nothing when the comment holds text or a file, or is not a comment of theirs", () => {
     expect(missingContent({ ...blank, text: "hi" })).toBeNull();
     expect(missingContent({ ...blank, attachments: [{ kind: "sticker", url: "https://x.fbcdn.net/s.png" }] })).toBeNull();

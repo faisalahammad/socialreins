@@ -31,7 +31,7 @@ test("the Operate guide says which release it describes, has the backup commands
   await expect(article.getByRole("note")).toContainText("This page describes release v");
   await expect(article.getByRole("note")).toContainText("follow main");
   for (const heading of ["Back up", "Restore", "Update", "Logs and health", "Security", "What your install sends out", "Sizing"]) await expect(article.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-  await expect(article).toContainText("pg_dump -U socialreins -Fc socialreins");
+  await expect(article).toContainText("pg_dump -U socialreins -Fc --exclude-table-data=public.inbox_texts socialreins");
   // The key must never change; a lost one has a documented, one-start way out, and a copy belongs off the server.
   await expect(article.getByRole("heading", { level: 3, name: "ENCRYPTION_KEY must never change" })).toBeVisible();
   await expect(article).toContainText("brain refuses to start and changes nothing");

@@ -196,9 +196,6 @@ const LONGEST_NAME = "n".repeat(64);
 const LONGEST_PAGE = "p".repeat(100);
 export const templateLength = (text: string) => graphemes(text.replaceAll("{name}", LONGEST_NAME).replaceAll("{page}", LONGEST_PAGE));
 // Whether every account the automation is limited to by name is on Threads.
-// What brain says about each LinkedIn account (`GET /v1/automations/linkedin`): `ready` or a block code (see blockText).
-export type LinkedInAutomation = { approved: boolean; accounts: { id: string; status: string; message: string }[] };
-export const linkedinAutomation = () => api<LinkedInAutomation>("/v1/automations/linkedin");
 export const threadsOnly = (providers: string[]) => providers.length > 0 && providers.every((p) => p === "threads");
 // A public reply's limit and what counts against it: Threads takes 500 and counts an emoji as its UTF-8 bytes (brain's threads_length),
 // every other network 300 characters. {name} and {page} count at their longest.
@@ -1093,6 +1090,7 @@ export const reasonText: Record<string, string> = {
   linkedin_needs_approval: "LinkedIn has not approved this app to read comments yet",
   linkedin_personal_profile: "LinkedIn lets an app read comments on a Page's posts, not on a personal profile's",
   linkedin_needs_scope: "This LinkedIn Page was connected without the comment permissions. Reconnect it",
+  linkedin_no_automations: "LinkedIn allows no automatic replies: answer its comments in the inbox",
   linkedin_call_budget: "This LinkedIn Page used the calls LinkedIn allows it today",
   linkedin_reconnect_required: "LinkedIn refused the Page's token or a permission. Reconnect it",
   linkedin_failed: "LinkedIn refused it. Look at the account under Accounts, then try again",
@@ -1229,13 +1227,14 @@ export const whyNot = (code: string) => notRunText[code] ?? reason(code) ?? code
 export const blockText: Record<string, string> = {
   bluesky_only_trigger: "Likes and reposts come only from Bluesky: use a Bluesky account, or leave the others out",
   bluesky_only_action: "Reposting and following back go to Bluesky only: use a Bluesky account, or leave the others out",
-  unsupported_account: "Automations run only on Bluesky, Facebook, Instagram, LinkedIn Pages, Mastodon, Threads, X and YouTube accounts",
+  unsupported_account: "Automations run only on Bluesky, Facebook, Instagram, Mastodon, Threads, X and YouTube accounts",
   linkedin_unsupported_trigger: "LinkedIn has comments only to trigger on",
   linkedin_no_dm: "LinkedIn gives apps no messages: only a public reply can answer a comment",
   linkedin_no_hide: "LinkedIn lets an app delete a comment but not hide it, and an automation never deletes",
   linkedin_needs_approval: "LinkedIn has not approved this app to read comments yet, so nothing on LinkedIn runs",
   linkedin_personal_profile: "LinkedIn lets an app read comments on a Page's posts, not on a personal profile's",
   linkedin_needs_scope: "This LinkedIn Page was connected without the comment permissions. Reconnect it",
+  linkedin_no_automations: "LinkedIn allows no automatic replies: answer its comments in the inbox",
   mastodon_unsupported_trigger: "Mastodon has replies and mentions only: use a comment or a mention",
   mastodon_no_dm: "Automations send no private messages on Mastodon: use a public reply",
   mastodon_replies_only: "Automations do not like or hide on Mastodon: a public reply works",

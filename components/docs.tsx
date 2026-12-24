@@ -1355,7 +1355,10 @@ function Operate({ own = false }: { own?: boolean }) {
         </li>
       </ol>
       <p>The database, from the folder you cloned (the file is a compressed Postgres dump, safe to take while the server runs):</p>
-      <Code>{`docker compose exec -T postgres pg_dump -U socialreins -Fc socialreins > socialreins-$(date +%F).dump`}</Code>
+      <Code>{`docker compose exec -T postgres pg_dump -U socialreins -Fc --exclude-table-data=public.inbox_texts socialreins > socialreins-$(date +%F).dump`}</Code>
+      <p>
+        The dump leaves out one small table, <C>inbox_texts</C>: the text of LinkedIn comments, which LinkedIn lets you keep for two days only.
+      </p>
       <p>
         The media volume. Compose names it after your folder, so <C>docker volume ls</C> shows <C>socialreins_media</C> for a clone called <C>socialreins</C>; use whatever yours is called:
       </p>

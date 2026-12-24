@@ -104,7 +104,7 @@ describe("backups", () => {
     expect(compose).toContain("POSTGRES_DB: socialreins");
     expect(compose).toContain("media:/var/lib/brain/media");
     const t = text();
-    expect(t).toContain("docker compose exec -T postgres pg_dump -U socialreins -Fc socialreins");
+    expect(t).toContain("docker compose exec -T postgres pg_dump -U socialreins -Fc --exclude-table-data=public.inbox_texts socialreins");
     expect(t).toContain("pg_restore -U socialreins -d socialreins --clean --if-exists --no-owner");
     expect(t).toContain("/var/lib/brain/media");
     expect(t).toContain("docker run --rm -v");

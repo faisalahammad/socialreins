@@ -3051,7 +3051,7 @@ function Detail({
         <ReplyImages pictures={attached} platform={item.platform} dm={dm} />
         {/* The reply box's one toolbar: Generate, the count, Saved reply (just before the button it feeds) and Reply. */}
         <div className="flex flex-wrap items-center gap-2">
-          {suggests.on && suggests.list.length === 0 && (
+          {suggests.on && item.platform !== "linkedin" && suggests.list.length === 0 && (
             <button type="button" className="btn btn-secondary btn-sm" disabled={suggests.busy} onClick={() => suggests.ask()}>
               <Icon name="sparkle" className="size-4" />
               {suggests.busy ? "Writing..." : <>Generate<span className="sr-only"> replies</span></>}
@@ -3166,7 +3166,8 @@ function Detail({
             </Link>
           </div>
         )}
-        {(item.kind === "comment" || item.kind === "mention") && (
+        {/* LinkedIn lets nobody copy a member's comment, into a testimonial or a task. */}
+        {(item.kind === "comment" || item.kind === "mention") && item.platform !== "linkedin" && (
           <div className="grid gap-2 border-t border-ink/10 pt-4">
             <h3 className="label">Reuse it</h3>
             <p className="text-sm text-ink-soft">A quote is reused only when its person said yes. Its permission is on its card in Testimonials.</p>

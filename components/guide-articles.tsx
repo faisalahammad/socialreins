@@ -1411,16 +1411,15 @@ export function LinkedInPages() {
       </p>
       <p>
         A personal profile can post but never run an automation. LinkedIn lets no app read the comments on a
-        member&apos;s posts, so there is nothing for a comment trigger to see. That is not a switch the team can turn on.
+        member&apos;s posts, and its terms forbid automatic replies. That is not a switch the team can turn on.
       </p>
 
       <h2>Why a Page waits</h2>
       <p>
         Posting as a Page needs LinkedIn&apos;s Community Management API, approved for each app, for a registered
-        organization with a verified Page and a Page administrator. Until that approval, a Page cannot be connected, and
-        a LinkedIn account in the automation picker says <strong>Needs LinkedIn approval</strong> and cannot be chosen.
-        The connect for Pages, posting as a Page and answering and liking its comments are built and wait for that
-        approval: once the app is approved, the same sign-in adds every Page the member administers.
+        organization with a verified Page and a Page administrator. Until that approval, a Page cannot be connected. The
+        connect for Pages, posting as a Page and answering its comments are built and wait for that approval: once the
+        app is approved, the same sign-in adds every Page the member administers.
       </p>
       <p>
         This is LinkedIn&apos;s gate, not a setting in SocialReins. No plan, price or self-hosted install skips it. The
@@ -1441,18 +1440,21 @@ export function LinkedInPages() {
       </p>
       <p>
         Comments are narrower than messages but not absent. LinkedIn lets an app read comments on a Page&apos;s posts
-        only, never on a personal profile&apos;s, and only after the approval above. Answering and liking a Page&apos;s
-        comments is built and switched off: it stays off until the app holds the permission, and an install turns it on
-        only after that approval. A public reply as the Page can be up to 300 characters when typed by hand, or up
-        to 1,250 when an AI step writes it, and the app never hides a comment because LinkedIn lets an app delete one
-        but not hide it.
+        only, never on a personal profile&apos;s, and only after the approval above. Answering a Page&apos;s comments is
+        built and switched off: it stays off until the app holds the permission, and an install turns it on only after
+        that approval. The app never hides a comment because LinkedIn lets an app delete one but not hide it.
+      </p>
+      <p>
+        A person writes and sends every reply. LinkedIn&apos;s terms forbid automated posting, so no automation runs on
+        LinkedIn, approved or not. They also let an app keep a comment&apos;s text for two days only: after that the
+        inbox links to the comment on LinkedIn.
       </p>
       <p>
         The{" "}
         <Link href="/features/automations" className={link}>
           automations page
         </Link>{" "}
-        holds the same facts for the builder, including what a LinkedIn automation can do once the approval lands.
+        holds the same facts for the builder.
       </p>
 
       <h2>The rate limits behind the approval</h2>

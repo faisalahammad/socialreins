@@ -63,7 +63,7 @@ export const features: Feature[] = [
           "On Threads, only a reply under your post or a mention can start one. It can answer with a public reply (500 characters, an emoji counts as its bytes), hide a reply directly under your post, tag, assign or mail your team, with every condition above. Threads has no DMs, no private reply and no like for an app: an automation limited to Threads accounts is refused when you save it and in the test, and with other networks beside them the Threads items are skipped with the reason in the run log. A reply from any connected Threads account, yours or another team's, is never answered.",
           "On Mastodon, a reply to your post or a mention can start one, and it answers with a public reply, a tag, an assignment or a mail to your team. It sends no private message there and never answers a bot account.",
           "A step can write its reply with AI from your prompt, using your own AI key or the AI replies that come with the Scheduler and Automation plan. It never adds a link or @handle your prompt does not hold.",
-          "An automation can also tag the contact, so you can find those people later or send them a broadcast. Besides replying it can mail your team, assign the conversation, hide a comment (Facebook, Instagram, Threads and X), like one (Facebook, Bluesky, X and, once LinkedIn approves, LinkedIn Pages), repost (Bluesky and X) or follow back (Bluesky) and keep newer automations off the same item. Hide comments that carry a link, and spam never shows.",
+          "An automation can also tag the contact, so you can find those people later or send them a broadcast. Besides replying it can mail your team, assign the conversation, hide a comment (Facebook, Instagram, Threads and X), like one (Facebook, Bluesky and X), repost (Bluesky and X) or follow back (Bluesky) and keep newer automations off the same item. Hide comments that carry a link, and spam never shows.",
         ],
       },
       {
@@ -107,10 +107,10 @@ export const features: Feature[] = [
       {
         heading: "LinkedIn, built and waiting for approval",
         bullets: [
-          "Built, and off for everyone until LinkedIn approves the app: reading the comments on a Page's recent posts every few hours, a public reply as the Page (an AI reply up to 1,250 characters, the text you type up to 300), a like on the comment, and the same conditions, cool-down, daily limit, pause switch, tags, mail, assign and stop as the other networks.",
-          "Only a comment can start one. LinkedIn has no messages for apps, so an automation on LinkedIn cannot send a DM, and it cannot hide a comment (an app may only delete one, which an automation never does). It never answers a connected account, yours or another team's.",
-          "A personal profile can post but never run an automation: LinkedIn lets no app read the comments on a member's posts. A Page can, once it is connected with the comment permissions. Connecting a Page and posting as it need the same LinkedIn approval; until then a LinkedIn account in the picker says \"Needs LinkedIn approval\" and cannot be chosen. After approval, connecting a LinkedIn administrator adds every Page they administer alongside the profile.",
-          "LinkedIn's first tier allows 500 calls a day for the whole app and 100 for each member, and pushes nothing, so a Page is read every 3 hours and stops at 80 reads and 100 calls a day. \"Test this automation\" works on a LinkedIn account and sends nothing; it says why a run would not happen yet.",
+          "Built, and off for everyone until LinkedIn approves the app: reading the comments on a Page's recent posts every few hours, and a public reply that a person on your team writes and sends as the Page.",
+          "No automation runs on LinkedIn, approved or not: LinkedIn's terms forbid automated posting. LinkedIn also has no messages for apps, so there is no comment to DM there.",
+          "A LinkedIn comment keeps its text here for two days, as LinkedIn asks. After that the inbox links to it on LinkedIn. Its text is left out of AI suggestions, testimonials, contacts and exports.",
+          "A personal profile can post, but LinkedIn lets no app read the comments on a member's posts. After approval, connecting a LinkedIn administrator adds every Page they administer alongside the profile.",
         ],
       },
       {
