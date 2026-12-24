@@ -2148,6 +2148,7 @@ test("a Facebook DM shows the reactions on it, compact, named where brain knows 
       { name: "Dana", handle: null, emoji: "❤️", reacted_at: ago(4) },
       { name: null, handle: "sam.ig", emoji: "😂", reacted_at: ago(3) },
     ],
+    replies: [{ ...ourReply, text: "Yes, it is.", reactions: [{ name: "Dana", handle: null, emoji: "👍", reacted_at: ago(1) }] }],
   });
   await brain(page, "owner", {
     accounts: [alice, fbPage],
@@ -2156,8 +2157,10 @@ test("a Facebook DM shows the reactions on it, compact, named where brain knows 
   });
   await page.goto("/inbox?item=p9");
   const detail = page.getByRole("region", { name: "Item" });
-  const list = detail.getByRole("list", { name: "Reactions" });
+  const list = detail.locator('[data-row="them"]').getByRole("list", { name: "Reactions" });
   await expect(list).toBeVisible();
+  // One on our own reply sits under the reply.
+  await expect(detail.locator('[data-row="us"]').getByRole("list", { name: "Reactions" }).getByRole("listitem")).toContainText("Dana reacted with 👍");
   const chips = list.getByRole("listitem");
   await expect(chips).toHaveCount(2);
   // The emoji and the person's name, or their handle when brain knows no name.

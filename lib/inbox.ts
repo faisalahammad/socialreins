@@ -90,6 +90,8 @@ export type Reply = {
   created_at: string;
   // Written on the network itself, outside SocialReins; brain found it under the comment. Missing from an older brain.
   elsewhere?: boolean;
+  // Reactions people put on it (Messenger, Instagram, Telegram), oldest first. Missing from an older brain.
+  reactions?: Reaction[];
 };
 export type Item = {
   id: string;

@@ -2879,6 +2879,7 @@ function Detail({
           ) : (
             <li key={r.key} data-row="us" className={`grid justify-items-end gap-1 ${indent(depthOf.get(thread.find((t) => t.replies.includes(r.reply))?.id ?? ""))}`}>
               <p className="max-w-[90%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-tr-md bg-ink px-4 py-3 text-paper">{r.text}</p>
+              <Reactions items={r.reply.reactions} />
               {seen && lastUs?.key === r.key && <p className="text-xs text-ink-soft">Read at {when(seen)}</p>}
               <p className="flex flex-wrap items-center justify-end gap-x-3 text-xs text-ink-soft">
                 <span>
