@@ -180,6 +180,15 @@ describe("the Server page: retention, storage and video size", () => {
     expect((api.saveServerSettings.mock.calls[0][0] as Record<string, string>)["server.inbox_retention_days"]).toBe("");
   });
 
+  it("sends an untouched number exactly as saved, though the box shows it rounded", async () => {
+    await open(group({ "server.team_storage_bytes": saved("5000000000") }));
+    api.saveServerSettings.mockResolvedValue({ groups: [group()] });
+    expect(box(/Upload storage each team may use/).value).toBe("4.657");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.saveServerSettings).toHaveBeenCalled());
+    expect((api.saveServerSettings.mock.calls[0][0] as Record<string, string>)["server.team_storage_bytes"]).toBe("5000000000");
+  });
+
   it("sends something that is not a number as typed, for brain to refuse", async () => {
     await open(group());
     api.saveServerSettings.mockResolvedValue("invalid_value");
@@ -230,6 +239,25 @@ describe("shortening how long inbox items are kept", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.saveServerSettings).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks the same before a removal, with what the server's own setting says", async () => {
+    await open(group({ "server.inbox_retention_days": { ...saved("730"), fallback: "90" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the saved keep inbox items for this many days" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("inbox items older than 90 days are deleted for good");
+    expect(api.removeServerSetting).not.toHaveBeenCalled();
+  });
+
+  it("says nothing of deleting when a removal keeps items longer", async () => {
+    await open(group({ "server.inbox_retention_days": { ...saved("30"), fallback: "365" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the saved keep inbox items for this many days" }));
+    expect((await screen.findByRole("dialog")).textContent).not.toContain("deleted for good");
+  });
+
+  it("reads an emptied box as the server's own setting, not the default", () => {
+    const g = group({ "server.inbox_retention_days": { ...saved("0"), fallback: "30" } });
+    expect(retentionQuestion(g, { "server.inbox_retention_days": "" })).toContain("older than 30 days");
   });
 
   it("works out when a save would delete more than it does today", () => {

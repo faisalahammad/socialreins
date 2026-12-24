@@ -491,6 +491,8 @@ export type ServerSetting = {
   value: string | null;
   // What applies while nothing is saved and the server's own setting names nothing (a number in its own unit: days, bytes). An older brain sends none.
   default?: string | null;
+  // What applies once nothing is saved here: the server's own setting, else the default. null for a secret. An older brain sends none.
+  fallback?: string | null;
   // What a secret in use shows of itself (`••••••••ab12`, only dots when it is short; the SMTP address with its password hidden:
   // `smtps://user:••••@host:465`). null for a setting that is not a secret or has no value. An older brain sends none.
   masked?: string | null;
@@ -515,6 +517,12 @@ export const saveServerSettings = (values: Record<string, string>) => api<Server
 // The saved value goes; the server's own setting applies again.
 export const removeServerSetting = (key: string) => api<ServerSettings>(`/v1/admin/server-settings/${encodeURIComponent(key)}`, "DELETE");
 export const sendTestMail = (to: string) => api<{ ok: boolean }>("/v1/admin/server-settings/email/test", "POST", { to: to.trim() });
+
+// What a setting is worth with nothing saved for it: after a removal, or a save of an empty box.
+export const withoutSaved = (s: ServerSetting) => s.fallback ?? s.default ?? "";
+
+// Keys that only work together, so removing one removes the other too.
+export const PAIRED_KEYS = ["site.turnstile_site_key", "site.turnstile_secret_key", "google_drive.picker_api_key", "google_drive.app_id"];
 
 export const groupOf = (s: ServerSettings, group: string) => s.groups.find((g) => g.group === group) ?? null;
 export const EMAIL_PATH = "/admin/settings/email";

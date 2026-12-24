@@ -6,6 +6,7 @@ import type { Failure } from "@/lib/auth";
 import { compPlan, endCompPlan, listTeams, listUsers, MAX_STORAGE_BYTES, pageQuery, parsePage, parseStorageBytes, setStorageBudget, type AdminTeam, type AdminUser, type Page } from "@/lib/admin";
 import { isFailure, linkButton, problemText, roleName, Status, useAction } from "@/components/team-ui";
 import { day, Forbidden, Pager, SearchBox, td, th } from "@/components/admin";
+import { ConfirmDialog } from "@/components/dialog";
 import { MaskedEmail, MaskedText, useReveal } from "@/components/masked-email";
 import { maskEmailsIn } from "@/lib/mask-email";
 import { storageText } from "@/lib/uploads";
@@ -149,10 +150,19 @@ const live = (status?: string | null) => status === "trialing" || status === "ac
 // `label` is how the team is named in a label: masked when the name is an address, unless it is shown.
 function PlanCell({ team, label }: { team: AdminTeam; label: string }) {
   const [plan, setPlan] = useState({ plan: team.plan ?? null, status: team.plan_status ?? null, provider: team.plan_provider ?? null });
+  const [ending, setEnding] = useState(false);
   const action = useAction();
   const comped = plan.provider === "comp" && live(plan.status);
   const paid = plan.provider === "stripe" && live(plan.status);
   const name = plan.plan ? (planNames[plan.plan] ?? plan.plan) : null;
+  const overrides = { has_paid_plan: "This team pays for a plan; change it in Stripe.", not_found: "There is no comp to end." };
+  async function end() {
+    const ok = await action.run("end", () => endCompPlan(team.id), () => {
+      setPlan((p) => ({ ...p, status: "canceled" }));
+      return "Comp ended.";
+    });
+    if (ok) setEnding(false);
+  }
   const words = !name ? "No plan" : comped ? `${name}, comped` : `${name}, ${plan.status}`;
   return (
     <div className="grid justify-items-start gap-1">
@@ -165,10 +175,7 @@ function PlanCell({ team, label }: { team: AdminTeam; label: string }) {
           aria-label={`${comped ? "End comp for" : "Comp"} ${label}`}
           onClick={() =>
             comped
-              ? action.run("end", () => endCompPlan(team.id), () => {
-                  setPlan((p) => ({ ...p, status: "canceled" }));
-                  return "Comp ended.";
-                })
+              ? setEnding(true)
               : action.run("comp", () => compPlan(team.id, "automation"), () => {
                   setPlan({ plan: "automation", status: "active", provider: "comp" });
                   return "Comped Scheduler and Automation.";
@@ -178,7 +185,20 @@ function PlanCell({ team, label }: { team: AdminTeam; label: string }) {
           {action.busy ? "Saving..." : comped ? "End comp" : "Comp"}
         </button>
       )}
-      <Status problem={action.problem} done={action.done} overrides={{ has_paid_plan: "This team pays for a plan; change it in Stripe.", not_found: "There is no comp to end." }} />
+      <Status problem={action.failedKey === "end" ? null : action.problem} done={action.done} overrides={overrides} />
+      {ending && (
+        <ConfirmDialog
+          title={`End the comp for ${label}?`}
+          action={["Yes, end it", "Ending..."]}
+          busy={action.busy === "end"}
+          problem={action.failedKey === "end" ? action.problem : null}
+          overrides={overrides}
+          onConfirm={end}
+          onClose={() => setEnding(false)}
+        >
+          The free plan stops at once. If this server charges for plans, the team can&apos;t publish or connect accounts until it has a plan again.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

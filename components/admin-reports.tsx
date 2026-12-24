@@ -6,6 +6,9 @@ import { isFailure, linkButton, problemText, Status, useAction } from "@/compone
 import { day, Forbidden, td, th } from "@/components/admin";
 import { MaskedText, useReveal } from "@/components/masked-email";
 
+// The most reports brain sends.
+const MOST = 200;
+
 const kinds = {
   page: { path: "/p/", noun: "page", takeDown: takeDownPage },
   wall: { path: "/wall/", noun: "wall", takeDown: hideWall },
@@ -51,6 +54,7 @@ export function AdminReports() {
   return (
     <div className="grid gap-4">
       <Status problem={problem} done={done} />
+      {rows.length >= MOST && <p className="text-ink-soft">Showing the newest {MOST} reports.</p>}
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Reported pages and walls, newest first</caption>

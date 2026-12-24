@@ -910,6 +910,11 @@ test("teams: comp a plan, end a comp, and a paid plan offers neither", async ({ 
   await expect(rows(page).nth(1)).toContainText("Scheduler and Automation, comped");
   await expect(rows(page).nth(1).getByRole("status")).toHaveText("Comped Scheduler and Automation.");
   await page.getByRole("button", { name: "End comp for Acme" }).click();
+  const ending = page.getByRole("dialog", { name: "End the comp for Acme?" });
+  await expect(ending).toContainText("The free plan stops at once.");
+  expect(state.plans).toHaveLength(1);
+  await ending.getByRole("button", { name: "Yes, end it" }).click();
+  await expect(ending).toHaveCount(0);
   await expect(rows(page).nth(0)).toContainText("Scheduler and Automation, canceled");
   await expect(rows(page).nth(0).getByRole("button", { name: "Comp Acme" })).toBeVisible();
 

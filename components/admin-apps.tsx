@@ -107,6 +107,11 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
     setExtra(null);
     setGenerated(null);
   };
+  // The tick saves on its own: what is typed in the form below, and not saved yet, stays.
+  const ticked = (a: SocialApp) => {
+    onChange(a);
+    setupChanged();
+  };
   const overrides: Partial<Record<Failure, ReactNode>> = {
     forbidden: "You don't have access to the admin panel.",
     invalid_client_id: `Check the ${app.id_label}. It is one word with no spaces, at most 200 characters.`,
@@ -207,7 +212,7 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
           Step by step guide for {app.name}
         </Link>
       </p>
-      {app.flag && <FlagTick provider={app.provider} flag={app.flag} onChange={show} />}
+      {app.flag && <FlagTick provider={app.provider} flag={app.flag} onChange={ticked} />}
       <form onSubmit={onSubmit} className="grid gap-3">
         <div className="grid gap-1.5">
           <label htmlFor={`${id}-id`} className="label">

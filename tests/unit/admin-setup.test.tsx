@@ -241,6 +241,31 @@ describe("skipped steps are kept on the server", () => {
     await waitFor(() => expect(server).toEqual([]));
   });
 
+  it("keeps what another admin skipped since this page was read", async () => {
+    const { SetupChecklist } = await pages();
+    render(<SetupChecklist />);
+    const skip = await screen.findByRole("button", { name: "Skip: Set up email" });
+    server = ["backup"];
+    fireEvent.click(skip);
+    await waitFor(() => expect(server).toEqual(["backup", "email"]));
+  });
+
+  it("keeps both of two quick skips", async () => {
+    const { skipSetupStep } = await pages();
+    expect(await Promise.all([skipSetupStep("email"), skipSetupStep("backup")])).toEqual([true, true]);
+    expect(server).toEqual(["email", "backup"]);
+  });
+
+  it("saves nothing when the server's list cannot be read first", async () => {
+    const { SetupChecklist } = await pages();
+    render(<SetupChecklist />);
+    const skip = await screen.findByRole("button", { name: "Skip: Set up email" });
+    api.getSetupState.mockResolvedValue("network");
+    fireEvent.click(skip);
+    expect((await screen.findByRole("alert")).textContent).toContain("could not be saved");
+    expect(api.saveSetupState).not.toHaveBeenCalled();
+  });
+
   it("takes over what this browser skipped before, once, and then forgets it", async () => {
     window.localStorage.setItem("sr-setup-skipped", JSON.stringify(["email", "backup"]));
     server = ["backup", "monitoring"];

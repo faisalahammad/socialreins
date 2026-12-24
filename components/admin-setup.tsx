@@ -19,14 +19,12 @@ const browserStorage = () => {
 let cache: Promise<SetupStep[] | null> | null = null;
 let overviewCache: ReturnType<typeof getOverview> | null = null;
 const listeners = new Set<() => void>();
-// The steps skipped on the server as of the last read. They live there (every admin and browser sees the same list), not in a browser.
-let skipped: string[] = [];
 
 // The overview is read once for the checklist and the warnings above it.
 const overviewOnce = () => (overviewCache ??= getOverview());
 
-// The server's list. What an older version of this page kept in this browser is added to it once, then dropped, so nobody is asked
-// about a step they already skipped. A list brain will not take now stays in the browser and is tried again at the next load.
+// The server's list of skipped steps, the same for every admin and browser. What an older version of this page kept in this browser is added
+// to it once, then dropped, so nobody is asked about a step they already skipped. A list brain will not take now stays in the browser and is tried again at the next load.
 async function readSkippedSteps(): Promise<string[]> {
   const state = await getSetupState();
   if (isFailure(state)) return [];
@@ -47,7 +45,6 @@ async function readSkippedSteps(): Promise<string[]> {
 async function load(): Promise<SetupStep[] | null> {
   const [admins, apps, settings, signup, skips] = await Promise.all([listAdmins(), listSocialApps(), getServerSettings(), getSignupSettings(), readSkippedSteps()]);
   if (isFailure(admins) || isFailure(apps) || isFailure(settings)) return null;
-  skipped = skips;
   const overview = apps.some((a) => a.configured) ? null : await overviewOnce();
   return setupSteps(admins, apps, settings, skips, {
     accounts: overview && !isFailure(overview) ? overview.accounts.total : null,
@@ -60,20 +57,28 @@ function cached(): Promise<SetupStep[] | null> {
   return cache;
 }
 
-// Saves the new list for the whole server; false when brain would not take it, and then nothing changed.
-async function saveSkipped(next: string[]): Promise<boolean> {
-  const saved = await saveSetupState(next);
-  if (isFailure(saved)) return false;
-  skipped = saved.skipped;
+// Saves a change to the server's list as it is now: another admin may have changed it since this page read it. False when the list could
+// not be read or brain would not take it, and then nothing changed.
+// One at a time, so two quick presses do not both start from the same list.
+let saving: Promise<unknown> = Promise.resolve();
+function saveSkipped(change: (now: string[]) => string[]): Promise<boolean> {
+  const next = saving.then(() => saveNow(change));
+  saving = next.catch(() => undefined);
+  return next;
+}
+async function saveNow(change: (now: string[]) => string[]): Promise<boolean> {
+  const now = await getSetupState();
+  if (isFailure(now)) return false;
+  if (isFailure(await saveSetupState(change(now.skipped)))) return false;
   setupChanged();
   return true;
 }
 
 // A step the admin does not want or need: marked skipped for the whole server, and shown as skipped from then on, on every page.
-export const skipSetupStep = (id: string) => saveSkipped(mergeSkipped(skipped, [id]));
+export const skipSetupStep = (id: string) => saveSkipped((now) => mergeSkipped(now, [id]));
 
 // Takes a skip back, so a step chosen by mistake counts again.
-export const unskipSetupStep = (id: string) => saveSkipped(skipped.filter((x) => x !== id));
+export const unskipSetupStep = (id: string) => saveSkipped((now) => now.filter((x) => x !== id));
 
 export function setupChanged() {
   cache = null;

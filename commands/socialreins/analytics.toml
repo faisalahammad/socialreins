@@ -2,5 +2,5 @@ description = "Summarize recent SocialReins analytics"
 prompt = """
 Summarize SocialReins post analytics: {{args}}
 
-Call get-analytics with from and to as UTC days when given, otherwise use the default last 30 days. Report only the returned totals, platforms and top posts, and name the networks that provide metrics (Bluesky, Facebook, Instagram and YouTube).
+Call get-analytics with from and to as UTC days when given, otherwise use the default last 30 days. Report only the returned totals, platforms and top posts, and name the networks that provide metrics (the ones in supported in the answer).
 """

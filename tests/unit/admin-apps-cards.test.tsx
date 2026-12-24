@@ -146,6 +146,17 @@ describe("the Social apps cards", () => {
     expect(await screen.findByText(/Saved\./)).toBeTruthy();
   });
 
+  it("keeps a generated token that is not saved yet when the tick is pressed", async () => {
+    api.listSocialApps.mockResolvedValue([meta()]);
+    render(<AdminApps />);
+    fireEvent.click(await screen.findByRole("button", { name: "Generate a verify token" }));
+    const token = screen.getByTestId("generated-token").textContent;
+    api.saveSocialAppFlag.mockResolvedValue(meta({ flag: { label: "Meta approved the Human Agent feature", help: "x", on: true, source: "saved" } }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Meta approved the Human Agent feature" }));
+    await screen.findByText(/It is on\./);
+    expect(screen.getByTestId("generated-token").textContent).toBe(token);
+  });
+
   it("shows a tick that comes from the server's settings as ticked, and says where it came from", async () => {
     api.listSocialApps.mockResolvedValue([linkedin({ flag: { label: "LinkedIn approved the Community Management API", help: "x", on: true, source: "env" } })]);
     render(<AdminApps />);

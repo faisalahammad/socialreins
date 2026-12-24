@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { AdminSettingsGroup } from "@/components/admin-settings-group";
-import { inUse, PRIVACY_URL_KEY, RETENTION_KEY, SERVER_UNITS, TERMS_REQUIRED_KEY, TERMS_URL_KEY, type ServerSettingGroup } from "@/lib/admin";
+import { inUse, PRIVACY_URL_KEY, RETENTION_KEY, SERVER_UNITS, TERMS_REQUIRED_KEY, TERMS_URL_KEY, withoutSaved, type ServerSettingGroup } from "@/lib/admin";
 
 // Whether people are asked to accept Terms and a Privacy Policy, and which of the operator's own addresses is still missing. `configured` is
 // brain's own word: false while they are asked and an address is missing on a server that is not the hosted service.
@@ -17,12 +17,12 @@ export function legalState(g: ServerSettingGroup): { asked: boolean; missing: ("
 }
 
 // A shorter keep-time deletes inbox items for good at the next daily run, so a save that would shorten it (or end "keep everything") asks first.
-// `values` is what would be sent; an empty box means the default.
+// `values` is what would be sent; an empty box means the server's own setting, else the default.
 export function retentionQuestion(g: ServerSettingGroup, values: Record<string, string>): string | null {
   const row = g.settings.find((s) => s.key === RETENTION_KEY);
   if (!row || !(RETENTION_KEY in values)) return null;
   const now = Number(inUse(row) ?? "");
-  const next = Number(values[RETENTION_KEY] === "" ? (row.default ?? "") : values[RETENTION_KEY]);
+  const next = Number(values[RETENTION_KEY] === "" ? withoutSaved(row) : values[RETENTION_KEY]);
   if (!Number.isFinite(now) || !Number.isFinite(next) || next <= 0) return null;
   if (now !== 0 && next >= now) return null;
   return `From the next daily run, inbox items older than ${next} days are deleted for good, with their replies. ${now === 0 ? "Today nothing is deleted." : `Today the limit is ${now} days.`} Contacts, posts and media stay. This cannot be undone.`;

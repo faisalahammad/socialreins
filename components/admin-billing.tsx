@@ -1,7 +1,7 @@
 "use client";
 
 import { AdminSettingsGroup } from "@/components/admin-settings-group";
-import { inUse, type ServerSettingGroup } from "@/lib/admin";
+import { inUse, withoutSaved, type ServerSettingGroup } from "@/lib/admin";
 
 const SWITCH = "billing.enabled";
 
@@ -10,7 +10,7 @@ export function billingQuestion(g: ServerSettingGroup, values: Record<string, st
   const row = g.settings.find((s) => s.key === SWITCH);
   if (!row || !(SWITCH in values)) return null;
   const now = inUse(row) === "true";
-  const next = values[SWITCH] === "true";
+  const next = (values[SWITCH] || withoutSaved(row)) === "true";
   if (now === next) return null;
   return next
     ? "Every team then needs a plan, from the moment you save. A team without one can't publish or connect accounts, and its scheduled posts wait until its owner chooses a plan. You can give a team a free plan first, in Admin, Teams."

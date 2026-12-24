@@ -7,11 +7,13 @@ import {
   getServerSettings,
   groupOf,
   inUse,
+  PAIRED_KEYS,
   removeServerSetting,
   saveServerSettings,
   settingsBody,
   sourceText,
   toUnit,
+  withoutSaved,
   type ServerSetting,
   type ServerSettingGroup,
   type ServerSettings,
@@ -119,10 +121,17 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
   const current = badge?.(group);
   const needs = test?.needs?.(group) ?? null;
   const saved = group.settings.filter((s) => s.source === "saved");
+  // Taking a value away can do what a save asks about first (delete inbox items, start charging), so it says the same.
+  const removal = removing && (confirmSave?.(group, { [removing.key]: withoutSaved(removing) }) ?? null);
 
   function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const scaled = settingsBody(group as ServerSettingGroup, Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, units[k] ? fromUnit(v, units[k]) : v])));
+    // A box nobody touched sends the saved number itself: what it shows may be rounded.
+    const kept = (k: string, v: string) => {
+      const value = (group as ServerSettingGroup).settings.find((s) => s.key === k)?.value;
+      return value && toUnit(value, units[k]) === v.trim() ? value : fromUnit(v, units[k]);
+    };
+    const scaled = settingsBody(group as ServerSettingGroup, Object.fromEntries(Object.entries(typed).map(([k, v]) => [k, units[k] ? kept(k, v) : v])));
     const question = confirmSave?.(group as ServerSettingGroup, scaled) ?? null;
     if (question) setAsking({ question, values: scaled });
     else send(scaled);
@@ -299,7 +308,8 @@ export function AdminSettingsGroup({ group: name, intro, steps, badge, placehold
           onConfirm={() => remove(removing)}
           onClose={() => setRemoving(null)}
         >
-          It is deleted. If the server has its own setting for it, that is used again.
+          It is deleted{PAIRED_KEYS.includes(removing.key) && ", with the other key it works with"}. If the server has its own setting for it, that is used again.
+          {removal && <> {removal}</>}
         </ConfirmDialog>
       )}
     </div>
