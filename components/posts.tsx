@@ -68,7 +68,7 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   media_type_not_supported: "A media file is a type this platform doesn't take. Bluesky and X take JPEG, PNG, WebP or GIF images or an MP4 or MOV video, Instagram JPEG, PNG or WebP images or videos, TikTok a video or JPEG, PNG or WebP photos, Pinterest JPEG, PNG or WebP images or one video, Telegram JPEG, PNG or WebP images or MP4 videos, YouTube one MP4 or MOV video, and only LinkedIn takes a PDF.",
   mixed_media: "A video goes on its own on Bluesky, Facebook, LinkedIn, X, TikTok and Pinterest (a PDF on LinkedIn and a GIF on X too): post it without the other images.",
   media_source_unreadable: "A video from Google Drive can't be read now. Check that it is an MP4 or MOV and that the team's Google Drive is still connected (Team, Google Drive), then pick the video again.",
-  media_too_large: "A media file is too large: images of at most 1 MB on Bluesky, 5 MB on X (a GIF 15 MB), a video of at most 50 MB on Telegram, and no file over 100 MB.",
+  media_too_large: "A media file is too large: up to 100 MB, or a video up to 1 GB, and less on some networks.",
   invalid_cover_type: "The cover image must be a JPEG or PNG (Instagram also takes WebP).",
   alt_text_too_long: "An image's alt text is too long: at most 1000 characters.",
   invalid_alt_text: "An image's alt text has a character that is not allowed. Use plain text.",

@@ -184,6 +184,8 @@ export function ReplyImages({ pictures: r, platform, dm }: { pictures: ReplyPict
                       maxLength={REPLY_ALT_MAX}
                       placeholder="What the picture shows, for people who cannot see it"
                       onChange={(e) => r.setAlt(p.key, e.target.value)}
+                      // Enter would send the reply this field sits in.
+                      onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
                     />
                   </>
                 )}

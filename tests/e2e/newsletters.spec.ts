@@ -264,6 +264,33 @@ test("the logo is saved with the sender, sent again on every save, refused under
   expect(state.patches.at(-1)).toEqual({ newsletter_sender: { ...sender, logo: null } });
 });
 
+test("text not saved asks before a reload, and New newsletter is empty after a save", async ({ page }) => {
+  await brain(page);
+  const warns = () =>
+    page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  await page.goto("/newsletters");
+  await page.getByRole("link", { name: "New newsletter" }).click();
+  // By role: Next keeps the page in the document, hidden, after it is left.
+  const subject = page.getByRole("textbox", { name: "Subject" });
+  await expect(subject).toHaveValue("");
+  expect(await warns()).toBe(false);
+  await subject.fill("Autumn menu");
+  expect(await warns()).toBe(true);
+  await page.getByRole("textbox", { name: "Newsletter" }).fill("Hello readers.");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/newsletters\/n-new$/);
+  await expect(subject).toHaveValue("Autumn menu");
+  expect(await warns()).toBe(false);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/newsletters\/new$/);
+  await expect(subject).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Newsletter" })).toHaveValue("");
+});
+
 test("compose shows the email as it will read, counts as you type, and saves a draft", async ({ page }) => {
   const state = await brain(page, { list: [] });
   await page.goto("/newsletters/new");

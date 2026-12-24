@@ -1,8 +1,8 @@
 import { api, failure, request, type Failure } from "@/lib/auth";
 import { refreshAttention } from "@/lib/attention-signal";
-import { atHandle, CONNECT_TIMEOUT_MS } from "@/lib/connections";
-import { mastodonLength } from "@/lib/counts";
-import { graphemes, threadsLength } from "@/lib/posts";
+import { atHandle, CONNECT_TIMEOUT_MS, type Connection } from "@/lib/connections";
+import { mastodonLength, X_LONG_CHARS } from "@/lib/counts";
+import { graphemes, threadsLength, utf8Bytes, xWeight } from "@/lib/posts";
 import { platformName } from "@/components/platform-icons";
 import { defaultShortcuts, shortcutKeyLabel, typing as typingIn, type ShortcutId, type ShortcutKeys } from "@/lib/shortcuts";
 
@@ -202,17 +202,18 @@ export type ItemPage = { items: Item[]; next_cursor: string | null; post_counts?
 // Bluesky's limits as brain checks them: a public reply is a post, a DM is a chat message.
 export const MAX_PUBLIC = 300;
 export const MAX_DM = 1000;
-// Facebook takes comments of 8000 characters and messages of 2000; Instagram comments of 2200 and messages of 1000;
-// X replies of 280 and messages of 10,000; Threads replies of 500 and no messages; YouTube replies of 10,000 and no messages. The reply counter counts characters, X weights them
-// (a link is 23) and Threads counts an emoji as its UTF-8 bytes (`replyLength`), so brain has the last word.
+// Facebook takes comments of 8000 characters and messages of 2000; Instagram comments of 2200 and messages of 1000 bytes;
+// X replies of 280 (25,000 on a paid plan) and messages of 10,000; Threads replies of 500, YouTube of 10,000 and LinkedIn of 1250, and no messages.
+// `replyLength` counts as brain does (services/inbox.rs `fits_for`).
 const META_MAX: Record<string, { public: number; dm: number }> = {
   facebook: { public: 8000, dm: 2000 },
   instagram: { public: 2200, dm: 1000 },
   threads: { public: 500, dm: 0 },
   x: { public: 280, dm: 10000 },
   youtube: { public: 10000, dm: 0 },
+  linkedin: { public: 1250, dm: 0 },
   telegram: { public: 4096, dm: 4096 },
-  // Mastodon's own default. A server may take more or less, and brain adds the author's name in front, so brain has the last word.
+  // Mastodon's own default; the account's server says its own (`mastodon_limits`). brain adds the author's name in front, so brain has the last word.
   mastodon: { public: 500, dm: 500 },
 };
 // Mastodon shows a private message to everyone it names, so whoever the text names besides the person it answers is
@@ -223,29 +224,41 @@ export function alsoReads(i: Pick<Item, "kind" | "platform" | "author">, text: s
   const named = [...text.matchAll(/(?<![\w/@.])@\w+(?:[.-]\w+)*(?:@\w+(?:[.-]\w+)+)?/g)].map((m) => m[0]);
   return [...new Set(named)].filter((n) => n.slice(1).toLowerCase() !== theirs);
 }
-// What a reply counts against `maxFor`: Threads counts an emoji as its UTF-8 bytes, Mastodon a link as 23, every other network a character.
-export const replyLength = (provider: string | undefined, text: string) =>
-  provider === "threads" ? threadsLength(text) : provider === "mastodon" ? mastodonLength(text) : graphemes(text);
-export const maxFor = (kind: Item["kind"], provider?: string) => {
+// What a reply counts against `maxFor`: Threads counts an emoji as its UTF-8 bytes, Mastodon a link as 23, X weighs a public
+// reply as a post, Instagram counts a message's bytes, Bluesky graphemes and every other network code points.
+export const replyLength = (provider: string | undefined, text: string, dm = false) => {
+  if (provider === "threads") return threadsLength(text);
+  if (provider === "mastodon") return mastodonLength(text);
+  if (provider === "x" && !dm) return xWeight(text);
+  if (provider === "instagram" && dm) return utf8Bytes(text);
+  return !provider || provider === "bluesky" ? graphemes(text) : [...text].length;
+};
+// The account's own limits, where brain names them.
+export type ReplyLimits = Pick<Connection, "long_posts" | "mastodon_limits">;
+export const maxFor = (kind: Item["kind"], provider?: string, account?: ReplyLimits) => {
+  if (provider === "x" && kind !== "dm" && account?.long_posts) return X_LONG_CHARS;
+  if (provider === "mastodon" && account?.mastodon_limits) return account.mastodon_limits.max_characters;
   const meta = provider ? META_MAX[provider] : undefined;
   if (meta) return kind === "dm" ? meta.dm : meta.public;
   return kind === "dm" ? MAX_DM : MAX_PUBLIC;
 };
 
 // What a network takes of a reply, said when the count is hovered: the limit and what else it holds to.
-export function limitNote(provider: string | undefined, dm: boolean): string {
+export function limitNote(provider: string | undefined, dm: boolean, account?: ReplyLimits): string {
   const name = provider ? platformName(provider) : "This network";
   const n = (v: number) => v.toLocaleString("en-US");
   const kind = dm ? "messages" : provider === "facebook" || provider === "instagram" ? "comments" : "replies";
-  const max = maxFor(dm ? "dm" : "comment", provider);
+  const max = maxFor(dm ? "dm" : "comment", provider, account);
+  const unit = provider === "instagram" && dm ? "bytes" : "characters";
   const extra: Record<string, string> = {
-    x: " A link counts as 23 characters.",
+    x: dm ? "" : " A link counts as 23 characters.",
+    instagram: dm ? " An accented letter or an emoji counts as 2 or more." : "",
     threads: " An emoji counts as its bytes, usually 4.",
     telegram: " Plain text only.",
     mastodon: " A link counts as 23 characters, and the name of the person you answer counts too.",
     bluesky: dm ? "" : " A reply can carry up to 4 pictures.",
   };
-  return `${name} takes ${kind} of up to ${n(max)} characters.${extra[provider ?? ""] ?? ""}`;
+  return `${name} takes ${kind} of up to ${n(max)} ${unit}.${extra[provider ?? ""] ?? ""}`;
 }
 
 export const kindName: Record<Item["kind"], string> = { comment: "Comment", mention: "Mention", dm: "DM", follow: "Follow", like: "Like", repost: "Repost" };
@@ -454,21 +467,39 @@ export const assignItem = (id: string, userId: string | null, conversation = fal
 // Drops the AI reply an automation held on the item.
 export const discardDraft = (id: string) => api<Item>(`/v1/inbox-items/${enc(id)}`, "PATCH", { discard_draft: true });
 
-// The same change on several items at once, at most 200, in one transaction: either all of them
+// The same change on several items at once. brain takes 200 a call, and in one call either all of them
 // change or none does. `conversation` covers every DM of a selected DM's conversation, as one
 // item's PATCH does, and changes nothing more for a comment or mention.
 export type BulkItemResult = { id: string; changed: boolean; error?: string };
-export type BulkChanged = { changed: number; results: BulkItemResult[] };
+// `left`: a later call of 200 failed, so these ids were not done, and why.
+export type BulkLeft = { left?: { ids: string[]; problem: Failure } };
+export type BulkChanged = { changed: number; results: BulkItemResult[] } & BulkLeft;
 // Brain refused the whole request because some ids are not this team's: nothing changed, and
 // `ids` says which, so a page can name them.
 export type BulkRefusal = { error: "not_found"; ids: string[] };
 export const isBulkRefusal = (r: unknown): r is BulkRefusal =>
   typeof r === "object" && r !== null && Array.isArray((r as BulkRefusal).ids);
+const MAX_BULK = 200;
+// Sends `ids` 200 at a time and stops at the first call that fails. When none went through, its answer is the answer.
+async function inBulk<T extends { results: unknown[] }>(ids: string[], send: (ids: string[]) => Promise<T | BulkRefusal | Failure>): Promise<(T & BulkLeft) | BulkRefusal | Failure> {
+  const first = await send(ids.slice(0, MAX_BULK));
+  if (typeof first === "string" || isBulkRefusal(first)) return first;
+  let all: T & BulkLeft & { changed?: number } = first;
+  for (let at = MAX_BULK; at < ids.length; at += MAX_BULK) {
+    const r = await send(ids.slice(at, at + MAX_BULK));
+    if (typeof r === "string" || isBulkRefusal(r)) return { ...all, left: { ids: ids.slice(at), problem: typeof r === "string" ? r : "not_found" } };
+    all = { ...all, results: [...all.results, ...r.results], ...("changed" in r && { changed: (all.changed ?? 0) + Number(r.changed) }) };
+  }
+  return all;
+}
 export async function bulkChange(
   ids: string[],
   change: { state?: ItemState; assigned_to?: string | null },
   conversation = true,
 ): Promise<BulkChanged | BulkRefusal | Failure> {
+  return inBulk(ids, (some) => changeSome(some, change, conversation));
+}
+async function changeSome(ids: string[], change: { state?: ItemState; assigned_to?: string | null }, conversation: boolean): Promise<BulkChanged | BulkRefusal | Failure> {
   const res = await request("/v1/inbox-items/bulk", "PATCH", { ids, ...change, ...whole(conversation) });
   if (typeof res === "string") return res;
   if (res.status === 404) {
@@ -502,11 +533,9 @@ export type BulkModerationRow = { id: string; state: BulkModerationState; error?
 // What one request can do: hide, show or delete a Facebook or Instagram comment, or hold or
 // publish a YouTube one. Deleting is for owners and admins, as with the single call.
 export type BulkModerationAction = "hide" | "unhide" | "delete" | "hold" | "publish";
-export type BulkModerated = { action: BulkModerationAction; results: BulkModerationRow[] };
-export async function bulkModerate(
-  ids: string[],
-  action: BulkModerationAction,
-): Promise<BulkModerated | BulkRefusal | Failure> {
+export type BulkModerated = { action: BulkModerationAction; results: BulkModerationRow[] } & BulkLeft;
+export const bulkModerate = (ids: string[], action: BulkModerationAction): Promise<BulkModerated | BulkRefusal | Failure> => inBulk(ids, (some) => moderateSome(some, action));
+async function moderateSome(ids: string[], action: BulkModerationAction): Promise<BulkModerated | BulkRefusal | Failure> {
   const res = await request("/v1/inbox-items/bulk-moderate", "POST", { ids, action });
   if (typeof res === "string") return res;
   if (res.status === 404) {

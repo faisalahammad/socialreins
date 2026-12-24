@@ -277,6 +277,36 @@ test("a new draft is saved with its name, tag, network and message", async ({ pa
   expect(state.sends).toEqual([]);
 });
 
+test("text not saved asks before a reload, and New broadcast is empty after a save", async ({ page }) => {
+  await brain(page);
+  const warns = () =>
+    page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  await page.goto("/broadcasts");
+  const start = page.getByRole("link", { name: "New broadcast" });
+  await start.click();
+  // By role: Next keeps the page in the document, hidden, after it is left.
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await expect(name).toHaveValue("");
+  expect(await warns()).toBe(false);
+  await name.fill("Autumn news");
+  expect(await warns()).toBe(true);
+  await page.getByRole("combobox", { name: "Send to everyone tagged" }).selectOption("vip");
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("Hi {name}!");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/broadcasts\/b-new$/);
+  await expect(reach(page)).toHaveText("12 of 20 people will get this");
+  expect(await warns()).toBe(false);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/broadcasts\/new$/);
+  await expect(name).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled();
+});
+
 test("a message past the limit is not saved, and brain's refusal lands on its field", async ({ page }) => {
   const state = await brain(page);
   await page.route(/\/v1\/broadcasts$/, (route) => (route.request().method() === "POST" ? route.fulfill({ status: 422, json: { error: "invalid_broadcast", field: "tag" } }) : route.fallback()));

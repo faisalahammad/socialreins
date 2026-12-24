@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PostEditor } from "@/components/post-editor";
+import { NewPost } from "@/components/post-editor";
 import { PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "New post on SocialReins" };
@@ -23,5 +23,5 @@ export default function NewPostPage({ searchParams }: Props) {
 async function Editor({ searchParams }: Props) {
   const params = await searchParams;
   const one = (v?: string | string[]) => (typeof v === "string" ? v : undefined);
-  return <PostEditor from={one(params.from)} testimonial={one(params.testimonial)} />;
+  return <NewPost from={one(params.from)} testimonial={one(params.testimonial)} />;
 }

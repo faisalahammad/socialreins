@@ -64,6 +64,9 @@ describe("ReplyImages", () => {
     expect(screen.getByTestId("links").textContent).toContain(":A cat on a sofa");
     expect(screen.getByRole("button", { name: "Remove image 1, cat.png" })).toBeTruthy();
     expect(upload).toHaveBeenCalledTimes(2);
+    // Enter in it would send the reply: the browser's own submit is stopped (false), other keys are left alone.
+    expect(fireEvent.keyDown(alt, { key: "Enter" })).toBe(false);
+    expect(fireEvent.keyDown(alt, { key: "a" })).toBe(true);
   });
 
   it("stops at four, says so, and names a file left out", async () => {

@@ -4,10 +4,12 @@ import { PostPagePanel } from "@/components/post-page-panel";
 import { PostDetail, PostSummary } from "@/components/post-detail";
 import { Preview } from "@/components/post-preview";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { Activity, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { TeamLink as Link } from "@/components/team-link";
-import { useTeamPath, useTeamRouter as useRouter } from "@/components/team-link";
+import { usePagePath, useTeamPath, useTeamRouter as useRouter } from "@/components/team-link";
+import { ConfirmDialog } from "@/components/dialog";
+import { useUnsavedWarning } from "@/components/use-unsaved";
 import type { Failure } from "@/lib/auth";
 import { listConnections, needingReconnect, xLongPosts, type Connection } from "@/lib/connections";
 import {
@@ -159,7 +161,8 @@ function platformProblem(platform: Platform, failure: Failure, xLong = false): R
 
 // `id` opens a saved post; `from` starts a new one as a copy of that post (Duplicate);
 // `testimonial` starts a new one from a quote kept on Testimonials (Post it).
-export function PostEditor({ id, from, testimonial }: { id?: string; from?: string; testimonial?: string }) {
+// `onSaved`: a new post was saved and its address is about to become /posts/<ref>.
+export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; from?: string; testimonial?: string; onSaved?: (ref: string) => void }) {
   useShortcutGroups("composer", [
     {
       title: "Writing a post",
@@ -227,16 +230,6 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const [chosen, setChosen] = useState<Platform[] | null>(null);
   // The accounts picked per platform; a platform not in it goes to every one of its accounts in the set.
   const [picked, setPicked] = useState<Partial<Record<Platform, string[]>>>({});
-  // The set is the one picked in the top bar: a new post follows it when it changes.
-  const [seenSet, setSeenSet] = useState(currentSet);
-  if (seenSet !== currentSet) {
-    setSeenSet(currentSet);
-    if (!id && Array.isArray(sets) && sets.some((s) => s.id === currentSet)) {
-      setSetId(currentSet);
-      setChosen(null);
-      setPicked({});
-    }
-  }
   // Files still uploading in any media box; nothing saves until they are in or cancelled.
   const [uploading, setUploading] = useState(0);
   const onUploading = (delta: number) => setUploading((n) => n + delta);
@@ -276,6 +269,31 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const addPartRef = useRef<HTMLButtonElement>(null);
   const partRefs = useRef<(HTMLTextAreaElement | null)[]>([]);
   const { busy, problem, done, run } = useAction();
+  // What runs once the person agrees to drop their unsaved changes.
+  const [dropping, setDropping] = useState<{ go: () => void } | null>(null);
+  // The form as text, against what it was when it was last filled (null: just filled), to tell whether something is unsaved.
+  // A saved post's repeat saves by itself, and its labels count only once touched.
+  const form = JSON.stringify([body, media, alts, thread, comment, commentCustom, cover, utm, shortLinks, labelsTouched && labelIds, tiktok, ytPrivacy, trial, pin, custom, mediaCustom, at, picked, chosen, listId, !post && repeat]);
+  const [filled, setFilled] = useState<string | null>(null);
+  if (filled === null) setFilled(form);
+  const dirty = filled !== null && filled !== form && (post === null || (!isFailure(post) && canEdit(post)));
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  });
+  useUnsavedWarning(dirty);
+  // The post `from` was copied from, so showing this page again does not copy it over the form.
+  const copiedFrom = useRef<string | undefined>(undefined);
+  // A new post follows the set picked in the top bar while it is empty; a saved or started one stays in its set.
+  const [seenSet, setSeenSet] = useState(currentSet);
+  if (seenSet !== currentSet) {
+    setSeenSet(currentSet);
+    if (!id && !post && !dirty && !body && media.length === 0 && Array.isArray(sets) && sets.some((s) => s.id === currentSet)) {
+      setSetId(currentSet);
+      setChosen(null);
+      setPicked({});
+    }
+  }
   const confirmRef = useRef<HTMLButtonElement>(null);
   const askRef = useRef<HTMLButtonElement>(null);
   const askAllRef = useRef<HTMLButtonElement>(null);
@@ -284,6 +302,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
 
   function load(p: Post) {
     setPost(p);
+    setFilled(null);
     setSetId(p.social_set_id);
     setBody(p.body);
     setMedia(p.media);
@@ -375,6 +394,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     if (id) listMembers().then((r) => Array.isArray(r) && setAuthors(Object.fromEntries(r.map((m) => [m.id, m.name || m.email]))));
     if (id)
       getPost(id).then((r) => {
+        // This also runs when Next shows the page again (Back): never over unsaved edits.
+        if (dirtyRef.current) return;
         if (isFailure(r)) return setPost(r);
         // An old address with the UUID moves to the post's number, unless the person has already left this page.
         if (id !== postRef(r) && window.location.pathname.endsWith(`/posts/${id}`)) window.history.replaceState(null, "", to(`/posts/${postRef(r)}`) + window.location.search + window.location.hash);
@@ -382,14 +403,15 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         if (r.group_id) listPosts({ group_id: r.group_id }).then((g) => {
           if (!Array.isArray(g)) return;
           setGroup(g);
-          setLabelIds(unionLabels(g).map((l) => l.id));
+          if (!dirtyRef.current) setLabelIds(unionLabels(g).map((l) => l.id));
         });
       });
-    else if (from)
+    else if (from && copiedFrom.current !== from)
       getPost(from).then(async (r) => {
         if (isFailure(r)) return setCopied(r);
         const g = r.group_id ? await listPosts({ group_id: r.group_id }) : null;
         // A group that can't be read still copies the post itself.
+        copiedFrom.current = from;
         copy(r, Array.isArray(g) && g.some((v) => v.id === r.id) ? [r, ...g.filter((v) => v.id !== r.id)] : [r]);
       });
     // copy only calls state setters, so it never goes stale.
@@ -530,6 +552,14 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
       };
       if (o.body !== undefined || o.media || o.thread || o.first_comment !== undefined || o.cover !== undefined) overrides[p] = o;
     }
+    // Publish now leaves a scheduled post its time, so a refused publish changes nothing, and saves only what changed
+    // (or what was sent back, since a save is what clears that).
+    const asIs = (p: Post) => mode === "publish" && !dirty && p.approval !== "rejected";
+    const time = (p: Post) => (mode === "publish" && p.status === "scheduled" ? { scheduled_at: p.scheduled_at } : {});
+    const address = (p: Post) => {
+      onSaved?.(postRef(p));
+      window.history.replaceState(null, "", to(`/posts/${postRef(p)}`));
+    };
     let made = 1;
     let all: Post[] | null = null;
     // A new post scheduled or queued with a repeat: one call on the first post covers its group. A refusal
@@ -548,7 +578,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         // Each version is saved on its own; one that is refused is named and the rest wait for the next save.
         const saved: Post[] = [];
         for (const g of together) {
-          const r = await updatePost(g.id, { ...shared, platform: g.platform, ...entry(g.platform) });
+          const r = asIs(g) ? g : await updatePost(g.id, { ...shared, ...time(g), platform: g.platform, ...entry(g.platform) });
           setGroup((old) => old.map((x) => saved.find((v) => v.id === x.id) ?? x));
           if (isFailure(r)) {
             // The form keeps what was typed; this page's post is the saved one, so leaving the form shows it.
@@ -567,7 +597,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         return isFailure(r) ? r : r[0]!;
       }
       if (postId || selected.length === 1) {
-        const saved = postId ? await updatePost(postId, input) : await createPost(input);
+        const mine = post && !isFailure(post) ? post : null;
+        const saved = !mine ? await createPost(input) : asIs(mine) ? mine : await updatePost(mine.id, { ...input, ...time(mine) });
         if (isFailure(saved)) return saved;
         // Labels are the group's: a change made here reaches the versions not saved with this one.
         if (postId && labelsTouched && input.label_ids) {
@@ -585,7 +616,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
           }
         }
         // Keep this editor mounted on the new post's own address.
-        if (!postId) window.history.replaceState(null, "", to(`/posts/${postRef(saved)}`));
+        if (!postId) address(saved);
         load(saved);
         if (mode !== "publish") return repeating(saved);
         // Group posts a failed Publish now left behind go out with this one.
@@ -600,7 +631,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
       const posts = g.posts;
       made = posts.length;
       // The editor carries on as the first post; the others are listed below it.
-      window.history.replaceState(null, "", to(`/posts/${postRef(posts[0]!)}`));
+      address(posts[0]!);
       load(posts[0]!);
       setGroup(posts);
       if (mode !== "publish") return repeating(posts[0]!);
@@ -768,7 +799,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   const editable = !status || status === "draft" || status === "scheduled";
   const mayReview = manages(user.current_team.role);
   // A member's post can't go out before an owner or admin approved it: brain answers approval_required.
-  const needsApproval = !!user.current_team.require_approval && !mayReview && !(post && !isFailure(post) && post.approval === "approved");
+  // Changing an approved one asks for approval again.
+  const needsApproval = !!user.current_team.require_approval && !mayReview && !(post && !isFailure(post) && post.approval === "approved" && !dirty);
   const setQueue = queueRead?.key === setId && !isFailure(queueRead.value) ? queueRead.value : null;
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // The set's queue zone; the browser's until it is read, or when it can't be.
@@ -988,6 +1020,16 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
     threaded.every((g) => same(g.thread ?? [], threaded[0]!.thread ?? [])) &&
     new Set(changeable.filter((g) => limits[g.platform].cover && oneVideo(g.media)).map((g) => g.cover ?? "")).size <= 1;
   // Every version of a post made for several platforms, so the whole post is one click apart.
+  const dropFirst = (go: () => void) => (dirty ? setDropping({ go }) : go());
+  // Another version's link: asked first while this one has unsaved changes. A new tab leaves this page alone.
+  const toVersion = (g: Post) => (e: MouseEvent) => {
+    if (!dirty || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    dropFirst(() => {
+      load(post!);
+      router.push(`/posts/${postRef(g)}`);
+    });
+  };
   const versions = others.length > 0 && (
     <nav aria-label="Versions of this post" className="grid gap-2">
       <p className="text-sm text-ink-soft">This post has {members.length} versions, one for each platform. Pick one to see or change it.</p>
@@ -1008,7 +1050,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
                   {mark}
                 </span>
               ) : (
-                <Link href={`/posts/${postRef(g)}`} className={`${box} border-ink/10 hover:bg-ink/5`}>
+                <Link href={`/posts/${postRef(g)}`} onClick={toVersion(g)} className={`${box} border-ink/10 hover:bg-ink/5`}>
                   {mark}
                 </Link>
               )}
@@ -1017,12 +1059,12 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         })}
       </ul>
       {together.length > 1 ? (
-        <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy !== null} onClick={() => load(post!)}>
+        <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy !== null} onClick={() => dropFirst(() => load(post!))}>
           Change only the {platformName(post!.platform)} version
         </button>
       ) : (
         fits && (
-          <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy !== null} onClick={() => loadTogether(post!, changeable)}>
+          <button type="button" className="btn btn-secondary btn-sm justify-self-start" disabled={busy !== null} onClick={() => dropFirst(() => loadTogether(post!, changeable))}>
             Change all {changeable.length} versions together
           </button>
         )
@@ -1039,7 +1081,7 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         {others.map((g) => (
           <li key={g.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
             <PlatformMark platform={g.platform} className="size-5" />
-            <Link href={`/posts/${postRef(g)}`} className="min-w-0 flex-1 font-bold hover:underline">
+            <Link href={`/posts/${postRef(g)}`} onClick={toVersion(g)} className="min-w-0 flex-1 font-bold hover:underline">
               {platformName(g.platform)} post
             </Link>
             <StatusBadge status={g.status} />
@@ -1209,6 +1251,8 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
   // Ctrl or Cmd + S saves (never the browser's Save dialog); Ctrl or Cmd + Enter in a text box schedules
   // when a time is set and otherwise moves to the Publish at field. A held key and a save on its way do nothing more.
   function onKeys(e: KeyboardEvent<HTMLFormElement>) {
+    // Enter in a one-line field presses Save draft, which would drop the time: with one set, or being typed, it does nothing.
+    if (e.key === "Enter" && e.target instanceof HTMLInputElement && (at || status === "scheduled" || e.target.id === "post-at")) return e.preventDefault();
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
     const key = e.key.toLowerCase();
     if (key !== "s" && !(key === "enter" && e.target instanceof HTMLTextAreaElement)) return;
@@ -1671,6 +1715,21 @@ export function PostEditor({ id, from, testimonial }: { id?: string; from?: stri
         )}
         {rejecting && post && (
           <ChangesDialog posts={[post, ...group.filter((g) => g.id !== post.id)]} onClose={() => setRejecting(false)} onSend={(_, note) => decide("reject", note)} />
+        )}
+        {dropping && (
+          <ConfirmDialog
+            title="Discard changes"
+            action={["Yes, discard", "Discarding..."]}
+            busy={false}
+            problem={null}
+            onClose={() => setDropping(null)}
+            onConfirm={() => {
+              setDropping(null);
+              dropping.go();
+            }}
+          >
+            Your unsaved changes will be lost.
+          </ConfirmDialog>
         )}
         {/* Save draft is the first submit button, so Enter in a field saves rather than publishes. */}
         <form onSubmit={onSubmit} onKeyDown={onKeys} className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -2370,5 +2429,40 @@ function AltText({ n, of, value, onChange }: { n: number; of: string; value: str
       )}
       {!value.trim() && <p className="hint">Add alt text so screen reader users can follow your post.</p>}
     </div>
+  );
+}
+
+// The New post page. Next keeps this page and its form when the person leaves it, so unsaved text is there on the way
+// back. A saved post took the page to /posts/<ref>: coming to /posts/new again starts a fresh form, and Back to another
+// saved post's address opens that post, with the form kept beside it.
+export function NewPost({ from, testimonial }: { from?: string; testimonial?: string }) {
+  const path = usePagePath();
+  const [fresh, setFresh] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  // The post the form on this page became.
+  const saved = useRef<string | null>(null);
+  // An effect, since the hidden page sees every other page's address and must not act on it.
+  useEffect(() => {
+    const ref = /^\/posts\/([^/]+)$/.exec(path)?.[1];
+    if (!ref) return;
+    setOpen(ref === "new" || ref === saved.current ? null : ref);
+    if (ref !== "new" || !saved.current) return;
+    saved.current = null;
+    setFresh((n) => n + 1);
+  }, [path]);
+  return (
+    <>
+      {open && <PostEditor key={open} id={open} />}
+      <Activity mode={open ? "hidden" : "visible"}>
+        <PostEditor
+          key={fresh}
+          from={from}
+          testimonial={testimonial}
+          onSaved={(ref) => {
+            saved.current = ref;
+          }}
+        />
+      </Activity>
+    </>
   );
 }

@@ -16,6 +16,7 @@ import {
   assignItem,
   bulkChange,
   bulkModerate,
+  type BulkLeft,
   bulkModerationWords,
   moderatePlan,
   type BulkModerationAction,
@@ -118,6 +119,7 @@ import { CreateTask } from "@/components/tasks";
 import { nudgeAttention, refreshAttention } from "@/lib/attention-signal";
 import { isFailure, linkButton, planLimit, problemText, Status, useAction, useSearchInUrl } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
+import { useUnsavedWarning } from "@/components/use-unsaved";
 import { ReplyImageButton, ReplyImages, useReplyPictures } from "@/components/reply-images";
 import { picturesBlock, replyImages, replyImageSupport, type Picture } from "@/lib/reply-images";
 import { ThreadsActions } from "@/components/threads-actions";
@@ -141,7 +143,7 @@ const replyMessages: Partial<Record<Failure, ReactNode>> = {
   rate_limited: "Too many replies and posts in a minute. Wait a minute, then try again.",
   invalid_text: "Write something first, within the length limit.",
   not_found: "This item is no longer there. Reload to see the latest.",
-  timeout: "Bluesky is taking a long time to answer. The reply may still go out, so reload before sending it again.",
+  timeout: "The network is taking a long time to answer. The reply may still go out, so reload before sending it again.",
 };
 
 const accountsLink = (
@@ -624,7 +626,13 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   // the top row. The address is left alone, so filters, views and Back behave as before; a click or J names one.
   const wide = useWide();
   const firstUp = byPost ? postGroups[0]?.rows[0]?.item : ordered[0];
-  const asked = urlItem ?? (wide && firstUp ? firstUp.id : null);
+  // What opened by itself stays open while its row is in the list: a newer item on top must not take a reply being typed away.
+  const [auto, setAuto] = useState<{ key: string; thread: string; id: string } | null>(null);
+  const holds = !urlItem && wide && auto?.key === key && items.some((i) => threadKey(i) === auto.thread);
+  const opens = holds ? auto : !urlItem && wide && firstUp ? { key, thread: threadKey(firstUp), id: firstUp.id } : null;
+  // By value: a new object for the same row must not render again and again.
+  if (opens?.key !== auto?.key || opens?.thread !== auto?.thread || opens?.id !== auto?.id) setAuto(opens);
+  const asked = urlItem ?? opens?.id ?? null;
   // Until the item itself answers, its list row stands in, so a row opens at once.
   const detail = !asked ? null : shown && (shown.asked === asked || (!isFailure(shown.item) && isItem(shown.item, asked))) ? shown.item : (items.find((i) => isItem(i, asked)) ?? null);
   // The rest of this page goes by the item's id.
@@ -755,6 +763,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   };
   // The reply text written for each thread and not yet sent, so what a person typed outlives Mark done, J and K.
   const [drafts] = useState(() => new Map<string, string>());
+  const [unsentText] = useState(() => () => [...drafts.values()].some((t) => t.trim()));
+  useUnsavedWarning(true, unsentText);
   // The row that took the place of one that left: it holds the focus.
   const [landed, setLanded] = useState<{ id: string } | null>(null);
   // A reply just sent moved the list on: the next comment's reply box takes the focus, so the next answer can be typed at once.
@@ -1084,8 +1094,12 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     setBulkSaid(null);
   };
 
-  // Mark done, reopen or assign every ticked row in one request that either changes all of them
+  // Mark done, reopen or assign every ticked row, 200 in a request that either changes all of them
   // or none. The filters stay as they are; the list and the counts are read again.
+  // Rows a later request did not get to: they stay ticked, and this says so.
+  const leftKeys = (r: BulkLeft) => new Set(pickedRows.filter((i) => r.left?.ids.includes(i.id)).map(threadKey));
+  const leftWords = (r: BulkLeft) =>
+    r.left ? ` ${r.left.ids.length} ${r.left.ids.length === 1 ? "item was" : "items were"} not changed. ${problemText(r.left.problem, { ...inboxMessages, not_found: "One of them is no longer in this inbox." })}` : "";
   async function bulkRows(what: "done" | "open" | "assign", userId?: string) {
     if (bulkBusy) return;
     const rows = pickedRows;
@@ -1109,9 +1123,11 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
     }
     // The open comment is one of the ticked ones and leaves this tab: the reader moves to one that stays.
     const open = ordered.findIndex((x) => threadKey(x) === openKey);
-    if (what !== "assign" && what !== state && open >= 0 && picked.has(openKey!)) advance(open, picked);
-    setSel({ key, keys: EMPTY_PICKED });
-    setBulkSaid(bulkWords(what, r, who));
+    const left = leftKeys(r);
+    const done = new Set([...picked].filter((k) => !left.has(k)));
+    if (what !== "assign" && what !== state && open >= 0 && done.has(openKey!)) advance(open, done);
+    setSel({ key, keys: left });
+    setBulkSaid(bulkWords(what, r, who) + leftWords(r));
     // The same filters, read again, and every count with them.
     setReloads((n) => n + 1);
     refreshCounts();
@@ -1161,8 +1177,8 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
       const found = items.find((i) => i.id === row.id);
       if (found) networks[row.id] = platformName(found.platform);
     }
-    setSel({ key, keys: EMPTY_PICKED });
-    setBulkSaid(bulkModerationWords(r, networks));
+    setSel({ key, keys: leftKeys(r) });
+    setBulkSaid(bulkModerationWords(r, networks) + leftWords(r));
     setReloads((n) => n + 1);
     refreshCounts();
   }
@@ -2354,9 +2370,10 @@ function Detail({
   const lastUs = rows.findLast((r) => r.type === "us");
   const seen = dm ? readByThem(rows, item.read_by_them_at) : null;
   const isOpen = item.state === "open" || (dm && ((row?.conversation?.open_count ?? 0) > 0 || thread.some((i) => i.state === "open")));
-  const max = maxFor(item.kind, account?.provider);
+  const provider = account?.provider ?? item.platform;
+  const max = maxFor(item.kind, provider, account);
   const platform = platformName(account?.provider ?? "bluesky");
-  const count = replyLength(account?.provider, text);
+  const count = replyLength(provider, text, dm);
   const sending = generating || pending.some((p) => !settled(p));
   // A Facebook or Instagram comment that is no longer there: asked of brain once for each comment opened, in the background.
   // When it is gone the person is told, and OK keeps it as deleted and done and opens the next one.
@@ -3058,12 +3075,12 @@ function Detail({
               {suggests.busy ? "Writing..." : <>Generate<span className="sr-only"> replies</span></>}
             </button>
           )}
-          <p id="reply-count" title={limitNote(item.platform, dm)} className={`hint ml-auto cursor-help ${count > max ? "font-bold text-signal-deep" : ""}`}>
+          <p id="reply-count" title={limitNote(provider, dm, account)} className={`hint ml-auto cursor-help ${count > max ? "font-bold text-signal-deep" : ""}`}>
             <span aria-hidden="true">
               {count.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
             </span>
             <span className="sr-only">
-              {count} of {max} characters. {limitNote(item.platform, dm)}
+              {count} of {max} {provider === "instagram" && dm ? "bytes" : "characters"}. {limitNote(provider, dm, account)}
             </span>
           </p>
           <SnippetMenu

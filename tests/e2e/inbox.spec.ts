@@ -1028,6 +1028,47 @@ test("the open list picks up new items without a reload", { tag: "@cross-browser
   await expect(rows).toHaveCount(2);
 });
 
+test("a newer item does not take away the reply being typed, and unsent text asks before a reload", async ({ page }) => {
+  const warns = () =>
+    page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+  await page.clock.install();
+  const state = await brain(page, "owner", { items: [item("p1", "comment", "Older comment")] });
+  await page.goto("/inbox/i2");
+  // It opened by itself: the address names no item.
+  const box = page.getByRole("region", { name: "Item" }).getByLabel("Reply publicly");
+  await expect(box).toBeVisible();
+  expect(await warns()).toBe(false);
+  await box.fill("Half an answer");
+  expect(await warns()).toBe(true);
+  state.items.unshift(item("p7", "comment", "Brand new comment", { received_at: ago(0) }));
+  await page.clock.runFor(31_000);
+  const rows = page.getByRole("list", { name: "Items" }).getByRole("listitem");
+  await expect(rows.first()).toContainText("Brand new comment");
+  await expect(rows.nth(1).getByRole("link")).toHaveAttribute("aria-current", "true");
+  await expect(box).toHaveValue("Half an answer");
+  await box.fill("");
+  expect(await warns()).toBe(false);
+});
+
+test("a bulk change that stops partway keeps the rest ticked and says so", async ({ page }) => {
+  const state = await brain(page, "owner", { items: Array.from({ length: 201 }, (_, i) => item(`p${i}`, "comment", `Question ${i}`, { author: { id: `a${i}`, handle: `user${i}`, name: `User ${i}`, avatar_url: null } })) });
+  // Brain takes 200 a call: the second one, with the last item, is refused.
+  await page.route("**/v1/inbox-items/bulk", (route) => (route.request().postDataJSON().ids.length === 1 ? route.fulfill({ status: 429, json: { error: "rate_limited" } }) : route.fallback()));
+  await page.goto("/inbox/i2");
+  await page.getByRole("checkbox", { name: /^Select the comment from User 0$/i }).check();
+  await page.getByRole("checkbox", { name: "Select all on this page" }).check();
+  await expect(page.getByTestId("picked-count")).toHaveText("201 selected");
+  await page.getByRole("group", { name: "Bulk actions" }).getByRole("button", { name: "Mark done" }).click();
+  await expect(page.getByTestId("bulk-said")).toContainText("Marked 200 items done.");
+  await expect(page.getByTestId("bulk-said")).toContainText("1 item was not changed.");
+  expect(state.bulk.map((b) => b.ids.length)).toEqual([200]);
+  await expect(page.getByTestId("picked-count")).toHaveText("1 selected");
+});
+
 test("search asks brain with q, keeps it in the address and on reload", { tag: "@cross-browser" }, async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/inbox/i2");

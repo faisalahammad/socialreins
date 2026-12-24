@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { alsoReads, accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, reactNote, replyTarget, replyTree, assignItem, bulkChange, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
+import { alsoReads, accountGroups, actionButtons, belowPost, isTopComment, repliesUnder, reactNote, replyTarget, replyTree, assignItem, bulkChange, bulkModerate, bulkModerationWords, bulkWords, moderatePlan, chatRows, countItems, dayLabel, getConversation, getThread, hasThread, inboxBadge, initialColour, isActivity, itemSummary, limitNote, listItems, missingContent, maxFor, mergeConversation, mergeFresh, messageCount, moderateItem, readByThem, relativeTime, replyLength, replyToItem, runAction, sentAlready, setItemState, threadKey, type Inbox, type Item, windowNote } from "@/lib/inbox";
 import { apiUrl } from "@/lib/waitlist";
 
 const call = (fetch: ReturnType<typeof vi.fn>) => fetch.mock.calls[0] as unknown as [string, RequestInit];
@@ -193,6 +193,40 @@ describe("inbox requests", () => {
     expect(await bulkChange([], { state: "done" })).toBe("invalid_ids");
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "invalid_assignee" }, { status: 422 })));
     expect(await bulkChange(["p1"], { assigned_to: "u9" })).toBe("invalid_assignee");
+  });
+
+  it("sends more than 200 items 200 at a time, and names the ones a later call did not do", async () => {
+    const ids = Array.from({ length: 450 }, (_, i) => `p${i}`);
+    const sizes: number[] = [];
+    // `failAt`: the call, counted from 1, that brain answers with a rate limit.
+    const answering = (failAt: number) =>
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const got = JSON.parse(String(init.body)) as { ids: string[]; action?: string };
+        sizes.push(got.ids.length);
+        if (sizes.length === failAt) return Response.json({ error: "rate_limited" }, { status: 429 });
+        return Response.json({ changed: got.ids.length, action: got.action, results: got.ids.map((id) => ({ id, changed: true, state: "done" })) });
+      });
+    vi.stubGlobal("fetch", answering(0));
+    const all = await bulkChange(ids, { state: "done" });
+    expect(sizes).toEqual([200, 200, 50]);
+    expect(all).toMatchObject({ changed: 450 });
+    expect(all).not.toHaveProperty("left");
+
+    // The first 200 are done, and the call after them that failed is not sent again nor followed by another.
+    sizes.length = 0;
+    vi.stubGlobal("fetch", answering(2));
+    expect(await bulkChange(ids, { state: "done" })).toMatchObject({ changed: 200, left: { ids: ids.slice(200), problem: "rate_limited" } });
+    expect(sizes).toEqual([200, 200]);
+
+    sizes.length = 0;
+    const hidden = await bulkModerate(ids, "hide");
+    expect(hidden).toMatchObject({ action: "hide", left: { ids: ids.slice(200), problem: "rate_limited" } });
+    expect((hidden as { results: unknown[] }).results).toHaveLength(200);
+
+    // Nothing went through: the failure itself.
+    sizes.length = 0;
+    vi.stubGlobal("fetch", answering(1));
+    expect(await bulkChange(ids, { state: "done" })).toBe("rate_limited");
   });
 
   it("says what a bulk change did and what was already as asked", () => {
@@ -479,6 +513,29 @@ describe("reply limits", () => {
     expect(maxFor("comment", "mastodon")).toBe(500);
     expect(maxFor("dm", "mastodon")).toBe(500);
     expect(replyLength(undefined, "ab")).toBe(2);
+  });
+
+  it("counts and limits X, LinkedIn, Instagram and Mastodon replies as brain does", () => {
+    const link = "see https://example.com/a-very-long-address-that-counts-as-a-link";
+    // A post on X: a link is 23 and an emoji 2. A message there counts characters.
+    expect(replyLength("x", link)).toBe(27);
+    expect(replyLength("x", "😀")).toBe(2);
+    expect(replyLength("x", link, true)).toBe(link.length);
+    expect(maxFor("comment", "x")).toBe(280);
+    expect(maxFor("comment", "x", { long_posts: true })).toBe(25_000);
+    expect(maxFor("dm", "x", { long_posts: true })).toBe(10_000);
+    expect(limitNote("x", true)).toBe("X takes messages of up to 10,000 characters.");
+    expect(maxFor("comment", "linkedin")).toBe(1250);
+    // A joined emoji is one sign on Bluesky, and its parts elsewhere.
+    expect(replyLength("bluesky", "👩‍👧")).toBe(1);
+    expect(replyLength("linkedin", "👩‍👧")).toBe(3);
+    // Instagram counts a message in bytes, a comment in characters.
+    expect(replyLength("instagram", "é😀", true)).toBe(6);
+    expect(replyLength("instagram", "é😀")).toBe(2);
+    expect(limitNote("instagram", true)).toContain("1,000 bytes");
+    const mastodon_limits = { max_characters: 5000 } as NonNullable<Parameters<typeof maxFor>[2]>["mastodon_limits"];
+    expect(maxFor("comment", "mastodon", { mastodon_limits })).toBe(5000);
+    expect(limitNote("mastodon", false, { mastodon_limits })).toContain("5,000");
   });
 
   it("says who else reads a private Mastodon message, and nobody anywhere else", () => {

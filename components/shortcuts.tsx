@@ -33,7 +33,7 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
           return { ...p, [key]: groups };
         }),
     }),
-    [],
+    [keys],
   );
   useEffect(() => {
     let armed = false;

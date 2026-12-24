@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Failure } from "@/lib/auth";
 import { relativeTime } from "@/lib/inbox";
@@ -44,6 +44,7 @@ import { useListKeys } from "@/components/shortcuts";
 import { Confirm, Progress, StatusBadge } from "@/components/broadcasts";
 import { TeamLink as Link, useTeamRouter as useRouter } from "@/components/team-link";
 import { isFailure, linkButton, problemText } from "@/components/team-ui";
+import { useUnsavedWarning } from "@/components/use-unsaved";
 import { cappedLine, EmptyState, Icon, LoadFailed, Skeleton } from "@/components/ui";
 
 const say = (code: Failure, field?: string): ReactNode => newsletterText(code, field) ?? problemText(code);
@@ -393,6 +394,19 @@ export function NewsletterDraft({ saved, notice, onChange, onStale, onDeleted }:
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
+  useUnsavedWarning(subject.trim() !== (saved?.subject ?? "") || body.trim() !== (saved?.body ?? ""));
+  // Next keeps this page after it is left: once the draft is made, the next visit starts empty.
+  const made = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!made.current) return;
+      made.current = false;
+      setSubject("");
+      setBody("");
+    },
+    [],
+  );
+
   if (!canManage) return ownersOnly;
 
   const dirty = !saved || subject.trim() !== saved.subject || body.trim() !== saved.body;
@@ -409,7 +423,10 @@ export function NewsletterDraft({ saved, notice, onChange, onStale, onDeleted }:
     const r = await (saved ? updateNewsletter(saved.id, input) : createNewsletter(input));
     setBusy(false);
     if (isProblem(r)) return setProblem(r);
-    if (!saved) return router.push(`/newsletters/${address(r)}`);
+    if (!saved) {
+      made.current = true;
+      return router.push(`/newsletters/${address(r)}`);
+    }
     setDone(true);
     onChange?.(r);
   }
@@ -710,7 +727,8 @@ export function NewsletterDetail({ id }: { id: string }) {
     getNewsletter(id).then((r) => {
       if (!live) return;
       if (!isFailure(r)) moveToNumber(id, r);
-      setN(r);
+      // Read again when Next shows the page again: a failed read keeps the draft being edited.
+      setN((old) => (isFailure(r) && old && !isFailure(old) ? old : r));
     });
     return () => {
       live = false;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import type { Failure } from "@/lib/auth";
@@ -49,6 +49,7 @@ import { useListKeys } from "@/components/shortcuts";
 import { platformOf, platformName, PlatformIcon } from "@/components/platform-icons";
 import { TeamLink as Link, useTeamRouter as useRouter } from "@/components/team-link";
 import { isFailure, linkButton, problemText } from "@/components/team-ui";
+import { useUnsavedWarning } from "@/components/use-unsaved";
 import { EmptyState, Icon, cappedLine, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 
 const say = (code: Failure, field?: string): ReactNode => broadcastText(code, field) ?? problemText(code);
@@ -265,6 +266,22 @@ export function BroadcastForm({ broadcast, onSaved }: { broadcast?: Broadcast; o
     listContactTags().then(setTags);
   }, [tries]);
 
+  useUnsavedWarning(name !== (broadcast?.name ?? "") || tag !== (broadcast?.tag ?? "") || platform !== (broadcast?.platform ?? "") || text !== (broadcast?.text ?? ""));
+  // Next keeps this page after it is left: once the draft is made, the next visit starts empty.
+  const made = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!made.current) return;
+      made.current = false;
+      setName("");
+      setTag("");
+      setPlatform("");
+      setText("");
+      setBusy(false);
+    },
+    [],
+  );
+
   if (!canManage) return ownersOnly;
 
   const length = broadcastLength(text);
@@ -281,8 +298,9 @@ export function BroadcastForm({ broadcast, onSaved }: { broadcast?: Broadcast; o
       setBusy(false);
       return setProblem(r);
     }
-    if (onSaved) onSaved(r);
-    else router.push(`/broadcasts/${address(r)}`);
+    if (onSaved) return onSaved(r);
+    made.current = true;
+    router.push(`/broadcasts/${address(r)}`);
   }
 
   // Puts {name} where the cursor is and keeps typing there.
@@ -417,7 +435,8 @@ export function BroadcastDetail({ id }: { id: string }) {
     getBroadcast(id).then((r) => {
       if (!live) return;
       if (!isFailure(r)) moveToNumber(id, r);
-      setB(r);
+      // Read again when Next shows the page again: a failed read keeps the draft being edited.
+      setB((old) => (isFailure(r) && old && !isFailure(old) ? old : r));
     });
     return () => {
       live = false;
