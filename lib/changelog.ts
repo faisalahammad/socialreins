@@ -12,6 +12,12 @@ export type Change = {
 
 export const changes: Change[] = [
   {
+    date: "2026-12-24",
+    title: "Version 0.6.2, security fixes",
+    body: "If you host SocialReins yourself, update now. A security review found two serious problems, and both are fixed. A file made to look like a picture could open as a web page on the server's own address, and a dishonest Mastodon server could get somebody's Mastodon account connected to a stranger's team. Smaller fixes: the page that connects an AI app shows the address that gets access, a client review link made with an API token ends when the person who made that token leaves the team, people who left a team no longer get mail about its posts, and error reports leave out private links. Connected accounts keep working, and no setting has to change. The review read the code; it cannot tell whether anyone used these problems.",
+    link: { href: "/docs/self-hosted/operate", label: "Back up and update" },
+  },
+  {
     date: "2026-12-23",
     title: "Version 0.6.1, the emailed sign-in button works in Chrome, and safer retries",
     body: "If you host SocialReins yourself with the app and the server on two addresses, update: in version 0.6.0 the Sign in button behind an emailed link does nothing in Chrome. Publishing recovers better: when a network drops the call before a post is made, it is tried once more by itself, and when nobody can tell whether a post went out, SocialReins looks at the account first instead of risking it twice. Private messages on Mastodon reach the Inbox and are answered in private. The composer plays the video you attached, checks its length against what your TikTok account may post, and the post page shows a still of it. Pinterest posts have stats; LinkedIn, TikTok and X can have them once the server's admin switches them on, and none of the four is tried on a real account yet. A link in bio page can be reported, and an admin can take one down or switch off all short links of a team. Billing is a switch in the admin console that works without a restart.",
