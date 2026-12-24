@@ -153,6 +153,76 @@ export function PostLabels({ posts, onSaved }: { posts: Post[]; onSaved: (p: Pos
   );
 }
 
+// The bar under the Posts list while posts are being picked: puts one label on every picked post, or takes it off. Like
+// PostLabels it sets only the labels, one call per version that changes, and says which posts were left as they were.
+export function BulkLabels({ rows, total, labels, onAll, onSaved, onClose }: { rows: Post[][]; total: number; labels: Label[]; onAll: () => void; onSaved: (p: Post) => void; onClose: () => void }) {
+  const [chosen, setChosen] = useState("");
+  const { busy, problem, done, run } = useAction();
+  const [left, setLeft] = useState("");
+  const id = labels.some((l) => l.id === chosen) ? chosen : (labels[0]?.id ?? "");
+  const name = labels.find((l) => l.id === id)?.name ?? "";
+  const posts = (n: number) => (n === 1 ? "1 post" : `${n} posts`);
+  async function apply(add: boolean) {
+    setLeft("");
+    let changed = 0;
+    let full = 0;
+    for (const [i, row] of rows.entries()) {
+      let touched = false;
+      for (const p of row) {
+        const ids = labelsOf(p).map((l) => l.id);
+        if (ids.includes(id) === add) continue;
+        if (add && ids.length >= MAX_POST_LABELS) {
+          full++;
+          break;
+        }
+        const r = await setPostLabels(p.id, add ? [...ids, id] : ids.filter((x) => x !== id));
+        if (isFailure(r)) {
+          setLeft(`Stopped after ${i} of ${posts(rows.length)}. Try again to finish.`);
+          return r;
+        }
+        onSaved(r);
+        touched = true;
+      }
+      if (touched) changed++;
+    }
+    if (full) setLeft(`${posts(full)} already had ${MAX_POST_LABELS} labels and stayed as they were.`);
+    return { changed };
+  }
+  const go = (add: boolean) => run(add ? "add" : "remove", () => apply(add), ({ changed }) => (changed === 0 ? "Nothing to change." : `${add ? `Put "${name}" on` : `Took "${name}" off`} ${posts(changed)}.`));
+  return (
+    <section aria-label="Label posts" className="card sticky bottom-3 z-20 grid gap-2 bg-paper p-3 shadow-lg">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-bold tabular-nums" aria-live="polite">
+          {posts(rows.length)} picked
+        </p>
+        {rows.length < total && (
+          <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={onAll}>
+            Pick all {total}
+          </button>
+        )}
+        <select aria-label="Label to add or remove" className="field w-auto max-w-full py-1 text-sm" value={id} disabled={busy !== null} onChange={(e) => setChosen(e.target.value)}>
+          {labels.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null || rows.length === 0} onClick={() => go(true)}>
+          {busy === "add" ? "Adding..." : "Add"}
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null || rows.length === 0} onClick={() => go(false)}>
+          {busy === "remove" ? "Removing..." : "Remove"}
+        </button>
+        <button type="button" className="btn btn-quiet btn-sm ml-auto" disabled={busy !== null} onClick={onClose}>
+          Done
+        </button>
+      </div>
+      {left && <p className="text-sm text-signal-deep">{left}</p>}
+      <Status problem={problem} done={done} overrides={overrides} />
+    </section>
+  );
+}
+
 // The Labels tab of Team (brain's /v1/labels): owners and admins make, rename, recolour and delete the team's labels.
 export function TeamLabels() {
   const { user } = useSession();

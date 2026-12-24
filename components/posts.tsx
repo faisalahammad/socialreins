@@ -46,7 +46,7 @@ import { listGroup, shortcutKeyLabel, typing as inABox } from "@/lib/shortcuts";
 import { EmptyState, Icon, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
 import { Tip } from "@/components/tip";
 import { postTotals, statWords } from "@/lib/analytics";
-import { LabelChips, LabelDots, useLabels } from "@/components/labels";
+import { BulkLabels, LabelChips, LabelDots, useLabels } from "@/components/labels";
 import { labelsOf, unionLabels } from "@/lib/labels";
 
 export const postMessages: Partial<Record<Failure, ReactNode>> = {
@@ -623,11 +623,13 @@ function ZoneNote({ setId, sets, posts }: { setId: string; sets: SocialSet[] | F
 const statusChips: PostStatus[] = ["scheduled", "queued", "published", "failed", "deleted", "draft"];
 const noFilters: PostFilters = { q: "", status: "all", network: "all", approval: "all", label: "all" };
 // What an owner or admin can do with a row that waits for approval.
+// Picking rows to label several at once: which are picked, by their first post's id.
+type Picks = { has: (id: string) => boolean; toggle: (id: string) => void };
 type Review = { busy: boolean; approve: (posts: Post[]) => void; reject: (posts: Post[]) => void };
 const failText = (posts: Post[]) => posts.map((p) => p.error ?? p.targets.find((t) => t.error)?.error).find(Boolean);
 
 // One line of the Posts list: time, networks, text and status; the whole line opens the post.
-function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Post[]) => void; review?: Review }) {
+function PostRow({ posts, onMove, review, picks }: { posts: Post[]; onMove?: (posts: Post[]) => void; review?: Review; picks?: Picks }) {
   const p = posts[0]!;
   const approval = approvalState(p);
   const remote = posts.flatMap((v) => v.targets.filter((t) => t.remote_url && t.status === "published").map((t) => ({ ...t, platform: v.platform })));
@@ -640,6 +642,7 @@ function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Po
   const stats = totals && statWords(totals, ["likes", "comments"]);
   return (
     <li className="relative flex flex-wrap items-start gap-x-3 gap-y-0.5 px-3 py-2.5 hover:bg-ink/[0.03] sm:items-center sm:px-4">
+      {picks && <input type="checkbox" className="relative z-10 size-5 shrink-0 accent-[var(--color-signal-deep)]" aria-label={`Pick ${snippet(p)}`} checked={picks.has(p.id)} onChange={() => picks.toggle(p.id)} />}
       <Link data-nav href={`/posts/${postRef(p)}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm after:absolute after:inset-0 sm:flex-nowrap">
         <span className="w-[4.5rem] shrink-0 text-ink-soft">
           <Stamp post={p} block />
@@ -725,7 +728,7 @@ function PostRow({ posts, onMove, review }: { posts: Post[]; onMove?: (posts: Po
   );
 }
 
-function DayGroup({ date, list, today, review }: { date: Date; list: Post[][]; today: boolean; review?: Review }) {
+function DayGroup({ date, list, today, review, picks }: { date: Date; list: Post[][]; today: boolean; review?: Review; picks?: Picks }) {
   return (
     <li aria-current={today ? "date" : undefined}>
       <h3 className={`flex items-baseline gap-2 border-b border-[var(--line-soft)] bg-[var(--side)] px-3 py-1.5 text-xs sm:px-4 ${today ? "text-ink" : "text-ink-soft"}`}>
@@ -735,7 +738,7 @@ function DayGroup({ date, list, today, review }: { date: Date; list: Post[][]; t
       </h3>
       <ul className="divide-y divide-[var(--line-soft)]">
         {list.map((v) => (
-          <PostRow key={v[0]!.id} posts={v} review={review} />
+          <PostRow key={v[0]!.id} posts={v} review={review} picks={picks} />
         ))}
       </ul>
     </li>
@@ -766,7 +769,7 @@ function Chips<T extends string>({ label, value, options, onPick }: { label: str
 }
 
 // The month's posts by day under the filters: from today on first, earlier days of the current month folded.
-function PostList({ rows: all, y, m, title, filters, onClear, review, now }: { rows: Post[][]; y: number; m: number; title: string; filters: PostFilters; onClear: () => void; review?: Review; now: Date }) {
+function PostList({ rows: all, y, m, title, filters, onClear, review, picks, now }: { rows: Post[][]; y: number; m: number; title: string; filters: PostFilters; onClear: () => void; review?: Review; picks?: Picks; now: Date }) {
   const days = new Map<number, Post[][]>();
   for (const r of all.filter((r) => matchesFilters(r, filters))) {
     const d = at(r[0]!)!;
@@ -798,7 +801,7 @@ function PostList({ rows: all, y, m, title, filters, onClear, review, now }: { r
   const entries = [...days].sort(([a], [b]) => a - b);
   const earlier = thisMonth ? entries.filter(([d]) => d < now.getDate()) : [];
   const upcoming = thisMonth ? entries.filter(([d]) => d >= now.getDate()) : entries;
-  const group = ([d, list]: [number, Post[][]]) => <DayGroup key={d} date={new Date(y, m, d)} list={list} today={thisMonth && d === now.getDate()} review={review} />;
+  const group = ([d, list]: [number, Post[][]]) => <DayGroup key={d} date={new Date(y, m, d)} list={list} today={thisMonth && d === now.getDate()} review={review} picks={picks} />;
   const count = earlier.reduce((n, [, l]) => n + l.length, 0);
   return (
     <div className="enter grid gap-4">
@@ -1029,6 +1032,20 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
   const filtered = filters.q !== "" || filters.status !== "all" || filters.network !== "all" || filters.approval !== "all" || filters.label !== "all";
   // Offered once the team has a label (or the address names one), on the calendar as on the list.
   const labelList = Array.isArray(teamLabels) ? teamLabels : [];
+  // Picking posts to label: null until "Label posts" is pressed. Only rows on screen under the filters count as picked.
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const shownRows = view === "list" && picked ? monthRows.filter((r) => matchesFilters(r, filters)) : [];
+  const picks: Picks | undefined =
+    picked && labelList.length > 0
+      ? {
+          has: (id) => picked.has(id),
+          toggle: (id) => {
+            const next = new Set(picked);
+            if (!next.delete(id)) next.add(id);
+            setPicked(next);
+          },
+        }
+      : undefined;
   const labelChips = (labelList.length > 0 || filters.label !== "all") && (
     <Chips
       label="Label"
@@ -1072,6 +1089,11 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 className="field min-w-0 flex-1"
                 onChange={(e) => searchTyped(e.target.value.trim())}
               />
+              {labelList.length > 0 && monthRows.length > 0 && !picked && (
+                <button type="button" className="btn btn-secondary shrink-0" onClick={() => setPicked(new Set())}>
+                  Label posts
+                </button>
+              )}
             </div>
             {(!loaded || byStatus.length > 0 || filters.status !== "all") && (
             <Chips
@@ -1142,7 +1164,17 @@ export function Posts({ view }: { view: "list" | "calendar" }) {
                 Loading posts...
               </p>
             )}
-            {view === "list" && <PostList rows={monthRows} y={month.y} m={month.m} title={title} filters={filters} onClear={clear} review={review} now={now} />}
+            {view === "list" && <PostList rows={monthRows} y={month.y} m={month.m} title={title} filters={filters} onClear={clear} review={review} picks={picks} now={now} />}
+            {view === "list" && picks && (
+              <BulkLabels
+                rows={shownRows.filter((r) => picks.has(r[0]!.id))}
+                total={shownRows.length}
+                labels={labelList}
+                onAll={() => setPicked(new Set(shownRows.map((r) => r[0]!.id)))}
+                onSaved={(p) => setPosts((old) => (Array.isArray(old) ? old.map((x) => (x.id === p.id ? { ...x, labels: p.labels } : x)) : old))}
+                onClose={() => setPicked(null)}
+              />
+            )}
             {/* Narrow screens get the month as a list of days; the grid needs about 46rem. */}
             {view === "calendar" && (
             <div className="lg:hidden">

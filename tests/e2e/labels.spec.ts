@@ -160,3 +160,39 @@ test("a post's page sets its labels without editing the post", async ({ page }) 
   await expect(block.getByText("Labels saved. The post itself is unchanged.")).toBeVisible();
   expect(sent).toEqual(["PUT", { label_ids: ["l1", "l2"] }]);
 });
+
+test("several posts are picked in the list and labelled at once, and a full post is left as it was", async ({ page }) => {
+  await brain(page, "member", [spring, evergreen]);
+  const full = Array.from({ length: 10 }, (_, i) => ({ id: `f${i}`, name: `F${i}`, color: "gray" }));
+  const month = [...posts(), post("p4", "Full post", 15, full)];
+  await page.route(/\/v1\/posts(\?.*)?$/, (r) => r.fulfill({ json: new URL(r.request().url()).searchParams.get("status") === "draft" ? [] : month }));
+  const sent: [string, string[]][] = [];
+  await page.route(/\/v1\/posts\/p\d\/labels$/, (r) => {
+    const id = /posts\/(p\d)/.exec(r.request().url())![1]!;
+    const { label_ids } = r.request().postDataJSON() as { label_ids: string[] };
+    sent.push([id, label_ids]);
+    return r.fulfill({ json: { ...month.find((p) => p.id === id)!, labels: [spring, evergreen].filter((l) => label_ids.includes(l.id)) } });
+  });
+  await page.goto("/t/acme22/posts");
+  const list = page.getByRole("list", { name: "Posts in November 2026" });
+  await expect(list).toContainText("Plain post");
+  await expect(list.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Label posts" }).click();
+  const bar = page.getByRole("region", { name: "Label posts" });
+  await expect(bar.getByRole("button", { name: "Add" })).toBeDisabled();
+  await list.getByRole("checkbox", { name: /Plain post/ }).check();
+  await expect(bar).toContainText("1 post picked");
+  await bar.getByRole("button", { name: "Pick all 4" }).click();
+  await expect(bar).toContainText("4 posts picked");
+  await bar.getByLabel("Label to add or remove").selectOption({ label: "Evergreen" });
+  await bar.getByRole("button", { name: "Add" }).click();
+  // The one that has it already is not written to.
+  await expect(bar.getByRole("status")).toContainText('Put "Evergreen" on 2 posts.');
+  await expect(bar).toContainText("1 post already had 10 labels");
+  expect(sent).toEqual([["p1", ["l1", "l2"]], ["p3", ["l2"]]]);
+  await expect(list.getByRole("listitem").filter({ hasText: "Plain post" }).last()).toContainText("Evergreen");
+  await bar.getByRole("button", { name: "Remove" }).click();
+  await expect(bar.getByRole("status")).toContainText('Took "Evergreen" off 3 posts.');
+  await bar.getByRole("button", { name: "Done" }).click();
+  await expect(list.getByRole("checkbox")).toHaveCount(0);
+});
