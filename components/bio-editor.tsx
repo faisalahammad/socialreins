@@ -29,13 +29,14 @@ import type { Failure } from "@/lib/auth";
 
 type Button = BioDraft["links"][number];
 
-const empty = (title: string): BioDraft => ({ handle: "", title, bio: "", avatar_url: null, enabled: false, links: [] });
+const empty = (title: string): BioDraft => ({ handle: "", title, bio: "", avatar_url: null, enabled: false, latest_posts: false, links: [] });
 const draftOf = (p: BioPage): BioDraft => ({
   handle: p.handle,
   title: p.title,
   bio: p.bio,
   avatar_url: p.avatar_url,
   enabled: p.enabled,
+  latest_posts: p.latest_posts ?? false,
   links: p.links.map(({ id, label, url, image_url, enabled }) => ({ id, label, url, image_url, enabled })),
 });
 
@@ -183,6 +184,13 @@ function Editor({ setId }: { setId: string }) {
               <span className="block text-sm text-ink-soft">Off, the address answers &ldquo;not found&rdquo; and nothing is counted.</span>
             </span>
           </label>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1 accent-[var(--color-signal-deep)]" checked={draft.latest_posts} onChange={(e) => set({ latest_posts: e.target.checked })} />
+            <span>
+              Show the latest posts
+              <span className="block text-sm text-ink-soft">The last 6 public posts of this set, under the buttons.</span>
+            </span>
+          </label>
         </fieldset>
 
         <section aria-labelledby="bio-buttons" className="grid gap-3">
@@ -267,6 +275,7 @@ function Editor({ setId }: { setId: string }) {
         <p className="label mb-2">Preview{changed ? " (not saved)" : ""}</p>
         <div className="rounded-3xl border border-ink/15 bg-paper p-5">
           <BioView page={shown} api={apiUrl} preview />
+          {draft.latest_posts && <p className="mt-6 rounded-2xl border border-dashed border-ink/20 p-4 text-center text-sm text-ink-soft">Your latest posts show here.</p>}
         </div>
       </aside>
 

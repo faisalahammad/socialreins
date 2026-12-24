@@ -12,6 +12,8 @@ export type BioPage = {
   enabled: boolean;
   // An admin of the server took the page down: it is not public whatever `enabled` says, and cannot be deleted.
   taken_down?: boolean;
+  // The public page lists the set's latest published posts; absent from a brain before this switch.
+  latest_posts?: boolean;
   links: BioLink[];
 };
 // What the public page shows: only the buttons that are on, and no count.
@@ -21,7 +23,10 @@ export type PublicBio = {
   bio: string;
   avatar_url: string | null;
   links: { id: string; label: string; url: string; image_url: string | null }[];
+  // The latest public posts, newest first, when the page shows them.
+  posts?: PublicPost[];
 };
+export type PublicPost = { platform: string; url: string; text: string; image_url: string | null; published_at: string };
 
 export const MAX_LINKS = 30;
 export const MAX_TITLE = 80;
@@ -39,6 +44,7 @@ export type BioDraft = {
   bio: string;
   avatar_url: string | null;
   enabled: boolean;
+  latest_posts: boolean;
   links: Pick<BioLink, "id" | "label" | "url" | "image_url" | "enabled">[];
 };
 // A refusal with what brain names: the field of `invalid_bio`, the reason of `invalid_handle`.

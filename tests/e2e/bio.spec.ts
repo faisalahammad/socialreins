@@ -15,6 +15,10 @@ const published = {
     { id: "l2", label: "Our story", url: "https://www.example.com/about", image_url: "https://img.example.com/s.png" },
   ],
 };
+const posts = [
+  { platform: "bluesky", url: "https://bsky.example/1", text: "New beans are in", image_url: "https://img.example.com/p.png", published_at: "2026-12-20T10:00:00Z" },
+  { platform: "instagram", url: "https://ig.example/2", text: "", image_url: null, published_at: "2026-12-19T10:00:00Z" },
+];
 let standIn: Server | null = null;
 // Every question the stand-in got about a short link, with the visitor's user agent the web server passed on.
 const asked: { code: string; method: string; agent?: string }[] = [];
@@ -38,9 +42,9 @@ test.beforeAll(async () => {
     }
     const handle = decodeURIComponent((req.url ?? "").split("/public/bio/")[1]?.split("/")[0] ?? "");
     // "acmecaf" is a handle with the length and letters of a short link's code.
-    const found = handle === "acme-coffee" || handle === "acmecaf";
+    const found = handle === "acme-coffee" || handle === "acmecaf" || handle === "acme-posts";
     res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
-    res.end(JSON.stringify(found ? { ...published, handle } : handle === "old-coffee" ? { error: "not_found", moved_to: "acme-coffee" } : { error: "not_found" }));
+    res.end(JSON.stringify(found ? { ...published, handle, posts: handle === "acme-posts" ? posts : [] } : handle === "old-coffee" ? { error: "not_found", moved_to: "acme-coffee" } : { error: "not_found" }));
   });
   // Another spec binds the same port for its own server, so wait for it to be free.
   for (let tries = 0; ; tries++) {
@@ -109,6 +113,23 @@ test("a visitor reports the page, and nothing is asked of brain before the form 
   await page.getByRole("button", { name: "Send the report" }).click();
   await expect(page.getByText("Thank you. We read every report.")).toBeVisible();
   expect(sent[1]).toEqual({ reason: "phishing", email: "me@example.com" });
+});
+
+test("a page that shows its latest posts lists them under the buttons, each one a link to its network", async ({ page }) => {
+  await page.goto("/l/acme-posts");
+  const latest = page.getByRole("region", { name: "Latest posts" });
+  const links = latest.getByRole("link");
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute("href", "https://bsky.example/1");
+  await expect(links.first()).toHaveAccessibleName(/New beans are in\s*Bluesky/);
+  await expect(links.nth(1)).toHaveAccessibleName("Post on Instagram");
+  await expect(latest.locator("img")).toHaveAttribute("src", /^http:\/\/localhost:8080\/v1\/public\/image\?url=/);
+  const serious = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "best-practice"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious.map((v) => v.id)).toEqual([]);
+  // A page without them has no such part.
+  await page.goto("/l/acme-coffee");
+  await expect(page.getByRole("heading", { name: "Acme Coffee", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest posts" })).toHaveCount(0);
 });
 
 test("the public page is readable in the dark and on a phone", async ({ browser }) => {
@@ -260,11 +281,14 @@ test("an admin makes a page, adds and orders buttons, sees the preview and saves
   // A button that is off leaves the preview, and stays in the list.
   await rows.first().getByRole("button", { name: "On" }).click();
   await expect(preview.getByText("Our story")).toHaveCount(0);
+  await page.getByLabel("Show the latest posts").check();
+  await expect(preview.getByText("Your latest posts show here.")).toBeVisible();
 
   await page.getByRole("button", { name: "Save the page" }).click();
   await expect(page.getByRole("status")).toContainText("Saved");
   expect(puts).toHaveLength(1);
-  const sent = puts[0] as { handle: string; enabled: boolean; links: { label: string; enabled: boolean }[] };
+  const sent = puts[0] as { handle: string; enabled: boolean; latest_posts: boolean; links: { label: string; enabled: boolean }[] };
+  expect(sent.latest_posts).toBe(true);
   expect(sent.handle).toBe("acme-coffee");
   expect(sent.enabled).toBe(false);
   expect(sent.links.map((l) => [l.label, l.enabled])).toEqual([["Our story", false], ["Order online", true]]);

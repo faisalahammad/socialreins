@@ -1,3 +1,4 @@
+import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { bioImage, goUrl, hostOf, type PublicBio } from "@/lib/bio";
 
 // What an address says when no page is there, or its page is off: the same words for both.
@@ -46,6 +47,35 @@ export function BioView({ page, api, preview = false }: { page: PublicBio; api: 
             </li>
           ))}
         </ul>
+      )}
+      {!!page.posts?.length && (
+        <section aria-labelledby="bio-posts" className="grid w-full max-w-md gap-3">
+          <h2 id="bio-posts" className="font-display text-lg font-extrabold tracking-tight">
+            Latest posts
+          </h2>
+          <ul className="grid gap-3">
+            {page.posts.map((p) => {
+              const network = platformOf(p.platform);
+              return (
+                <li key={p.url}>
+                  <a href={p.url} rel="nofollow noopener noreferrer" className="flex min-h-12 items-center gap-3 rounded-2xl border border-ink/20 bg-paper px-4 py-3 text-left text-ink hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2">
+                    {p.image_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={bioImage(api, p.image_url)} alt="" width={56} height={56} loading="lazy" className="size-14 shrink-0 rounded-lg object-cover" />
+                    )}
+                    <span className="grid min-w-0 gap-1">
+                      {p.text && <span className="line-clamp-2 break-words">{p.text}</span>}
+                      <span className="flex items-center gap-1.5 text-xs text-ink-soft">
+                        {network && <PlatformIcon platform={network} className="size-3.5" />}
+                        {p.text ? platformName(p.platform) : `Post on ${platformName(p.platform)}`}
+                      </span>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </div>
   );
