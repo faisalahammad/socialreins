@@ -178,6 +178,22 @@ test("unsaved changes ask before a reload, and Back does not read the post over 
   await expect.poll(() => warns(page)).toBe(false);
 });
 
+test("Add a platform makes a version on one more network, at the same time and beside the first", async ({ page }) => {
+  const b = await brain(page, { posts: [post("p1", planned)], providers: ["bluesky", "threads"] });
+  await page.goto("/posts/p1");
+  await expect(text(page)).toHaveValue("Body of p1");
+  await page.locator("summary", { hasText: "Add a platform" }).click();
+  await page.getByRole("link", { name: "Threads", exact: true }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/new?from=p1&add=threads");
+  await expect(page.getByText(/The Threads version of/)).toBeVisible();
+  await expect(text(page)).toHaveValue("Body of p1");
+  await text(page).fill("For Threads");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(() => b.writes.map((w) => w.call)).toEqual(["POST /v1/posts"]);
+  expect(b.writes[0]!.body).toMatchObject({ platform: "threads", body: "For Threads", with_post: "p1", social_set_id: "d" });
+  await expect(page).toHaveURL("/t/acme22/posts/p2");
+});
+
 test("opening another version asks before it drops unsaved changes", async ({ page }) => {
   await brain(page, { posts: [post("g-b", { group_id: "g1", body: "Hello" }), post("g-t", { group_id: "g1", platform: "threads", body: "Hello Threads" })], providers: ["bluesky", "threads"] });
   await page.goto("/posts/g-b");

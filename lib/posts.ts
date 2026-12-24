@@ -309,6 +309,8 @@ export type PostInput = {
   short_links?: boolean;
   // ISO time to publish; null keeps the post a draft. A past time means now. Left out with `queue`.
   scheduled_at?: string | null;
+  // New posts only: the draft or scheduled post this one joins as another version, on a platform it does not have.
+  with_post?: string;
   // New posts only: brain schedules the post at the set's earliest free queue slot.
   queue?: true;
   // With `queue`: the kind of slot to take (primary or secondary); left out takes the earliest of either.
@@ -320,7 +322,7 @@ export type PostInput = {
 };
 // One post per platform, each with the shared body, media, thread and first comment unless overridden
 // (a first_comment of "" leaves it out on a platform that can't post one).
-export type PostGroupInput = Omit<PostInput, "platform"> & {
+export type PostGroupInput = Omit<PostInput, "platform" | "with_post"> & {
   platforms: Platform[];
   overrides?: Partial<Record<Platform, { body?: string; media?: string[]; media_alt?: string[]; thread?: ThreadPart[]; first_comment?: string; cover?: string; short_links?: boolean }>>;
 };

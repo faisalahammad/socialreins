@@ -95,6 +95,8 @@ export const postMessages: Partial<Record<Failure, ReactNode>> = {
   invalid_media: "Images must be public https links to JPEG, PNG, WebP or GIF files, or Google Drive or Dropbox share links. LinkedIn also takes one PDF.",
   empty_post: "Write something or add an image first. YouTube also needs a title: the first line.",
   invalid_set: "That set no longer exists. Pick another one.",
+  invalid_with_post: "The post this version belongs to can't change any more, or was deleted. Start a new post instead.",
+  platform_in_group: "That post already has a version for this platform. Open it to change it.",
   invalid_accounts: "Pick at least one account of each platform in this set; an account you picked may have left the set.",
   invalid_upload: "An uploaded file is no longer kept, or belongs to another team. Upload it again.",
   too_many_uploads: "Your team keeps too many uploads (200 files). An upload clears a day after it was made, once every post that names it has gone out.",

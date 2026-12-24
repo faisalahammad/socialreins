@@ -173,6 +173,8 @@ export const codes = [
   "invalid_media",
   "empty_post",
   "invalid_set",
+  "invalid_with_post",
+  "platform_in_group",
   "unsupported_platform",
   "too_many_posts",
   "not_editable",

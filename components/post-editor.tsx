@@ -159,10 +159,11 @@ function platformProblem(platform: Platform, failure: Failure, xLong = false): R
   return postMessages[failure] ?? failure;
 }
 
-// `id` opens a saved post; `from` starts a new one as a copy of that post (Duplicate);
+// `id` opens a saved post; `from` starts a new one as a copy of that post (Duplicate), or with `add` as that
+// post's version for one more platform;
 // `testimonial` starts a new one from a quote kept on Testimonials (Post it).
 // `onSaved`: a new post was saved and its address is about to become /posts/<ref>.
-export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; from?: string; testimonial?: string; onSaved?: (ref: string) => void }) {
+export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: string; from?: string; add?: string; testimonial?: string; onSaved?: (ref: string) => void }) {
   useShortcutGroups("composer", [
     {
       title: "Writing a post",
@@ -260,6 +261,8 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
   const [downsShown, setDownsShown] = useState(0);
   // Bumped after Publish now, to move focus onto the status line that follows the post.
   const [sent, setSent] = useState(0);
+  // The one platform this new post adds to the post it was copied from.
+  const adding = !id && from ? publishing.find((p) => p === add) : undefined;
   // The post a duplicate was copied from, for the note above the form.
   const [copied, setCopied] = useState<Post | Failure | null>(null);
   // The "Request changes" dialog is open.
@@ -376,6 +379,15 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
     setRepeat(noRepeat);
     setChosen(all.map((g) => g.platform));
     setTikTok((t) => ({ ...t, privacy_level: null }));
+    if (adding) {
+      // One more version of `mine`: its words and its time, on this platform alone.
+      setChosen([adding]);
+      setPicked({});
+      setCustom({});
+      setMediaCustom({});
+      setCommentCustom({});
+      setAt(mine.status === "scheduled" ? (mine.scheduled_at ?? "") : "");
+    }
     setCopied(mine);
   }
 
@@ -406,17 +418,17 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
           if (!dirtyRef.current) setLabelIds(unionLabels(g).map((l) => l.id));
         });
       });
-    else if (from && copiedFrom.current !== from)
+    else if (from && copiedFrom.current !== `${from} ${add ?? ""}`)
       getPost(from).then(async (r) => {
         if (isFailure(r)) return setCopied(r);
         const g = r.group_id ? await listPosts({ group_id: r.group_id }) : null;
         // A group that can't be read still copies the post itself.
-        copiedFrom.current = from;
+        copiedFrom.current = `${from} ${add ?? ""}`;
         copy(r, Array.isArray(g) && g.some((v) => v.id === r.id) ? [r, ...g.filter((v) => v.id !== r.id)] : [r]);
       });
     // copy only calls state setters, so it never goes stale.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, from]);
+  }, [id, from, add]);
 
   const postId = post && !isFailure(post) ? post.id : undefined;
   const postNumber = post && !isFailure(post) ? postRef(post) : undefined;
@@ -598,7 +610,7 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
       }
       if (postId || selected.length === 1) {
         const mine = post && !isFailure(post) ? post : null;
-        const saved = !mine ? await createPost(input) : asIs(mine) ? mine : await updatePost(mine.id, { ...input, ...time(mine) });
+        const saved = !mine ? await createPost(adding && copied && !isFailure(copied) ? { ...input, with_post: copied.id } : input) : asIs(mine) ? mine : await updatePost(mine.id, { ...input, ...time(mine) });
         if (isFailure(saved)) return saved;
         // Labels are the group's: a change made here reaches the versions not saved with this one.
         if (postId && labelsTouched && input.label_ids) {
@@ -618,6 +630,10 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
         // Keep this editor mounted on the new post's own address.
         if (!postId) address(saved);
         load(saved);
+        if (!postId && saved.group_id) {
+          const g = await listPosts({ group_id: saved.group_id });
+          if (Array.isArray(g)) setGroup(g);
+        }
         if (mode !== "publish") return repeating(saved);
         // Group posts a failed Publish now left behind go out with this one.
         const r = await publishAll([saved.id, ...unsent.filter((u) => u !== saved.id)]);
@@ -824,7 +840,7 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
   // The versions the form changes together, this page's post first; fewer than two means only this post.
   const open = whole && post ? [post, ...group.filter((g) => g.id !== post.id && canEdit(g))] : [];
   const together = open.length > 1 && canEdit(open[0]!) ? open : [];
-  const available: Platform[] = together.length > 1 ? together.map((g) => g.platform) : post ? [post.platform] : publishing.filter((p) => inSet(p).length > 0);
+  const available: Platform[] = together.length > 1 ? together.map((g) => g.platform) : post ? [post.platform] : adding ? [adding] : publishing.filter((p) => inSet(p).length > 0);
   // A new post goes to the accounts ticked: the ones marked as default unless the person ticked others, or every account of the
   // platforms of the post a copy starts from.
   const tickedIds = (p: Platform) => {
@@ -1070,6 +1086,42 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
         )
       )}
     </nav>
+  );
+
+  // The platforms of the set this post has no version for. A set or its accounts not read yet offers none.
+  const more = post && editable ? publishing.filter((p) => inSet(p).length > 0 && p !== post.platform && !group.some((g) => g.platform === p && g.status !== "deleted")) : [];
+  const addPlatform = more.length > 0 && (
+    <div className="justify-self-start">
+      <ActionMenu
+        label="Add a platform"
+        side="left"
+        className="btn btn-secondary btn-sm"
+        trigger={
+          <>
+            <Icon name="plus" className="size-4" />
+            Add a platform
+          </>
+        }
+      >
+        {more.map((p) => (
+          <Link
+            key={p}
+            href={`/posts/new?from=${postNumber}&add=${p}`}
+            className={menuItem}
+            onClick={(e) => {
+              if (!dirty || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              dropFirst(() => {
+                load(post!);
+                router.push(`/posts/new?from=${postNumber}&add=${p}`);
+              });
+            }}
+          >
+            <PlatformMark platform={p} named className="size-4" />
+          </Link>
+        ))}
+      </ActionMenu>
+    </div>
   );
 
   const siblings = others.length > 0 && (
@@ -1670,9 +1722,10 @@ export function PostEditor({ id, from, testimonial, onSaved }: { id?: string; fr
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         <AccountNote />
         {versions}
+        {addPlatform}
         {copied && (
           <p role={isFailure(copied) ? "alert" : "status"} className={isFailure(copied) ? "waitlist-error" : "hint"}>
-            {isFailure(copied) ? <>The post to copy couldn&apos;t be loaded. {problemText(copied, postMessages)}</> : <>Copied from {snippet(copied)}. Pick a time, and on TikTok who can see it, again.</>}
+            {isFailure(copied) ? <>The post to copy couldn&apos;t be loaded. {problemText(copied, postMessages)}</> : adding ? <>The {platformName(adding)} version of {snippet(copied)}. Saving it changes nothing on the others.</> : <>Copied from {snippet(copied)}. Pick a time, and on TikTok who can see it, again.</>}
           </p>
         )}
         {post && (status === "scheduled" || status === "draft") && (
@@ -2439,7 +2492,7 @@ function AltText({ n, of, value, onChange }: { n: number; of: string; value: str
 // The New post page. Next keeps this page and its form when the person leaves it, so unsaved text is there on the way
 // back. A saved post took the page to /posts/<ref>: coming to /posts/new again starts a fresh form, and Back to another
 // saved post's address opens that post, with the form kept beside it.
-export function NewPost({ from, testimonial }: { from?: string; testimonial?: string }) {
+export function NewPost({ from, add, testimonial }: { from?: string; add?: string; testimonial?: string }) {
   const path = usePagePath();
   const [fresh, setFresh] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -2461,6 +2514,7 @@ export function NewPost({ from, testimonial }: { from?: string; testimonial?: st
         <PostEditor
           key={fresh}
           from={from}
+          add={add}
           testimonial={testimonial}
           onSaved={(ref) => {
             saved.current = ref;
