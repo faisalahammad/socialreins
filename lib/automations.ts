@@ -1137,6 +1137,7 @@ export const reasonText: Record<string, string> = {
   mastodon_no_dm: "Automations send no private messages on Mastodon: nothing was sent unless the automation also has a public reply",
   mastodon_post_gone: "The post was deleted, or its server does not show it any more, so no reply was sent",
   mastodon_unsure: "The server gave no clear answer, so the reply may be up. Look at the post before sending it again",
+  send_unsure: "The network gave no clear answer, so it may have been sent. Look at the conversation before sending it again",
   mastodon_failed: "The Mastodon server refused it or could not be reached",
   mastodon_reconnect_required: "The Mastodon server refused the account's sign-in. Reconnect the account",
   threads_no_dm: "Threads has no DMs and no private reply: nothing was sent unless the automation also has a public reply",

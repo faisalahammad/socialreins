@@ -673,7 +673,7 @@ describe("tag the contact", () => {
     expect(mastodonProblems("dm_received", true)).toHaveLength(2);
     for (const t of ["comment_received", "mention_received"] as const) expect(triggers[t].networks).toContain("mastodon");
     for (const code of ["mastodon_unsupported_trigger", "mastodon_no_dm", "mastodon_replies_only"]) expect(blockText[code], code).toBeTruthy();
-    for (const code of ["mastodon_no_dm", "mastodon_post_gone", "mastodon_unsure", "mastodon_failed", "mastodon_reconnect_required"]) {
+    for (const code of ["mastodon_no_dm", "mastodon_post_gone", "mastodon_unsure", "send_unsure", "mastodon_failed", "mastodon_reconnect_required"]) {
       expect(reason(code), code).not.toBe(code.replaceAll("_", " "));
     }
   });
