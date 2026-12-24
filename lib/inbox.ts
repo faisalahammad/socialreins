@@ -169,7 +169,7 @@ export type PostSummary = {
   repost_count?: number | null;
   like_count?: number | null;
 };
-// Facebook and Instagram: hide, unhide, delete, like, unlike. YouTube: hold (for review), publish again, reject (for good), ban the author too.
+// Facebook and Instagram: hide, unhide, delete, like, unlike. LinkedIn: like, unlike. YouTube: hold (for review), publish again, reject (for good), ban the author too.
 export type ModerationAction = "hide" | "unhide" | "delete" | "like" | "unlike" | "hold" | "publish" | "reject" | "ban";
 export type Moderation = { hidden: boolean; liked: boolean; deleted: boolean; can: ModerationAction[]; rejected?: boolean };
 export type ReplyWindow = { last_message_at: string; closes_at: string; human_agent_until: string | null; open: boolean };

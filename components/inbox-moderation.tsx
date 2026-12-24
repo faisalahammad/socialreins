@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { TeamLink as Link } from "@/components/team-link";
 import { isFailure, problemText } from "@/components/team-ui";
 import { Icon } from "@/components/ui";
+import { platformName } from "@/components/platform-icons";
 import { moderateItem, reactionsFor, reactToItem, type Item, type ModerationAction } from "@/lib/inbox";
 
 const done: Record<ModerationAction, string> = {
@@ -38,6 +39,16 @@ const advice: Record<string, ReactNode> = {
       .
     </>
   ),
+  linkedin_reconnect_required: (
+    <>
+      LinkedIn refused this Page&apos;s sign-in or a permission is missing.{" "}
+      <Link href="/connections" className="underline decoration-2 underline-offset-4">
+        Reconnect it under Accounts
+      </Link>
+      .
+    </>
+  ),
+  linkedin_call_budget: "This Page used up the calls LinkedIn allows it today. Try again tomorrow.",
   not_supported: "The platform does not allow that here.",
   invalid_emoji: "Meta takes one emoji as a reaction.",
   youtube_reconnect_required: (
@@ -51,8 +62,8 @@ const advice: Record<string, ReactNode> = {
   ),
 };
 
-// Like, right on the comment: a heart beside its time, where the network lets the account like a comment (Facebook
-// and Instagram; `moderation.can` says so). The networks' APIs take a like and nothing else, so there is no Love or Haha to
+// Like, right on the comment: a heart beside its time, where the network lets the account like a comment (Facebook,
+// Instagram and a LinkedIn Page; `moderation.can` says so). The networks' APIs take a like and nothing else, so there is no Love or Haha to
 // offer. Pressed means the account likes it; a refusal says why beside it.
 export function LikeButton({ item, onChange }: { item: Item; onChange: (i: Item) => void }) {
   const m = item.moderation;
@@ -144,7 +155,7 @@ export function MessageReaction({ item, onChange }: { item: Item; onChange: (i: 
   );
 }
 
-// Hide, like and delete a Facebook or Instagram comment on the platform. What is offered is what brain says
+// Hide, like and delete a comment on the platform (LinkedIn takes a like only). What is offered is what brain says
 // can be done now (`moderation.can`). Delete is for owners and admins.
 export function ModerationBar({ item, canDelete, onChange }: { item: Item; canDelete: boolean; onChange: (i: Item) => void }) {
   const m = item.moderation;
@@ -153,7 +164,7 @@ export function ModerationBar({ item, canDelete, onChange }: { item: Item; canDe
   const [confirming, setConfirming] = useState(false);
   if (!m) return null;
   const youtube = item.platform === "youtube";
-  const on = youtube ? "YouTube" : item.platform === "instagram" ? "Instagram" : "Facebook";
+  const on = platformName(item.platform);
 
   async function run(action: ModerationAction) {
     setBusy(action);

@@ -724,7 +724,7 @@ function Comments({ mode }: { mode: Mode }) {
         <li>X: like, repost, hide a reply and show it again.</li>
         <li>Threads: hide or show a reply directly under your post. A reply nested under another reply cannot be hidden alone, and the page says so.</li>
         <li>Bluesky: no moderation buttons here. Hide on Bluesky itself.</li>
-        <li>LinkedIn: delete only, and only after approval.</li>
+        <li>LinkedIn: like a comment on your Page&apos;s post and take the like back, once LinkedIn approves the app.</li>
       </ul>
       <p>A refusal says what to do. When the account&apos;s sign-in is the problem, the message links to Accounts so you can reconnect it.</p>
 

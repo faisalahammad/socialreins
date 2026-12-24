@@ -1993,6 +1993,30 @@ test("Facebook and Instagram comments are hidden, liked and deleted from the inb
   await expect(ig.getByRole("alert").getByRole("link", { name: "Reconnect it under Accounts" })).toHaveAttribute("href", "/t/acme22/connections");
 });
 
+test("a LinkedIn Page's comment is liked as the Page, and nothing else is offered", async ({ page }) => {
+  const state = await brain(page, "owner", {
+    accounts: [alice, { ...alice, id: "l1", provider: "linkedin", external_id: "99", handle: null, display_name: "Acme Page" }],
+    items: [item("p3", "comment", "Well said", { platform: "linkedin", social_account_id: "l1", moderation: can("like") })],
+  });
+  await page.route(/\/v1\/inbox-items\/p3\/moderate$/, (route) => {
+    const { action } = route.request().postDataJSON();
+    if (action === "unlike") return route.fulfill({ status: 422, json: { error: "linkedin_call_budget", message: "linkedin_call_budget" } });
+    const found = state.items.find((i) => i.id === "p3") as unknown as { moderation: ReturnType<typeof can> };
+    Object.assign(found.moderation, { liked: true, can: ["unlike"] });
+    return route.fulfill({ json: found });
+  });
+  await page.goto("/comments?item=p3");
+  const detail = page.getByRole("region", { name: "Item" });
+  await detail.getByRole("button", { name: /^Actions for / }).click();
+  const bar = detail.getByRole("region", { name: "Moderate" });
+  await expect(bar.getByText("On LinkedIn:")).toBeVisible();
+  await expect(bar.getByRole("button")).toHaveCount(1);
+  await bar.getByRole("button", { name: "Like", exact: true }).click();
+  await expect(bar.getByText("Liked as your Page.")).toBeVisible();
+  await bar.getByRole("button", { name: "Remove like" }).click();
+  await expect(bar.getByRole("alert")).toContainText("used up the calls LinkedIn allows it today");
+});
+
 test("an Instagram comment is liked as the account, and a missing permission says how to grant it", async ({ page }) => {
   const state = await brain(page, "owner", {
     accounts: [alice, fbPage, igPage],

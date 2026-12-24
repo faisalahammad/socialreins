@@ -130,7 +130,7 @@ export const appStatus: AppStatusEntry[] = [
         note: "LinkedIn lets an app read comments only on a Page's posts, after it approves the Community Management API. A personal profile's comments are never readable. The Page connect, reader and reply are built and switched off until that approval. LinkedIn lets us keep a comment's text for two days and forbids automatic replies, so a person answers each one.",
       },
       { name: "Messages (DMs)", state: "unavailable", note: "LinkedIn gives apps no messages." },
-      { name: "Likes and reactions", state: "planned", note: "Liking a Page's comment by hand is not built. LinkedIn forbids doing it automatically." },
+      { name: "Likes and reactions", state: "waiting", note: "A person can like a comment as the Page. Built and switched off until the same approval. LinkedIn forbids doing it automatically." },
       { name: "Analytics", state: "built", note: "Reactions, comments, reshares and impressions of a post are built for Pages and tested against a mock. They need the Community Management API." },
     ],
     waitingFor: "LinkedIn's Community Management API: we applied on 2026-12-24 and wait for LinkedIn's answer.",
