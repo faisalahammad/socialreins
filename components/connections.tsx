@@ -14,6 +14,7 @@ import {
   mastodonConnectUrl,
   mastodonServer,
   connectResult,
+  connectOf,
   connectResultText,
   connectUrl,
   disconnect,
@@ -24,6 +25,7 @@ import {
   metaName,
   metaPickPending,
   formProviders,
+  LINKEDIN_PAGES,
   oauthProviders,
   offered,
   pickMeta,
@@ -109,7 +111,7 @@ export function NetworkAccount({ connection: c }: { connection: Connection }) {
 // How to sign the account in again: its network's sign-in page, the bot token form for Telegram, or Connections for the rest.
 export function ReconnectAction({ connection: c }: { connection: Connection }) {
   return oauthProviders.has(c.provider) ? (
-    <a href={connectUrl(c.provider, c.provider === "x")} className="btn btn-secondary btn-sm">
+    <a href={connectUrl(connectOf(c), c.provider === "x")} className="btn btn-secondary btn-sm">
       Reconnect {accountName(c)}
     </a>
   ) : c.provider === "mastodon" ? (
@@ -220,7 +222,7 @@ export function Connections() {
 function arrived(list: Connection[], network: string, known: string[] | null) {
   if (known) return list.filter((c) => !known.includes(c.id));
   const meta = network === "meta" || network === "facebook";
-  return list.filter((c) => (meta ? c.provider === "facebook" || c.provider === "instagram" : c.provider === network) && Date.now() - Date.parse(c.created_at) < 15 * 60_000);
+  return list.filter((c) => (meta ? c.provider === "facebook" || c.provider === "instagram" : connectOf(c) === network) && Date.now() - Date.parse(c.created_at) < 15 * 60_000);
 }
 
 // `isAdmin`: a site admin, who can set up the networks this server has no app for (Social apps in the admin console).
@@ -350,7 +352,7 @@ function ConnectionsPage({ canManage, team, isAdmin }: { canManage: boolean; tea
             ? planLimit("accounts")
             : connectResultText(
                 returned,
-                returned.provider === "meta" ? metaName : (platformOf(returned.provider)?.name ?? returned.provider),
+                returned.provider === "meta" ? metaName : returned.provider === LINKEDIN_PAGES ? "LinkedIn Pages" : (platformOf(returned.provider)?.name ?? returned.provider),
                 isAdmin,
               )}
           {returned.error === "not_configured" && isAdmin && (
@@ -819,7 +821,7 @@ function AccountSettings({
         {!canManage ? (
           (state || c.replies_denied) && <p className="text-sm text-ink-soft">Ask a team owner or admin to reconnect it.</p>
         ) : oauth ? (
-          <a href={connectUrl(c.provider, c.provider === "x")} className={`btn btn-sm justify-self-start ${state || c.replies_denied ? "btn-primary" : "btn-secondary"}`}>
+          <a href={connectUrl(connectOf(c), c.provider === "x")} className={`btn btn-sm justify-self-start ${state || c.replies_denied ? "btn-primary" : "btn-secondary"}`}>
             Reconnect {name}
           </a>
         ) : c.provider === "mastodon" ? (
@@ -1093,6 +1095,11 @@ function AddAccount({
   }
 
   const known = Array.isArray(providers) ? providers : [];
+  // LinkedIn Pages are a choice of their own once LinkedIn approved this server's app for them.
+  const pages = providerState(LINKEDIN_PAGES, known) === "available";
+  const choices = platforms
+    .filter((p) => offered(p.id, known))
+    .flatMap((p) => (p.id === "linkedin" && pages ? [p, { ...p, id: LINKEDIN_PAGES, name: "LinkedIn Pages" }] : [p]));
   // Some network on the list has no app on this server.
   const missing = platforms.some((p) => offered(p.id, known) && providerState(p.id, known) === "not_configured");
   return (
@@ -1108,7 +1115,7 @@ function AddAccount({
       ) : step === "choose" ? (
         <>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {platforms.filter((p) => offered(p.id, known)).map((p) => {
+            {choices.map((p) => {
               const state = providerState(p.id, known);
               const icon = <PlatformIcon platform={p} className="size-6" />;
               return (

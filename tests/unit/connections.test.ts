@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   attention,
   connectBluesky,
+  connectOf,
   connectResult,
   connectResultText,
   notSetUpText,
@@ -174,6 +175,17 @@ describe("provider state", () => {
     expect(text("?connected=linkedin")).toBe("Connected your LinkedIn account.");
     expect(text("?connect_error=cancelled&provider=linkedin")).toBe("LinkedIn connection was cancelled.");
     expect(text("?connect_error=linkedin_failed&provider=linkedin")).toMatch(/^LinkedIn didn't let SocialReins connect/);
+  });
+
+  it("connects and renews a LinkedIn Page through the Pages app, and a profile through its own", () => {
+    const li = (external_id: string) => connectOf({ provider: "linkedin", external_id });
+    expect(connectUrl(li("urn:li:organization:99"))).toBe(`${apiUrl}/connections/linkedin-pages/redirect`);
+    expect(connectUrl(li("abc123"))).toBe(`${apiUrl}/connections/linkedin/redirect`);
+    expect(connectOf({ provider: "x", external_id: "1" })).toBe("x");
+    const text = (search: string) => connectResultText(connectResult(search)!, "LinkedIn Pages");
+    expect(text("?connected=linkedin-pages")).toBe("Connected your LinkedIn Pages.");
+    expect(text("?connect_error=linkedin_no_pages&provider=linkedin-pages")).toMatch(/isn't a super admin of any Page/);
+    expect(text("?connect_error=linkedin_failed&provider=linkedin-pages")).toMatch(/^LinkedIn Pages didn't let/);
   });
 
   it("reads how a connect went from the URL brain sent back", () => {

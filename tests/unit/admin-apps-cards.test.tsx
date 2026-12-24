@@ -43,16 +43,16 @@ const meta = (over: Partial<SocialApp> = {}): SocialApp => ({
 
 const linkedin = (over: Partial<SocialApp> = {}): SocialApp => ({
   ...meta(),
-  provider: "linkedin",
-  name: "LinkedIn",
+  provider: "linkedin-pages",
+  name: "LinkedIn Pages",
   id_label: "Client ID",
   secret_label: "Client secret",
-  redirect_uri: "https://api.example.com/connect/linkedin/callback",
-  redirect_uris: ["https://api.example.com/connect/linkedin/callback"],
+  redirect_uri: "https://api.example.com/connect/linkedin-pages/callback",
+  redirect_uris: ["https://api.example.com/connect/linkedin-pages/callback"],
   extra: [],
   webhook_uris: [],
-  scopes: ["openid", "w_member_social"],
-  notes: ["This connects a personal profile."],
+  scopes: ["rw_organization_admin", "w_organization_social"],
+  notes: ["A second LinkedIn app, for Company Pages."],
   flag: { label: "LinkedIn approved the Community Management API", help: "Tick it only after LinkedIn approved it.", on: false, source: "none" },
   ...over,
 });

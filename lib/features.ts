@@ -110,7 +110,7 @@ export const features: Feature[] = [
           "Built, and off for everyone until LinkedIn approves the app: reading the comments on a Page's recent posts every few hours, and a public reply that a person on your team writes and sends as the Page.",
           "No automation runs on LinkedIn, approved or not: LinkedIn's terms forbid automated posting. LinkedIn also has no messages for apps, so there is no comment to DM there.",
           "A LinkedIn comment keeps its text here for two days, as LinkedIn asks. After that the inbox links to it on LinkedIn. Its text is left out of AI suggestions, testimonials, contacts and exports.",
-          "A personal profile can post, but LinkedIn lets no app read the comments on a member's posts. After approval, connecting a LinkedIn administrator adds every Page they administer alongside the profile.",
+          "A personal profile can post, but LinkedIn lets no app read the comments on a member's posts. After approval, a LinkedIn administrator connects their Pages with a sign-in of its own.",
         ],
       },
       {

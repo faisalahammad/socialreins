@@ -93,7 +93,12 @@ export const metaName = "Facebook and Instagram";
 
 // Platforms that connect by OAuth: a full-page navigation to brain, which sends the browser to the
 // platform and back to /connections.
-export const oauthProviders = new Set(["threads", "linkedin", "x", "tiktok", "youtube", "pinterest", "facebook", "instagram"]);
+// "linkedin-pages" is LinkedIn's second app, for Company Pages: it connects `linkedin` accounts, so only a connect says it.
+export const LINKEDIN_PAGES = "linkedin-pages";
+export const oauthProviders = new Set(["threads", "linkedin", LINKEDIN_PAGES, "x", "tiktok", "youtube", "pinterest", "facebook", "instagram"]);
+// The connect that renews an account: a LinkedIn Page signs in through the Pages app, not the one for profiles.
+export const connectOf = (c: Pick<Connection, "provider" | "external_id">) =>
+  c.provider === "linkedin" && c.external_id.startsWith("urn:li:organization:") ? LINKEDIN_PAGES : c.provider;
 // Platforms that connect through a form in this web app: Bluesky's app password, Telegram's bot token and chat. Mastodon's form asks
 // only for the server, then sends the browser through brain to that server's own sign-in (`mastodonConnectUrl`).
 export const formProviders = new Set(["bluesky", "telegram", "mastodon"]);
@@ -181,9 +186,13 @@ export function connectResultText({ provider, error }: ConnectResult, name: stri
       // brain only says connected=meta when every granted account was already here.
       return provider === "meta"
         ? `Your ${platform} accounts were already connected. Their sign-ins are renewed.`
-        : `Connected your ${platform} account.`;
+        : provider === LINKEDIN_PAGES
+          ? "Connected your LinkedIn Pages."
+          : `Connected your ${platform} account.`;
     case "no_pages":
       return "Facebook didn't share any Pages. Connect again and pick at least one Page when Facebook asks.";
+    case "linkedin_no_pages":
+      return "That LinkedIn account isn't a super admin of any Page. Sign in as someone who is, then connect again.";
     case "no_channel":
       return "That Google account has no YouTube channel. Create one on YouTube, then connect again.";
     case "missing_scopes":
@@ -214,6 +223,7 @@ export function connectResultText({ provider, error }: ConnectResult, name: stri
       return `${platform} connection was cancelled.`;
     case "threads_not_eligible":
       return "Threads only lets public profiles of people 18 or older use apps like SocialReins. Make the profile public in Threads, then connect again.";
+    case "linkedin_failed":
     case `${provider}_failed`:
       return `${platform} didn't let SocialReins connect the account. Try again in a moment.`;
     default:

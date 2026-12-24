@@ -134,6 +134,7 @@ test("the Network apps guide lists every network with its redirect address and k
     ["Facebook and Instagram", "/connect/meta/callback", "META_APP_SECRET"],
     ["Threads", "/connect/threads/callback", "THREADS_APP_ID"],
     ["LinkedIn", "/connect/linkedin/callback", "LINKEDIN_CLIENT_ID"],
+    ["LinkedIn Pages", "/connect/linkedin-pages/callback", "LINKEDIN_PAGES_CLIENT_ID"],
     ["X", "/connect/x/callback", "X_CLIENT_SECRET"],
     ["TikTok", "/connect/tiktok/callback", "TIKTOK_CLIENT_KEY"],
     ["YouTube", "/connect/youtube/callback", "GOOGLE_CLIENT_ID"],

@@ -430,6 +430,7 @@ const docsAnchor: Record<string, string> = {
   meta: "facebook-and-instagram",
   threads: "threads",
   linkedin: "linkedin",
+  "linkedin-pages": "linkedin-pages",
   x: "x",
   tiktok: "tiktok",
   pinterest: "pinterest",

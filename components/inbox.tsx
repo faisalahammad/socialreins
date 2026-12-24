@@ -7,7 +7,7 @@ import { TeamLink as Link } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { listConnections, safeAvatar, type Connection } from "@/lib/connections";
+import { connectOf, listConnections, safeAvatar, type Connection } from "@/lib/connections";
 import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
@@ -1250,7 +1250,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
   const heldAccounts = (current?.is_all ? inboxCapable(accountList) : accountList.filter((a) => current?.account_ids.includes(a.id))).filter((a) => inTheSet.has(a.id));
   // The accounts this page lists that cannot reply until they are connected again: one banner, not a notice per comment. Comments reads the header's set.
   const reconnecting = (comments ? commentCapable(inSet(accountList, setId)) : heldAccounts).filter(needsReconnectToReply);
-  const reconnect = (c: Connection) => reconnectInPopup(c.provider, () => listConnections().then((r) => Array.isArray(r) && setAccounts(r)), true);
+  const reconnect = (c: Connection) => reconnectInPopup(connectOf(c), () => listConnections().then((r) => Array.isArray(r) && setAccounts(r)), true);
   const groups = accountGroups(heldAccounts.map((a) => a.id), accountList);
   const accountLabels = new Map(groups.flatMap((g) => g.accounts.map((a) => [a.value, a.label] as const)));
   // A filter on an account or network the new inbox does not hold goes as the inbox changes.

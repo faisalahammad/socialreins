@@ -13,6 +13,7 @@ import { AdminSettingsGroup } from "@/components/admin-settings-group";
 
 // What the app is called at the network, where that helps. The rest of the steps are the same everywhere.
 const kind: Record<string, string> = {
+  "linkedin-pages": "a second app, for Pages only,",
   x: "a Web App with OAuth 2.0",
   google: "an OAuth client of type Web application",
 };
@@ -119,7 +120,8 @@ function AppCard({ app, onChange }: { app: SocialApp; onChange: (a: SocialApp) =
     e.preventDefault();
     action.run("save", () => saveSocialApp(app.provider, appBody(clientId, secret ?? "", field ? (generated ?? extra) : null)), (a) => {
       show(a);
-      return `Saved. ${app.name} can be connected now.`;
+      // LinkedIn refuses the Page permissions before its approval, so brain connects no Page until the tick is on.
+      return a.provider === "linkedin-pages" && !a.flag?.on ? "Saved. Tick the approval below once LinkedIn granted it." : `Saved. ${app.name} can be connected now.`;
     });
   }
   async function remove() {

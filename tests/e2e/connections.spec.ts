@@ -396,6 +396,34 @@ test("Connect LinkedIn goes through brain and says how it went", async ({ page }
   await expect(page).toHaveURL("/t/acme22/connections");
 });
 
+test("LinkedIn Pages are a choice of their own once approved, and a new Page is found on the way back", async ({ page }) => {
+  await signedIn(page, "owner");
+  const on = [...providers.map((p) => (p.provider === "linkedin" ? { ...p, configured: true } : p)), { provider: "linkedin-pages", configured: false }];
+  await page.route("**/v1/connections/providers", (route) => route.fulfill({ json: on }));
+  await page.goto("/connections");
+  await openAdd(page);
+  await expect(page.getByRole("dialog").getByRole("link", { name: "LinkedIn", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("LinkedIn Pages")).toHaveCount(0);
+
+  on[on.length - 1].configured = true;
+  const org = { ...alice, id: "p1", provider: "linkedin", handle: null, avatar_url: null, external_id: "urn:li:organization:99", display_name: "Acme Page", status: "reconnect" };
+  await page.unroute("**/v1/connections");
+  let back = false;
+  await page.route("**/v1/connections", (route) => route.fulfill({ json: back ? [alice, org] : [alice] }));
+  await page.reload();
+  const landing = new URL("/connections?connected=linkedin-pages", page.url()).href;
+  await page.route("http://localhost:8080/connections/linkedin-pages/redirect?team=acme22", (route) => {
+    back = true;
+    return route.fulfill({ status: 303, headers: { location: landing } });
+  });
+  await openAdd(page);
+  await page.getByRole("dialog").getByRole("link", { name: "LinkedIn Pages", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Connected your LinkedIn Pages." })).toBeVisible();
+  await page.getByRole("tab", { name: /LinkedIn/ }).click();
+  await openSettings(page, "Acme Page");
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Reconnect Acme Page" })).toHaveAttribute("href", "http://localhost:8080/connections/linkedin-pages/redirect?team=acme22");
+});
+
 test("a LinkedIn connect brain refused is explained", async ({ page }) => {
   await signedIn(page, "owner");
   await page.goto("/connections?connect_error=linkedin_failed&provider=linkedin");

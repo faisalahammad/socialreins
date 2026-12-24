@@ -1419,7 +1419,7 @@ export function LinkedInPages() {
         Posting as a Page needs LinkedIn&apos;s Community Management API, approved for each app, for a registered
         organization with a verified Page and a Page administrator. Until that approval, a Page cannot be connected. The
         connect for Pages, posting as a Page and answering its comments are built and wait for that approval: once the
-        app is approved, the same sign-in adds every Page the member administers.
+        app is approved, a second sign-in for Pages adds every Page the member administers.
       </p>
       <p>
         This is LinkedIn&apos;s gate, not a setting in SocialReins. No plan, price or self-hosted install skips it. The

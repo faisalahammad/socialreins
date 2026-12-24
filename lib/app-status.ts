@@ -123,7 +123,7 @@ export const appStatus: AppStatusEntry[] = [
     summary:
       "LinkedIn's standard products, Share on LinkedIn and Sign In with LinkedIn, are in place for posting as a person. Comments and Pages need the Community Management API, which LinkedIn has not approved.",
     features: [
-      { name: "Publishing", state: "built", note: "Text, images, a video or a PDF to a personal profile, with a first comment. Once LinkedIn approves the Community Management API, the same connect also adds every Company Page the person administers and posts as those Pages. A real post has not been checked since the latest releases." },
+      { name: "Publishing", state: "built", note: "Text, images, a video or a PDF to a personal profile, with a first comment. Once LinkedIn approves the Community Management API, a separate LinkedIn Pages connect adds every Company Page the person administers and posts as those Pages. A real post has not been checked since the latest releases." },
       {
         name: "Comments",
         state: "waiting",
@@ -131,7 +131,7 @@ export const appStatus: AppStatusEntry[] = [
       },
       { name: "Messages (DMs)", state: "unavailable", note: "LinkedIn gives apps no messages." },
       { name: "Likes and reactions", state: "planned", note: "Liking a Page's comment by hand is not built. LinkedIn forbids doing it automatically." },
-      { name: "Analytics", state: "built", note: "Reactions, comments, reshares and impressions of a post are built and tested against a mock. They need the Community Management API." },
+      { name: "Analytics", state: "built", note: "Reactions, comments, reshares and impressions of a post are built for Pages and tested against a mock. They need the Community Management API." },
     ],
     waitingFor: "LinkedIn's Community Management API: we applied on 2026-12-24 and wait for LinkedIn's answer.",
     checked: "2026-12-24",

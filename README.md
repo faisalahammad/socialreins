@@ -186,7 +186,8 @@ Create your own app with each platform (the [Network apps guide](https://socialr
 |---|---|---|
 | Meta (Facebook Pages, Instagram) | `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` (needed for the Inbox and automations) | `https://api.example.com/connect/meta/callback`, webhook `https://api.example.com/webhooks/meta` |
 | Threads | `THREADS_APP_ID`, `THREADS_APP_SECRET`, optional `THREADS_WEBHOOK_VERIFY_TOKEN` | `https://api.example.com/connect/threads/callback`, webhook `https://api.example.com/webhooks/threads` |
-| LinkedIn | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `https://api.example.com/connect/linkedin/callback` |
+| LinkedIn profiles | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | `https://api.example.com/connect/linkedin/callback` |
+| LinkedIn Pages (a second app, approved by LinkedIn) | `LINKEDIN_PAGES_CLIENT_ID`, `LINKEDIN_PAGES_CLIENT_SECRET` | `https://api.example.com/connect/linkedin-pages/callback` |
 | X | `X_CLIENT_ID`, `X_CLIENT_SECRET` | `https://api.example.com/connect/x/callback` |
 | TikTok | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | `https://api.example.com/connect/tiktok/callback` |
 | YouTube (Google) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `https://api.example.com/connect/youtube/callback` |
