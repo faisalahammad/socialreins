@@ -13,13 +13,14 @@ type Params = { params: Promise<{ code: string }> };
 
 // The post for link previews, read on the server; the page body still reads it in the browser.
 // shortcut: brain limits its public route to 120 requests a minute per IP and every server fetch comes from
-// the web server's IP, so this 5 minute cache per code is what keeps previews under it; add a shared cache
-// (or exempt the web server in brain) if many different pages get shared at once.
+// the web server's IP, so this 1 minute cache per code is what keeps previews under it; add a shared cache
+// (or exempt the web server in brain) if many different pages get shared at once. A post taken back leaves its
+// preview within 5 minutes.
 async function previewPost(code: string) {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   const post = await getPublicPost(code, brainUrl(), 5000);
-  // A timeout, rate limit or outage throws past the cache, so it is not kept for 5 minutes.
+  // A timeout, rate limit or outage throws past the cache, so it is not kept.
   if (post === "error") throw new Error("brain unavailable");
   return post;
 }

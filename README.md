@@ -156,7 +156,7 @@ The ports are published on `127.0.0.1` only. For a public install, put a reverse
 docker compose -f docker-compose.yml -f docker-compose.single-address.yml up -d
 ```
 
-Set `BRAIN_URL` and `WEB_URL` in `.env` to the same public address (`https://app.example.com`) and send that hostname to `127.0.0.1:3000`. It needs Docker Compose 2.24.4 or newer. With a source build, add the build file too: `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.single-address.yml`.
+Set `BRAIN_URL` and `WEB_URL` in `.env` to the same public address (`https://app.example.com`) and send that hostname to `127.0.0.1:3000`. The file also turns `TRUST_PROXY` on for brain, so your proxy must set `X-Forwarded-For` (Caddy and most others do; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`). It needs Docker Compose 2.24.4 or newer. With a source build, add the build file too: `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.single-address.yml`.
 
 **Two addresses.** One hostname for each port, for example:
 

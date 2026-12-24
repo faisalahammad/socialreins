@@ -315,6 +315,8 @@ describe("the compose files", () => {
     const file = read("docker-compose.single-address.yml");
     expect(file).toMatch(/ports: !reset \[\]/);
     expect(file).toContain("BRAIN_PROXY_URL: ${BRAIN_PROXY_URL:-http://brain:8080}");
+    // brain sees only web's address, so it must take the visitor's from X-Forwarded-For for its rate limits.
+    expect(file).toContain('TRUST_PROXY: "true"');
   });
 
   it("builds web as well as brain from source", () => {

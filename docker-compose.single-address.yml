@@ -7,6 +7,10 @@
 services:
   brain:
     ports: !reset []
+    environment:
+      # brain is reachable only through web, which passes on the X-Forwarded-For of your reverse proxy, so each
+      # visitor has a rate limit of their own.
+      TRUST_PROXY: "true"
   web:
     environment:
       BRAIN_PROXY_URL: ${BRAIN_PROXY_URL:-http://brain:8080}

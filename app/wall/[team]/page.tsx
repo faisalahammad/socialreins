@@ -16,11 +16,11 @@ import { LogoMark } from "@/components/logo";
 type Params = { params: Promise<{ team: string }> };
 
 // The wall for link previews, read on the server. brain limits its public route per IP and every
-// server fetch comes from the web server's address, so five minutes is what keeps it under the
-// limit, as /p/<code> does. A timeout, rate limit or outage throws past the cache.
+// server fetch comes from the web server's address, so one minute is what keeps it under the
+// limit, as /p/<code> does, and a quote taken back leaves the preview within five. A timeout, rate limit or outage throws past the cache.
 async function previewWall(team: string) {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
   const wall = await getWall(team, brainUrl(), 5000);
   if (wall === "error") throw new Error("brain unavailable");
   return wall;
