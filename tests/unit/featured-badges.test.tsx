@@ -33,6 +33,16 @@ describe("FeaturedBadges", () => {
     expect(imgs[0].getAttribute("alt")).toBe("As seen on Open Source Alternatives");
   });
 
+  it("shows Hype Star with its own markup, never followed", () => {
+    render(<FeaturedBadges />);
+    const [link, copy] = document.querySelectorAll("a.hypestar-badge");
+    expect(link.getAttribute("rel")).toBe("noopener nofollow");
+    expect(link.getAttribute("href")).toBe("https://hypestar.org/?utm_source=supporter_badge&utm_medium=referral&utm_campaign=hype_star_badge");
+    expect(link.querySelector("img.hypestar-badge__image")?.getAttribute("width")).toBe("140");
+    expect(link.querySelector("img")?.getAttribute("height")).toBe("24");
+    expect(copy.getAttribute("tabindex")).toBe("-1");
+  });
+
   it("hides a badge whose image fails to load, so no broken-image icon with its alt text shows", () => {
     render(<FeaturedBadges />);
     const before = anchors().length;
@@ -43,7 +53,7 @@ describe("FeaturedBadges", () => {
     expect(second.closest("a")?.style.display).not.toBe("none");
     expect(anchors().filter((a) => a.style.display === "none")).toHaveLength(1);
     expect(anchors()).toHaveLength(before);
-    expect(screen.getAllByRole("link", { hidden: true }).length).toBe(before);
+    expect(screen.getAllByRole("link", { hidden: true }).length).toBe(before + 2); // plus Hype Star and its copy
   });
 
   it("hides a badge whose image had already failed before the page was hydrated", () => {

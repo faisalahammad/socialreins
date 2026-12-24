@@ -73,6 +73,16 @@ export const badges: Badge[] = [
   },
 ];
 
+// Hype Star asks for its own markup, classes and size included, so it is not one of the entries above. Only the copy leaves the tab order.
+function HypeStarBadge({ copy }: { copy?: boolean }) {
+  return (
+    <a className="hypestar-badge hypestar-badge--auto" data-hypestar-theme="auto" href="https://hypestar.org/?utm_source=supporter_badge&utm_medium=referral&utm_campaign=hype_star_badge" target="_blank" rel="noopener nofollow" tabIndex={copy ? -1 : undefined}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="hypestar-badge__image" src="https://hypestar.org/badges/support-hype-star-auto-v2.svg" alt="Verified" width="140" height="24" loading="lazy" decoding="async" />
+    </a>
+  );
+}
+
 // The second group is a copy for a seamless loop: hidden from assistive tech and the tab order. See .featured-slider in globals.css.
 function Group({ copy }: { copy?: boolean }) {
   return (
@@ -80,6 +90,7 @@ function Group({ copy }: { copy?: boolean }) {
       {badges.map((b) => (
         <FeaturedBadgeLink key={b.href} badge={b} copy={copy} />
       ))}
+      <HypeStarBadge copy={copy} />
     </div>
   );
 }

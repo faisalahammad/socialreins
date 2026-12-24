@@ -31,7 +31,7 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
   );
   // Directory badges: the footer carousel links each listing once for assistive tech, and the CSP lets the images load.
   const badges = page.getByRole("region", { name: "Featured on directory sites" });
-  await expect(badges.getByRole("link")).toHaveCount(14);
+  await expect(badges.getByRole("link")).toHaveCount(15);
   // They sit under the mark and tagline, in the left column, not across the whole footer.
   const product = await page.getByRole("list", { name: "Product" }).boundingBox();
   const strip = await badges.boundingBox();
@@ -57,6 +57,7 @@ test("landing page renders and the waitlist form joins", async ({ page }) => {
   const osa = badges.getByRole("link", { name: "As seen on Open Source Alternatives" });
   await expect(osa).toHaveAttribute("href", "https://www.opensourcealternatives.to");
   await expect(osa).toHaveAttribute("rel", "nofollow noopener");
+  await expect(badges.getByRole("link", { name: "Verified", exact: true })).toHaveAttribute("rel", "noopener nofollow");
   await page.getByLabel("Email for the hosted version waitlist").fill("someone@example.com");
   await page.getByRole("button", { name: "Join the waitlist" }).click();
   // Step two asks for a name, optional, and the email is already saved.

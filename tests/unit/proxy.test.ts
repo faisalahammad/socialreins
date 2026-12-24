@@ -47,6 +47,9 @@ describe("proxy CSP", () => {
     const csp = (await run()).headers.get("Content-Security-Policy")!;
     const img = csp.split("; ").find((d) => d.startsWith("img-src "))!;
     for (const badge of badges) expect(img, badge.src).toContain(new URL(badge.src).origin);
+    // Hype Star: that one image, not the whole host.
+    expect(img.split(" ")).toContain("https://hypestar.org/badges/support-hype-star-auto-v2.svg");
+    expect(img.split(" ")).not.toContain("https://hypestar.org");
   });
 
   it("turns off the features the app does not use and keeps passkeys and the clipboard", async () => {

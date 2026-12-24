@@ -609,7 +609,7 @@ test("the image policy is the same everywhere: badges, avatar CDNs and brain, an
   // A team page and a personal page answer the same directive.
   expect(connections).toBe(imgSrc(csp));
   expect(connections).toContain(
-    "img-src 'self' data: http://localhost:8080 https://twelve.tools https://startupfa.me https://img.turbo0.com https://shiporsleep.com https://launchstag.com https://nicklaunches.com https://auraplusplus.com https://api.useneedle.net https://submitforbacklinks.com https://found.joinvalley.co https://peerpush.com https://launchigniter.com https://huzzler.so https://www.opensourcealternatives.to https://cdn.bsky.app/img/ https://*.fbcdn.net https://*.cdninstagram.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://i.ytimg.com https://pbs.twimg.com https://i.pinimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com",
+    "img-src 'self' data: http://localhost:8080 https://twelve.tools https://startupfa.me https://img.turbo0.com https://shiporsleep.com https://launchstag.com https://nicklaunches.com https://auraplusplus.com https://api.useneedle.net https://submitforbacklinks.com https://found.joinvalley.co https://peerpush.com https://launchigniter.com https://huzzler.so https://www.opensourcealternatives.to https://hypestar.org/badges/support-hype-star-auto-v2.svg https://cdn.bsky.app/img/ https://*.fbcdn.net https://*.cdninstagram.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://i.ytimg.com https://pbs.twimg.com https://i.pinimg.com https://*.tiktokcdn.com https://*.tiktokcdn-us.com",
   );
   // No source is a bare https:, so no other host can be loaded.
   expect(connections.split(" ")).not.toContain("https:");
