@@ -13,6 +13,12 @@ export type Change = {
 export const changes: Change[] = [
   {
     date: "2026-12-24",
+    title: "Version 0.6.4, a faster inbox that misses less",
+    body: "A click on a button in one of your Facebook or Instagram messages now reaches the inbox and can start an automation, and a reaction to your own reply shows under it. X, Telegram, Bluesky and YouTube have fixes for messages that were skipped or matched to the wrong post. Message pages open about three times faster on a big inbox. On a phone the calendar starts at today, and many accounts to reconnect no longer fill the screen. The admin console asks before a removal that would delete inbox items or change charging. If you host SocialReins yourself with your own Meta app, switch on the new webhook fields after you update: the guide lists them. LinkedIn Company Pages connect through a second LinkedIn app, which stays off until LinkedIn approves it and has not been tried on real accounts. Take a backup first, because updates only move the database forward. No setting in .env has to change.",
+    link: { href: "/docs/self-hosted/operate", label: "Back up and update" },
+  },
+  {
+    date: "2026-12-24",
     title: "Version 0.6.3, no more double posts after an unclear answer",
     body: "If you host SocialReins yourself, update now. When a network answered with an error in the middle of publishing, a post that may have gone out was marked as failed, and Retry could post it twice. It now says that it may have posted, and offers no Retry. Inbox replies work the same way. An update no longer cuts off an automation, a broadcast or a newsletter while it is being sent. A security fix: a team that lost its role on a Facebook Page could keep receiving the Page's messages while another team on the same server had it connected. Smaller fixes: YouTube replies share one daily limit so uploads keep working, one team's slow webhook no longer holds up the others, and text you take back leaves link previews within 5 minutes. No setting in .env has to change.",
     link: { href: "/docs/self-hosted/operate", label: "Back up and update" },
