@@ -13,6 +13,12 @@ export type Change = {
 export const changes: Change[] = [
   {
     date: "2026-12-24",
+    title: "Version 0.6.3, no more double posts after an unclear answer",
+    body: "If you host SocialReins yourself, update now. When a network answered with an error in the middle of publishing, a post that may have gone out was marked as failed, and Retry could post it twice. It now says that it may have posted, and offers no Retry. Inbox replies work the same way. An update no longer cuts off an automation, a broadcast or a newsletter while it is being sent. A security fix: a team that lost its role on a Facebook Page could keep receiving the Page's messages while another team on the same server had it connected. Smaller fixes: YouTube replies share one daily limit so uploads keep working, one team's slow webhook no longer holds up the others, and text you take back leaves link previews within 5 minutes. No setting in .env has to change.",
+    link: { href: "/docs/self-hosted/operate", label: "Back up and update" },
+  },
+  {
+    date: "2026-12-24",
     title: "Version 0.6.2, security fixes",
     body: "If you host SocialReins yourself, update now. A security review found two serious problems, and both are fixed. A file made to look like a picture could open as a web page on the server's own address, and a dishonest Mastodon server could get somebody's Mastodon account connected to a stranger's team. Smaller fixes: the page that connects an AI app shows the address that gets access, a client review link made with an API token ends when the person who made that token leaves the team, people who left a team no longer get mail about its posts, and error reports leave out private links. Connected accounts keep working, and no setting has to change. The review read the code; it cannot tell whether anyone used these problems.",
     link: { href: "/docs/self-hosted/operate", label: "Back up and update" },
