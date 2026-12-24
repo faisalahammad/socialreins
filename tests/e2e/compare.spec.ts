@@ -8,14 +8,18 @@ const readOn1st = ["upload-post", "openquok"];
 const checked = (slug: string) =>
   ["manychat", "postiz", "buffer"].includes(slug) ? "9 December 2026" : readOn1st.includes(slug) ? "1 December 2026" : readOn21st.includes(slug) ? "21 November 2026" : "19 November 2026";
 
-test("the compare page lists every tool, and each has its own page with a table, sources and a date", async ({ page }) => {
+test("the compare page lists every tool", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("contentinfo").getByRole("link", { name: "Compare", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Compare SocialReins", level: 1 })).toBeVisible();
   for (const [slug, name] of Object.entries(rivals)) {
     await expect(page.getByRole("link", { name: new RegExp(`^SocialReins vs ${name}`) })).toHaveAttribute("href", `/compare/${slug}`);
   }
-  for (const [slug, name] of Object.entries(rivals)) {
+});
+
+// One test a page: all twenty in one test ran out of its 30 seconds on a slow CI machine.
+for (const [slug, name] of Object.entries(rivals)) {
+  test(`the ${name} comparison has a table, sources and a date`, async ({ page }) => {
     await page.goto(`/compare/${slug}`);
     await expect(page.getByRole("heading", { name: `SocialReins vs ${name}`, level: 1 })).toBeVisible();
     const table = page.getByRole("table");
@@ -25,8 +29,10 @@ test("the compare page lists every tool, and each has its own page with a table,
     await expect(page.getByRole("heading", { name: `Pick ${name} if` })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sources" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Other comparisons" }).getByRole("link")).toHaveCount(19);
-  }
-  // Outside links open in a new tab and pass no ranking.
+  });
+}
+
+test("outside links on a compare page open in a new tab and pass no ranking", async ({ page }) => {
   await page.goto("/compare/sprout-social");
   const source = page.locator('a[href="https://sproutsocial.com/pricing/"]');
   await expect(source).toHaveAttribute("rel", /nofollow/);
