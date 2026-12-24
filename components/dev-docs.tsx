@@ -378,7 +378,7 @@ export function McpDocs() {
       <Code>{`claude plugin marketplace add socialreins/socialreins\nclaude plugin install socialreins@socialreins`}</Code>
       <h2>Connect with a sign-in (recommended)</h2>
       <p>
-        Assistants that support MCP sign-in need only the address. Add it as a connector or custom MCP server, and the assistant opens SocialReins in your browser. Pick the team, choose Full access or Read only, and allow. You must be an owner or admin. The assistant receives an API token named after it, which you can see and revoke on the API tokens tab of Developers.
+        Assistants that support MCP sign-in need only the address. Add it as a connector or custom MCP server, and the assistant opens SocialReins in your browser. Pick the team, choose Full access or Read only, and allow. You must be an owner or admin. The assistant receives an API token named after it, which you can see and revoke on the API tokens tab of Developers. It ends after 90 days without use; the assistant then signs in again.
       </p>
       <ul>
         <li>

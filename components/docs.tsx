@@ -919,7 +919,7 @@ function Ai({ mode }: { mode: Mode }) {
       <p>
         Assistants that support MCP sign-in, such as Claude, ChatGPT and Cursor, need only the server address <C>{api}/mcp</C>. When you add it, the assistant opens
         SocialReins in your browser: pick the team, choose Full access or Read only, and allow. You need to be an owner or admin of the team. The assistant gets an
-        API token named after it, listed under Developers, API tokens, where you can revoke it. Never put a token in the address: it goes in the authorization header if a client cannot sign in.
+        API token named after it, listed under Developers, API tokens, where you can revoke it. It ends after 90 days without use, and the assistant then asks you to sign in again. Never put a token in the address: it goes in the authorization header if a client cannot sign in.
       </p>
       <p>
         Claude Code users can install the official plugin instead: add this repo as a marketplace and install <C>socialreins@socialreins</C>. It connects to SocialReins Cloud at <C>https://brain.socialreins.com/mcp</C>; for a self-hosted server, change the server URL in the plugin&apos;s MCP config to your <C>BRAIN_URL</C> plus <C>/mcp</C>. Claude Code then signs in through the browser.

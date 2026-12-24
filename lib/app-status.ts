@@ -68,7 +68,7 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Publishing", state: "works", note: "Text, photos and Reels to a Page, and taking a post down again." },
       { name: "Comments", state: "works", note: "Read, reply to, hide and delete comments on a Page's posts." },
       { name: "Messages (DMs)", state: "works", note: "Page messages reach the Inbox and can be answered inside Meta's 24 hour window." },
-      { name: "Likes and reactions", state: "works", note: "A Page can like a comment. Facebook has no way for an app to react to a comment in any other way." },
+      { name: "Likes and reactions", state: "works", note: "A Page can like a comment. Facebook has no way for an app to react to a comment in any other way. People's reactions to messages, also to your replies, show in the Inbox; that part is built and not yet seen with a real Facebook reaction." },
       { name: "Analytics", state: "works", note: "Likes, comments and shares of a post. Page insights are not requested, because nothing uses them yet." },
     ],
     waitingFor: "Nothing for what SocialReins asks for today. Replying to a message after 24 hours (Meta's Human Agent feature) was sent to App Review on 2026-12-22 and is not approved yet, so it stays off.",
@@ -86,7 +86,7 @@ export const appStatus: AppStatusEntry[] = [
       {
         name: "Likes and reactions",
         state: "waiting",
-        note: "Liking a comment needs the instagram_manage_engagement permission. Until Meta approves it, it works only for people with a role on our Meta app.",
+        note: "Liking a comment needs the instagram_manage_engagement permission. Until Meta approves it, it works only for people with a role on our Meta app. People's reactions to messages, also to your replies, reach SocialReins and need no approval.",
       },
       { name: "Analytics", state: "works", note: "Likes and comments of a post." },
     ],

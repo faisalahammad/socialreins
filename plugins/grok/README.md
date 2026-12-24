@@ -9,7 +9,7 @@ A Grok Build plugin (`.cursor-plugin/plugin.json` at the repository root, with a
 
 ## Install in Grok Build
 
-For the published plugin, use the repository root manifest `.cursor-plugin/plugin.json`, which points at the rules, skill, logo and fixed `mcp.json` here. For a local copy, copy this folder to `~/.cursor/plugins/local/socialreins`, restart Grok Build (or run **Developer: Reload Window**), open **Customize**, and confirm the SocialReins plugin appears. Marketplace submission is at https://cursor.com/marketplace/publish.
+For the published plugin, use the repository root manifest `.cursor-plugin/plugin.json`, which points at the rules, skill, logo and fixed `mcp.json` here. For a local copy, copy this folder to `~/.cursor/plugins/local/socialreins`, restart Grok Build (or run **Developer: Reload Window**), open **Customize**, and confirm the SocialReins plugin appears. In the terminal, copy it to `~/.grok/plugins/socialreins` instead. Marketplace submission is at https://cursor.com/marketplace/publish.
 
 ## MCP connector only
 
