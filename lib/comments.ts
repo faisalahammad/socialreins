@@ -8,8 +8,8 @@ import { address } from "@/lib/ref";
 // `set`, `network` and `account` hold comma lists; `answer` is "unanswered" or "answered"; `from` and `to` are days (YYYY-MM-DD,
 // the browser's time zone); `hidden` is "1"; `show` is "activity" (follows, likes, reposts); `inbox` is a custom inbox's number,
 // whose own accounts and filters then narrow the list (brain lists through that inbox). Grouping by post is a per-person
-// setting, not a filter.
-export const FILTER_KEYS = ["set", "inbox", "network", "account", "answer", "assigned", "q", "post", "from", "to", "hidden", "show"] as const;
+// setting, not a filter. `tag` is a contact tag.
+export const FILTER_KEYS = ["set", "inbox", "network", "account", "answer", "assigned", "tag", "q", "post", "from", "to", "hidden", "show"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Partial<Record<FilterKey, string>>;
 
@@ -86,6 +86,7 @@ export function listArguments(f: Filters, accounts: Connection[]): { kind: "comm
   if (f.answer === "unanswered") more.unanswered = true;
   if (f.answer === "answered") more.unanswered = false;
   if (f.assigned) more.assigned = f.assigned;
+  if (f.tag) more.tag = f.tag;
   if (f.post) more.post = f.post;
   if (validDay(f.from)) more.from = startOfDay(f.from!).toISOString();
   if (validDay(f.to)) more.to = afterDay(f.to!).toISOString();
@@ -114,6 +115,7 @@ export function countArguments(f: Filters, accounts: Connection[]) {
     const ids = pick.slice(0, MAX_ACCOUNTS).map((a) => a.id);
     q.set("account_ids", ids.length ? ids.join(",") : NOBODY);
   }
+  if (f.tag) q.set("tag", f.tag);
   if (f.post) q.set("post_id", f.post);
   if (validDay(f.from)) q.set("from", f.from!);
   if (validDay(f.to)) q.set("to", f.to!);
@@ -159,6 +161,7 @@ export function notInInbox(f: Filters): string[] {
   if (f.from || f.to) out.push("the dates");
   if (f.hidden) out.push("hidden or held");
   if (f.assigned) out.push("who it is assigned to");
+  if (f.tag) out.push("the tag");
   if (f.answer === "answered") out.push("answered only");
   if (f.show === "activity") out.push("activity");
   return out;
@@ -188,6 +191,7 @@ export function notInRule(f: Filters): string[] {
   if (f.from || f.to) out.push("the dates");
   if (f.hidden) out.push("hidden or held");
   if (f.assigned) out.push("who it is assigned to");
+  if (f.tag) out.push("the tag");
   if (f.show === "activity") out.push("activity");
   return out;
 }

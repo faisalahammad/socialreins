@@ -96,8 +96,8 @@ export type BestTimes = {
   // too_few_posts: under min_posts. no_clear_time: enough posts, but no day and hour stands out.
   reason: "too_few_posts" | "no_clear_time" | null;
 };
-export const getBestTimes = (platform: string, tz: string, setId: string) =>
-  api<BestTimes>(`/v1/analytics/best-times?${new URLSearchParams({ platform, tz, ...(setId && { social_set_id: setId }) })}`);
+export const getBestTimes = (platform: string, tz: string, setId: string, accountId?: string) =>
+  api<BestTimes>(`/v1/analytics/best-times?${new URLSearchParams({ platform, tz, ...(setId && { social_set_id: setId }), ...(accountId && { account_id: accountId }) })}`);
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 // "Tuesday 9 AM". English on purpose, like the rest of the app's words.

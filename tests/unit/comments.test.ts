@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automationHref, commentsHref, firstToAnswer, groupByPost, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
+import { automationHref, commentsHref, countArguments, firstToAnswer, groupByPost, inSet, setAccountIds, getCommentCounts, inboxCommentsHref, inboxFromFilters, listArguments, notInInbox, notInRule, pickedAccounts, readFilters, sameFilters, narrows } from "@/lib/comments";
 import { countItems, inboxBadge, listeningSummary, listItems, type Filters, type Inbox, type Item } from "@/lib/inbox";
 import { viewForKey, type View } from "@/lib/views";
 import type { Connection } from "@/lib/connections";
@@ -51,6 +51,13 @@ describe("what the list and count are asked", () => {
     expect(listArguments({ answer: "answered" }, accounts).more.unanswered).toBe(false);
     expect(listArguments({ show: "activity" }, accounts).kind).toBe("activity");
     expect(listArguments({ from: "not a day" }, accounts).more.from).toBeUndefined();
+  });
+  it("narrows the list and its numbers by a contact tag, which an inbox or a rule cannot hold", () => {
+    expect(listArguments({ tag: "vip" }, accounts).more.tag).toBe("vip");
+    expect(countArguments({ tag: "vip" }, accounts).get("tag")).toBe("vip");
+    expect(readFilters(params("tag=vip"))).toEqual({ tag: "vip" });
+    expect(notInInbox({ tag: "vip" })).toEqual(["the tag"]);
+    expect(notInRule({ tag: "vip" })).toEqual(["the tag"]);
   });
   it("is the same query for the list and the count", () => {
     const asked: string[] = [];

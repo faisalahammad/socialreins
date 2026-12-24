@@ -1678,6 +1678,7 @@ export function SocialMediaMcp() {
           check a post with <C>validate_only</C>, which creates nothing.
         </li>
         <li>A token for one set cannot reach other sets, and cannot use the media library, snippets or uploads.</li>
+        <li>Comments and messages stay out of reach unless you tick them when you connect the assistant.</li>
         <li>
           Revoke the token to stop an assistant that made a mistake. A published post can be taken down where the
           network allows it.

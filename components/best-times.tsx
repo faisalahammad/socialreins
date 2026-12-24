@@ -25,11 +25,12 @@ function useWide() {
 
 // Under the schedule picker: the days and hours this set's own past posts on each picked network did well at, in the picker's
 // time zone. Nothing is suggested without enough posts, and every line says how many it rests on. Picking one fills Publish at.
+// `accountFor` names the one account picked on a network, whose own posts are then read instead of the whole set's.
 // `open` is whether the row shows on a phone; nothing is read while it is hidden. `at` is the picker's value (ISO).
-export function BestTimeSuggestions({ setId, zone, platforms, open, at, onPick }: { setId: string; zone: string; platforms: Platform[]; open: boolean; at: string; onPick: (iso: string, wanted: string) => void }) {
+export function BestTimeSuggestions({ setId, zone, platforms, accountFor, open, at, onPick }: { setId: string; zone: string; platforms: Platform[]; accountFor?: (p: Platform) => string | undefined; open: boolean; at: string; onPick: (iso: string, wanted: string) => void }) {
   const known = platforms.filter(hasStats);
   const without = platforms.filter((p) => !hasStats(p));
-  const key = `${setId} ${zone} ${known.join()}`;
+  const key = `${setId} ${zone} ${known.map((p) => `${p}:${accountFor?.(p) ?? ""}`).join()}`;
   const active = useWide() || open;
   // Kept with what was asked, so an answer for another set, zone or network never shows.
   const [got, setGot] = useState<{ key: string; list: (BestTimes | Failure)[] } | null>(null);
@@ -38,11 +39,11 @@ export function BestTimeSuggestions({ setId, zone, platforms, open, at, onPick }
   useEffect(() => {
     if (!active || known.length === 0) return;
     let live = true;
-    Promise.all(known.map((p) => getBestTimes(p, zone, setId))).then((list) => live && setGot({ key, list }));
+    Promise.all(known.map((p) => getBestTimes(p, zone, setId, accountFor?.(p)))).then((list) => live && setGot({ key, list }));
     return () => {
       live = false;
     };
-    // `known` is in the key.
+    // `known` and its accounts are in the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, active]);
   if (platforms.length === 0 || !active) return null;

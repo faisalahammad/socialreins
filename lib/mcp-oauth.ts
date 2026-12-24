@@ -51,7 +51,7 @@ export const getClient = (r: ConsentRequest) =>
 
 // The person's answer, in the team the tab names (X-Team). Answers where to send the browser: the app's
 // redirect with a one-time code, or with error=access_denied.
-export const decide = (r: ConsentRequest, allow: boolean, readOnly: boolean) =>
+export const decide = (r: ConsentRequest, allow: boolean, readOnly: boolean, inbox: boolean) =>
   api<{ redirect_to: string }>("/oauth/authorize", "POST", {
     client_id: r.clientId,
     redirect_uri: r.redirectUri,
@@ -59,6 +59,8 @@ export const decide = (r: ConsentRequest, allow: boolean, readOnly: boolean) =>
     code_challenge: r.codeChallenge,
     code_challenge_method: r.codeChallengeMethod,
     read_only: readOnly,
+    // Sent only when ticked: comments and messages stay out of reach otherwise.
+    ...(inbox && { inbox: true }),
     ...(r.state !== null && { state: r.state }),
     ...(r.resource && { resource: r.resource }),
   });

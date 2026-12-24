@@ -130,6 +130,7 @@ export function CommentsPanel({
   accounts,
   setId,
   members,
+  tags,
   views,
   canManage,
   search,
@@ -143,6 +144,8 @@ export function CommentsPanel({
   accounts: Connection[];
   setId?: string;
   members: { id: string; name: string }[];
+  // The team's contact tags.
+  tags: string[];
   views: ReturnType<typeof useViews>;
   canManage: boolean;
   // What is typed in the list's search box, which is the keyword filter.
@@ -177,8 +180,8 @@ export function CommentsPanel({
   };
   const active = narrows(shown);
   const current = views.list.find((v) => sameFilters(shown, v.filters));
-  // The three filters behind More filters, each counted once, so its pill says how many of them are on.
-  const moreCount = (filters.assigned ? 1 : 0) + (filters.from || filters.to ? 1 : 0) + (filters.hidden === "1" || filters.show === "activity" ? 1 : 0);
+  // The filters behind More filters, each counted once, so its pill says how many of them are on.
+  const moreCount = (filters.assigned ? 1 : 0) + (filters.tag ? 1 : 0) + (filters.from || filters.to ? 1 : 0) + (filters.hidden === "1" || filters.show === "activity" ? 1 : 0);
   const assignedLabel = filters.assigned === "me" ? "Me" : filters.assigned === "none" ? "Unassigned" : members.find((m) => m.id === filters.assigned)?.name ?? "one person";
   const datesLabel = filters.from && filters.to ? `${filters.from} to ${filters.to}` : filters.from ? `From ${filters.from}` : `Until ${filters.to}`;
   const moderationLabel = [filters.hidden === "1" ? "Hidden" : "", filters.show === "activity" ? "Activity" : ""].filter(Boolean).join(", ");
@@ -289,6 +292,21 @@ export function CommentsPanel({
               </select>
             </label>
           </Section>
+          {(tags.length > 0 || filters.tag) && (
+            <Section title="Tag">
+              <label className="px-1 text-sm">
+                <span className="sr-only">Contact tag</span>
+                <select className="field w-full py-1" value={filters.tag ?? ""} onChange={(e) => change({ tag: e.target.value })}>
+                  <option value="">Any tag</option>
+                  {[...new Set([...tags, ...(filters.tag ? [filters.tag] : [])])].map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </Section>
+          )}
           <Section title="Dates">
             <label className="grid gap-0.5 px-1 text-sm">
               From
@@ -366,6 +384,14 @@ export function CommentsPanel({
             <li className={chip}>
               Assigned: {assignedLabel}
               <button type="button" aria-label="Clear the assigned filter" className={chipClear} onClick={() => change({ assigned: "" })}>
+                <Icon name="close" className="size-3" />
+              </button>
+            </li>
+          )}
+          {filters.tag && (
+            <li className={chip}>
+              Tag: {filters.tag}
+              <button type="button" aria-label="Clear the tag filter" className={chipClear} onClick={() => change({ tag: "" })}>
                 <Icon name="close" className="size-3" />
               </button>
             </li>

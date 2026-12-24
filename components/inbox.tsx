@@ -1560,6 +1560,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
             accounts={inSet(accountList, setId)}
             setId={setId}
             members={members}
+            tags={tagOptions}
             views={views}
             canManage={canManage}
             search={search}

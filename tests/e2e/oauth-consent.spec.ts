@@ -78,6 +78,17 @@ test("allowing picks a team and the access, then goes back to the app with a cod
   ]);
 });
 
+test("comments and messages go to the app only when ticked", async ({ page }) => {
+  const b = await brain(page);
+  await page.goto(ask());
+  const inbox = page.getByRole("checkbox", { name: /comments and messages/ });
+  await expect(inbox).not.toBeChecked();
+  await inbox.check();
+  await page.getByRole("button", { name: "Allow Claude" }).click();
+  await expect(page).toHaveURL(`${REDIRECT}?code=abc&state=st&iss=x`);
+  expect(b.decisions[0]!.body).toMatchObject({ allow: true, read_only: false, inbox: true });
+});
+
 test("the page names the address access goes to, whatever the app calls itself", async ({ page }) => {
   await brain(page);
   await page.goto(ask({ redirect_uri: "https://claude.ai.evil.example/cb" }));

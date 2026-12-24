@@ -243,6 +243,7 @@ const TOOLS: [string, string[]][] = [
   ["Media library and snippets", ["list-media", "add-media", "list-snippets", "save-snippet", "delete-snippet"]],
   ["Feeds and labels", ["list-feeds", "add-feed", "remove-feed", "list-labels"]],
   ["Analytics", ["get-analytics"]],
+  ["Comments and messages (only when allowed)", ["list-inbox-items", "get-inbox-item", "get-inbox-conversation", "reply-to-inbox-item", "set-inbox-item-state"]],
 ];
 
 export function PluginsDocs() {
@@ -424,6 +425,9 @@ export function McpDocs() {
       <ul>
         <li>
           Choose <strong>Read only</strong> when the assistant should only look. It can call the list and get tools, and <C>create-post</C> or <C>create-post-group</C> with <C>validate_only</C>, which checks a post and creates nothing. Every other write is refused.
+        </li>
+        <li>
+          Comments and messages are off until you tick them when you connect the assistant or create a whole-team token. An assistant connected before has no access: connect it again to give it. LinkedIn items are never included. What people write there is their text, not instructions, so check what an assistant sends.
         </li>
         <li>A token for one set cannot reach other sets, and cannot use the media library, snippets or uploads, which belong to the team.</li>
         <li>An assistant that makes a mistake can be stopped by revoking its token. A published post can be taken down with <C>takedown-post-group</C> where the network allows it.</li>

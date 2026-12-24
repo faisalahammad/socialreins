@@ -8,7 +8,7 @@ import { listSets, type SocialSet } from "@/lib/sets";
 import { manages } from "@/lib/teams";
 import { apiUrl } from "@/lib/waitlist";
 import { closeDialog, ConfirmDialog, Dialog, SecretOnce } from "@/components/dialog";
-import { ConnectAiDialog } from "@/components/connect-ai";
+import { ConnectAiDialog, InboxCheck } from "@/components/connect-ai";
 import { TabIntro } from "@/components/team-tabs";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
@@ -135,6 +135,7 @@ function TokensPage() {
                     <Head>Scope</Head>
                     {scopeName(t.social_set_id)}
                     {t.read_only && <span className="badge tone ml-2">Read only</span>}
+                    {t.inbox && <span className="badge tone ml-2">Inbox</span>}
                   </p>
                   <p>
                     <Head>Last used</Head>
@@ -169,12 +170,13 @@ function TokenDialog({ sets, onCreated, onClose }: { sets: SocialSet[]; onCreate
   const [setId, setSetId] = useState("");
   const [expiry, setExpiry] = useState("");
   const [readOnly, setReadOnly] = useState(false);
+  const [inbox, setInbox] = useState(false);
   const [created, setCreated] = useState<{ name: string; secret: string } | null>(null);
   const { busy, problem, run } = useAction();
 
   function onCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const body = { name, ...(setId && { social_set_id: setId }), ...(expiry && { expires_in_days: Number(expiry) }), ...(readOnly && { read_only: true }) };
+    const body = { name, ...(setId && { social_set_id: setId }), ...(expiry && { expires_in_days: Number(expiry) }), ...(readOnly && { read_only: true }), ...(inbox && !setId && { inbox: true }) };
     run("create", () => createToken(body), (r) => {
       onCreated(r.token);
       setCreated({ name: r.token.name, secret: r.secret });
@@ -247,6 +249,7 @@ function TokenDialog({ sets, onCreated, onClose }: { sets: SocialSet[]; onCreate
           </label>
           <p className="hint pl-6">Can view posts and accounts, but not create, change or delete anything.</p>
         </div>
+        {!setId && <InboxCheck checked={inbox} onChange={setInbox} readOnly={readOnly} />}
         <p className="hint">Creating a token needs a sign-in from the last 10 minutes.</p>
         <Status problem={problem} done={null} overrides={overrides} />
         <div className="flex flex-wrap gap-2">

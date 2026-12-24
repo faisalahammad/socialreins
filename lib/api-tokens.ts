@@ -7,13 +7,15 @@ export type ApiToken = {
   social_set_id: string | null;
   // true: the token can only read; brain answers read_only_token to a write.
   read_only?: boolean;
+  // true: it can also read and answer comments and messages. Missing from an older brain.
+  inbox?: boolean;
   prefix_hint: string;
   created_by: string | null;
   last_used_at: string | null;
   expires_at: string | null;
   created_at: string;
 };
-export type NewToken = { name: string; social_set_id?: string; expires_in_days?: number; read_only?: boolean };
+export type NewToken = { name: string; social_set_id?: string; expires_in_days?: number; read_only?: boolean; inbox?: boolean };
 
 // Owners and admins only; brain answers forbidden to a member.
 export const listTokens = () => api<ApiToken[]>("/v1/api-tokens");

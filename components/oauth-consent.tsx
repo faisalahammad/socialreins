@@ -30,6 +30,7 @@ export function OAuthConsent() {
   const [teams, setTeams] = useState<Team[] | Failure | null>(null);
   const [team, setTeam] = useState("");
   const [readOnly, setReadOnly] = useState(request?.readOnly ?? false);
+  const [inbox, setInbox] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Failure | null>(null);
 
@@ -79,7 +80,7 @@ export function OAuthConsent() {
     setBusy(true);
     setProblem(null);
     if (team) setTabTeam(team);
-    const r = await decide(request, allow, readOnly);
+    const r = await decide(request, allow, readOnly, inbox);
     if (isFailure(r)) {
       setBusy(false);
       return setProblem(r);
@@ -143,6 +144,13 @@ export function OAuthConsent() {
               </span>
             </label>
           </fieldset>
+          <label className="flex items-start gap-2.5">
+            <input type="checkbox" className="mt-1" checked={inbox} disabled={busy} onChange={(e) => setInbox(e.target.checked)} />
+            <span className="grid gap-0.5">
+              <span className="font-bold">{readOnly ? "Also read comments and messages" : "Also read and answer comments and messages"}</span>
+              <span className="hint">{name} sees what people write to you, private messages included. LinkedIn stays out.</span>
+            </span>
+          </label>
         </>
       )}
       {problem && (

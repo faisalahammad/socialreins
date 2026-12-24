@@ -48,6 +48,19 @@ function CopyBlock({ id, label, text, hint }: { id: string; label: string; text:
   );
 }
 
+// Comments and messages are off for a token until someone ticks this. Whole-team tokens only: the Inbox belongs to the team.
+export function InboxCheck({ checked, onChange, readOnly }: { checked: boolean; onChange: (on: boolean) => void; readOnly: boolean }) {
+  return (
+    <div className="grid gap-1">
+      <label className="flex cursor-pointer items-center gap-2 font-medium">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        {readOnly ? "Read comments and messages" : "Read and answer comments and messages"}
+      </label>
+      <p className="hint pl-6">What people write to you, private messages included. LinkedIn stays out.</p>
+    </div>
+  );
+}
+
 // Connect an AI assistant: the OAuth address first, with no key in it. A client that cannot sign
 // in gets a token to send in the Authorization header; no token ever goes in the address.
 export function ConnectAiDialog({ sets, onCreated, onClose }: { sets: SocialSet[]; onCreated: (t: ApiToken) => void; onClose: () => void }) {
@@ -55,12 +68,13 @@ export function ConnectAiDialog({ sets, onCreated, onClose }: { sets: SocialSet[
   const [name, setName] = useState("AI assistant");
   const [setId, setSetId] = useState("");
   const [readOnly, setReadOnly] = useState(false);
+  const [inbox, setInbox] = useState(false);
   const [token, setToken] = useState<{ secret: string; readOnly: boolean } | null>(null);
   const { busy, problem, run } = useAction();
 
   function onCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const body = { name: name.trim(), ...(setId && { social_set_id: setId }), ...(readOnly && { read_only: true }) };
+    const body = { name: name.trim(), ...(setId && { social_set_id: setId }), ...(readOnly && { read_only: true }), ...(inbox && !setId && { inbox: true }) };
     run("create", () => createToken(body), (r) => {
       onCreated(r.token);
       setToken({ secret: r.secret, readOnly });
@@ -140,6 +154,7 @@ export function ConnectAiDialog({ sets, onCreated, onClose }: { sets: SocialSet[
                   </label>
                   <p className="hint pl-6">It can look at posts and accounts, but not create, change or delete anything. Leave it off to let the assistant schedule posts.</p>
                 </div>
+                {!setId && <InboxCheck checked={inbox} onChange={setInbox} readOnly={readOnly} />}
                 <p className="hint">Needs a sign-in from the last 10 minutes.</p>
                 <Status problem={problem} done={null} overrides={overrides} />
                 <button type="submit" className="btn btn-primary btn-sm justify-self-start" disabled={busy !== null}>

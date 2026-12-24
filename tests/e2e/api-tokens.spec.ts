@@ -165,6 +165,22 @@ test("create asks for a fresh sign-in, then shows the secret once", { tag: "@cro
   await expect(page.getByText(SECRET)).toHaveCount(0);
 });
 
+test("a whole-team token can be let into the Inbox, a set token cannot", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/api-tokens");
+  await page.getByRole("button", { name: "Create token" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Token name").fill("Support");
+  await dialog.getByLabel("Read and answer comments and messages").check();
+  // The Inbox is the team's: picking a set takes the choice away.
+  await dialog.getByLabel("Scope").selectOption({ label: "Clients" });
+  await expect(dialog.getByLabel(/comments and messages/)).toHaveCount(0);
+  await dialog.getByLabel("Scope").selectOption({ label: "Whole team" });
+  await dialog.getByRole("button", { name: "Create token" }).click();
+  await expect(page.getByRole("dialog", { name: "Token created" })).toBeVisible();
+  expect(state.bodies.at(-1)).toEqual({ name: "Support", inbox: true });
+});
+
 test("explains the token limit", async ({ page }) => {
   await brain(page, "owner");
   await page.route("**/v1/api-tokens", (route) =>

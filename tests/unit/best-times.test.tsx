@@ -68,6 +68,16 @@ describe("BestTimeSuggestions", () => {
     expect(screen.getByText(/No suggestion for LinkedIn/)).toBeTruthy();
   });
 
+  it("reads the one account picked, and the whole set again when the pick widens", async () => {
+    getBestTimes.mockResolvedValue(answer());
+    const { rerender } = render(<BestTimeSuggestions {...props} accountFor={() => "a1"} />);
+    await flush();
+    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s1", "a1");
+    rerender(<BestTimeSuggestions {...props} accountFor={() => undefined} />);
+    await flush();
+    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s1", undefined);
+  });
+
   it("reads nothing while the schedule row is hidden, then reads when it opens", async () => {
     getBestTimes.mockResolvedValue(answer());
     const { rerender, container } = render(<BestTimeSuggestions {...props} open={false} />);
@@ -87,7 +97,7 @@ describe("BestTimeSuggestions", () => {
     await flush();
     rerender(<BestTimeSuggestions {...props} setId="s2" />);
     await flush();
-    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s2");
+    expect(getBestTimes).toHaveBeenLastCalledWith("bluesky", "UTC", "s2", undefined);
     expect(screen.getByText(/Based on 22 of your posts/)).toBeTruthy();
     await act(async () => first(answer({ posts: 99 })));
     expect(screen.queryByText(/99 of your posts/)).toBeNull();
