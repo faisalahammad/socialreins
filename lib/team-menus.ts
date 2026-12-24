@@ -46,7 +46,7 @@ export const teamMenus: Record<TeamMenuId, TeamMenu> = {
     tabs: [
       { href: "/team/tokens", label: "API tokens", manage: true, keywords: "settings key" },
       { href: "/team/webhooks", label: "Webhooks", manage: true, keywords: "settings events" },
-      { href: "/team/chat", label: "Chat alerts", manage: true, keywords: "slack discord notifications channel alerts" },
+      { href: "/team/chat", label: "Chat alerts", manage: true, keywords: "slack discord telegram notifications channel alerts" },
     ],
   },
 };

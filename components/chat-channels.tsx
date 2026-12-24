@@ -12,6 +12,7 @@ import {
   kindName,
   listChannels,
   removeChannel,
+  telegramUrl,
   testChannel,
   testText,
   urlExample,
@@ -26,14 +27,14 @@ import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
 const MAX = 5;
 const date = (d: string) => new Date(d).toLocaleDateString(undefined, { dateStyle: "medium" });
 const overrides = {
-  invalid_url: "That is not an incoming webhook URL of this platform. Slack's starts with https://hooks.slack.com/services/, Discord's with https://discord.com/api/webhooks/.",
-  channel_unreachable: "The platform did not take the test message, so nothing was saved. Check the URL and that the webhook still exists.",
+  invalid_url: "That is not an incoming webhook URL of this platform. Slack's starts with https://hooks.slack.com/services/, Discord's with https://discord.com/api/webhooks/. For Telegram, check the bot token and the chat.",
+  channel_unreachable: "The platform did not take the test message, so nothing was saved. Check the address and that the webhook still exists; on Telegram, that the bot is in the chat and may write there.",
   limit: `A team can connect ${MAX} channels. Remove one first.`,
   not_found: "This channel is gone. Reload the page to see the latest.",
 };
 const card = "card grid min-w-0 grid-cols-1 gap-4 p-5";
 
-// The Chat alerts tab of Team: Slack and Discord channels (brain's /v1/team/chat-channels), each with the events it posts.
+// The Chat alerts tab of Team: Slack, Discord and Telegram channels (brain's /v1/team/chat-channels), each with the events it posts.
 export function ChatChannels() {
   const { user } = useSession();
   if (!manages(user.current_team.role)) return <p className="text-ink-soft">Only team owners and admins can manage chat alerts.</p>;
@@ -85,7 +86,7 @@ function ChatPage() {
           )
         }
       >
-        Send short alerts to a Slack or Discord channel: failed posts, accounts to reconnect, approvals, client review answers and a daily count of comments waiting for an answer.
+        Send short alerts to a Slack, Discord or Telegram channel: failed posts, accounts to reconnect, approvals, client review answers and a daily count of comments waiting for an answer.
       </TabIntro>
       {adding && <AddDialog busy={main.busy === "add"} problem={addFailed ? main.problem : null} onAdd={onAdd} onClose={() => setAdding(false)} />}
       {removing && (
@@ -116,7 +117,7 @@ function ChatPage() {
         </LoadFailed>
       ) : channels.length === 0 ? (
         <EmptyState title="No channel yet." className="card p-5">
-          Add a Slack or Discord channel to hear about problems where your team already talks. You only need the channel&apos;s incoming webhook URL.
+          Add a Slack, Discord or Telegram channel to hear about problems where your team already talks.
         </EmptyState>
       ) : (
         channels.map((c) => <Channel key={c.id} channel={c} main={main} onChange={replace} onRemove={() => setRemoving(c)} />)
@@ -138,10 +139,10 @@ function Channel({
 }) {
   const id = `chat-${c.id}`;
   const failed = main.failedKey === `change:${c.id}` || main.failedKey === `test:${c.id}`;
-  // Brain marks the channel dead on a 404 or 410 and alive again on a 2xx: show the same without a reload.
+  // Brain marks the channel dead on a 404 or 410 (on Telegram also 401 and 403) and alive again on a 2xx: show the same without a reload.
   const onTested = (status: number | null) => {
     if (status !== null && status >= 200 && status < 300 && c.needs_reconnect) onChange({ ...c, needs_reconnect: false });
-    if (status === 404 || status === 410) onChange({ ...c, needs_reconnect: true });
+    if (status === 404 || status === 410 || (c.kind === "telegram" && (status === 401 || status === 403))) onChange({ ...c, needs_reconnect: true });
   };
   const change = (patch: Partial<Pick<ChatChannel, "events" | "snippets">>) =>
     main.run(`change:${c.id}`, () => changeChannel(c.id, patch), (r) => void onChange(r));
@@ -172,7 +173,7 @@ function Channel({
       </div>
       {c.needs_reconnect && (
         <p role="alert" className="waitlist-error">
-          Channel needs reconnecting: {kindName[c.kind]} says this webhook no longer exists, so nothing is sent. Remove it and add the channel again, or Send test if you restored the webhook.
+          Channel needs reconnecting: {c.kind === "telegram" ? "Telegram says the bot's token no longer works or the bot was removed from the chat" : `${kindName[c.kind]} says this webhook no longer exists`}, so nothing is sent. Remove it and add the channel again, or Send test if you restored it.
         </p>
       )}
       {failed && <Status problem={main.problem} done={null} overrides={overrides} />}
@@ -214,12 +215,15 @@ function AddDialog({
   const [kind, setKind] = useState<ChatKind>("slack");
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  const [token, setToken] = useState("");
+  const [chat, setChat] = useState("");
+  const wrong = problem === "invalid_url" || problem === "channel_unreachable" || undefined;
   const [events, setEvents] = useState(() => chatEvents.filter((e) => e.on).map((e) => e.id));
   const [snippets, setSnippets] = useState(false);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    onAdd({ kind, name: name.trim(), url: url.trim(), events, snippets });
+    onAdd({ kind, name: name.trim(), url: kind === "telegram" ? telegramUrl(token, chat) : url.trim(), events, snippets });
   }
 
   return (
@@ -228,7 +232,7 @@ function AddDialog({
         <fieldset className="grid gap-1.5">
           <legend className="label">Platform</legend>
           <div className="flex gap-4">
-            {(["slack", "discord"] as const).map((k) => (
+            {(["slack", "discord", "telegram"] as const).map((k) => (
               <label key={k} className="flex cursor-pointer items-center gap-2 font-medium">
                 <input type="radio" name="chat-kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
                 {kindName[k]}
@@ -242,6 +246,24 @@ function AddDialog({
           </label>
           <input id="chat-name" className="field" required maxLength={60} autoFocus autoComplete="off" placeholder="#social-alerts" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
+        {kind === "telegram" ? (
+          <>
+            <div className="grid gap-1.5">
+              <label htmlFor="chat-token" className="label">
+                Bot token
+              </label>
+              <input id="chat-token" className="field" required maxLength={100} autoComplete="off" spellCheck={false} placeholder="123456789:AAE..." value={token} onChange={(e) => setToken(e.target.value)} aria-invalid={wrong} />
+              <p className="hint">In Telegram, send /newbot to @BotFather and copy the token it gives you. We keep it sealed: it is never shown again.</p>
+            </div>
+            <div className="grid gap-1.5">
+              <label htmlFor="chat-chat" className="label">
+                Chat
+              </label>
+              <input id="chat-chat" className="field" required maxLength={200} autoComplete="off" spellCheck={false} placeholder="@yourgroup or https://t.me/c/123/4" value={chat} onChange={(e) => setChat(e.target.value)} aria-invalid={wrong} />
+              <p className="hint">Add the bot to the group or channel first. For a private one, paste the link of any message in it. We send a test message, and saving needs a sign-in from the last 10 minutes.</p>
+            </div>
+          </>
+        ) : (
         <div className="grid gap-1.5">
           <label htmlFor="chat-url" className="label">
             Incoming webhook URL
@@ -256,13 +278,14 @@ function AddDialog({
             placeholder={urlExample[kind]}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            aria-invalid={problem === "invalid_url" || problem === "channel_unreachable" || undefined}
+            aria-invalid={wrong}
           />
           <p className="hint">
             {kind === "slack" ? "In Slack: Apps, Incoming Webhooks, Add to a channel." : "In Discord: channel settings, Integrations, Webhooks, New webhook."} We send a test message first and keep the URL sealed:
             it is never shown again, only its end. Saving needs a sign-in from the last 10 minutes.
           </p>
         </div>
+        )}
         <fieldset className="grid gap-2">
           <legend className="label">Post here when</legend>
           {chatEvents.map((ev) => (

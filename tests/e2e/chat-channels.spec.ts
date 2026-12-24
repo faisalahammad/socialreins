@@ -85,6 +85,22 @@ test("add asks in a dialog, shows only the end of the URL and never the URL", as
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("tokenAB12");
 });
 
+test("a Telegram chat is added with a bot token and a link to a message in the chat", async ({ page }) => {
+  const state = await brain(page, "owner");
+  await page.goto("/team/chat");
+  await page.getByRole("button", { name: "Add channel" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Add channel" });
+  await dialog.getByLabel("Telegram").check();
+  await expect(dialog.getByLabel("Incoming webhook URL")).toHaveCount(0);
+  await dialog.getByLabel("Name").fill("Team chat");
+  await dialog.getByLabel("Bot token").fill(" 123456:fake-token ");
+  await dialog.getByLabel("Chat", { exact: true }).fill("https://t.me/c/1234567890/12");
+  await dialog.getByRole("button", { name: "Connect and send test" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.bodies[0]).toMatchObject({ kind: "telegram", name: "Team chat", url: "https://api.telegram.org/bot123456:fake-token/sendMessage?chat_id=-1001234567890" });
+  await expect(region(page, "Team chat")).toContainText("Telegram");
+});
+
 test("a refused test message keeps the dialog open with the reason", async ({ page }) => {
   const state = await brain(page, "admin");
   state.refuse = true;

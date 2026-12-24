@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addChannel, changeChannel, channelAddress, chatEvents, listChannels, removeChannel, testChannel, testText } from "@/lib/chat-channels";
+import { addChannel, changeChannel, channelAddress, chatEvents, listChannels, removeChannel, telegramChat, telegramUrl, testChannel, testText } from "@/lib/chat-channels";
 import { apiUrl } from "@/lib/waitlist";
 
 const reply = (status: number, body?: unknown) =>
@@ -51,6 +51,13 @@ describe("chat channel requests", () => {
 describe("chat channel text", () => {
   it("shows the host and the end of the URL only", () => {
     expect(channelAddress(channel)).toBe("hooks.slack.com/…WXYZ");
+  });
+
+  it("reads a Telegram chat from an id, a name or a link", () => {
+    expect(["-1001234567890", "@acme_team", "acme_team", "https://t.me/acme_team", "t.me/acme_team/12", "https://t.me/c/1234567890/12"].map(telegramChat)).toEqual(["-1001234567890", "@acme_team", "@acme_team", "@acme_team", "@acme_team", "-1001234567890"]);
+    // An invite link names no chat: it goes as it is, and brain refuses it.
+    expect(telegramChat("https://t.me/+AbCdEf")).toBe("https://t.me/+AbCdEf");
+    expect(telegramUrl(" 1:x ", "@acme_team")).toBe("https://api.telegram.org/bot1:x/sendMessage?chat_id=%40acme_team");
   });
 
   it("says what a test did", () => {

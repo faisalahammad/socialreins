@@ -1,17 +1,30 @@
 import { api } from "@/lib/auth";
 
-export type ChatKind = "slack" | "discord";
+export type ChatKind = "slack" | "discord" | "telegram";
 // The incoming webhook URL is never sent back: brain shows its host and the last 4 characters.
 export type ChatChannel = { id: string; kind: ChatKind; name: string; host: string; last4: string; events: string[]; snippets: boolean; needs_reconnect: boolean; created_at: string };
 export type NewChannel = { kind: ChatKind; name: string; url: string; events: string[]; snippets: boolean };
 // The platform's HTTP status, or why it wasn't reached: blocked_address, timeout or unreachable.
 export type ChannelTest = { status: number | null; error: string | null };
 
-export const kindName: Record<ChatKind, string> = { slack: "Slack", discord: "Discord" };
-export const urlExample: Record<ChatKind, string> = {
+export const kindName: Record<ChatKind, string> = { slack: "Slack", discord: "Discord", telegram: "Telegram" };
+export const urlExample: Record<"slack" | "discord", string> = {
   slack: "https://hooks.slack.com/services/T000/B000/XXXX",
   discord: "https://discord.com/api/webhooks/000/XXXX",
 };
+
+// The chat as Telegram's API wants it, from what a person has at hand: an id, a public @name, or a link to the chat or to any
+// message in it (t.me/c/123/4 is a message in the private group -100123).
+export function telegramChat(text: string): string {
+  const raw = text.trim();
+  const inside = /^(?:https?:\/\/)?t\.me\/c\/(\d+)(?:\/|$)/i.exec(raw);
+  if (inside) return `-100${inside[1]}`;
+  const named = /^(?:https?:\/\/)?t\.me\/([A-Za-z]\w{3,31})(?:\/\d+)?\/?$/i.exec(raw);
+  if (named) return `@${named[1]}`;
+  return /^[A-Za-z]\w{3,31}$/.test(raw) ? `@${raw}` : raw;
+}
+// The address brain sends a Telegram alert to: the team's own bot, and the chat it was added to.
+export const telegramUrl = (token: string, chat: string) => `https://api.telegram.org/bot${token.trim()}/sendMessage?chat_id=${encodeURIComponent(telegramChat(chat))}`;
 
 // In brain's order. `on`: ticked for a new channel.
 export const chatEvents: { id: string; label: string; hint: string; on: boolean }[] = [
