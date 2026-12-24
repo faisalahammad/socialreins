@@ -37,6 +37,17 @@ export type ReviewPost = {
 export type ReviewDetail = ReviewLink & { items: ReviewPost[] };
 export type ClientReview = { decision: "approved" | "changes"; comment: string | null; at: string };
 
+// Which posts the new link's list shows: all, the drafts, or those that go out within so many days from `now` (ms), and of one label ("" for any).
+export type ReviewShow = "all" | "draft" | "7" | "14" | "30";
+export function shownForReview<T extends { status: string; scheduled_at: string | null; labels?: { id: string }[] | null }>(posts: T[], show: ReviewShow, label: string, now: number): T[] {
+  return posts.filter((p) => {
+    if (label && !p.labels?.some((l) => l.id === label)) return false;
+    if (show === "all") return true;
+    if (show === "draft") return p.status === "draft";
+    return p.scheduled_at !== null && p.status !== "draft" && new Date(p.scheduled_at).getTime() <= now + Number(show) * 86_400_000;
+  });
+}
+
 const enc = encodeURIComponent;
 export const listReviewLinks = () => api<ReviewLink[]>("/v1/review-links");
 export const getReviewLink = (id: string) => api<ReviewDetail>(`/v1/review-links/${enc(id)}`);

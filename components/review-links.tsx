@@ -8,6 +8,7 @@ import { isFailure, problemText, Status, useAction } from "@/components/team-ui"
 import { TabIntro } from "@/components/team-tabs";
 import { EmptyState, Icon, LoadFailed, SkeletonRows } from "@/components/ui";
 import type { Failure } from "@/lib/auth";
+import { unionLabels } from "@/lib/labels";
 import { listPosts, postRef, type Post } from "@/lib/posts";
 import {
   createReviewLink,
@@ -19,9 +20,11 @@ import {
   revokeReviewLink,
   reviewSummary,
   reviewUrl,
+  shownForReview,
   REVIEW_DAYS,
   type ReviewDetail,
   type ReviewLink,
+  type ReviewShow,
 } from "@/lib/review";
 
 const overrides = {
@@ -196,11 +199,15 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
   const [password, setPassword] = useState("");
   const [posts, setPosts] = useState<Post[] | Failure | undefined>(undefined);
   const [picked, setPicked] = useState<string[]>([]);
+  const [show, setShow] = useState<ReviewShow>("all");
+  const [label, setLabel] = useState("");
+  const [now, setNow] = useState(0);
   const { busy, problem, run } = useAction();
   useEffect(() => {
     let live = true;
     Promise.all([listPosts({ status: "draft", limit: 100 }), listPosts({ status: "scheduled", limit: 100 })]).then(([d, s]) => {
       if (!live) return;
+      setNow(Date.now());
       const bad = [d, s].find(isFailure);
       setPosts(bad ?? [...(d as Post[]), ...(s as Post[])].sort((a, b) => (a.scheduled_at ?? "9").localeCompare(b.scheduled_at ?? "9")));
     });
@@ -214,6 +221,10 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
     const ids = withMates(p);
     setPicked((now) => (now.includes(p.id) ? now.filter((x) => !ids.includes(x)) : [...new Set([...now, ...ids])]));
   };
+  const all = Array.isArray(posts) ? posts : [];
+  const labels = unionLabels(all);
+  const shown = shownForReview(all, show, label, now);
+  const missing = shown.filter((p) => !picked.includes(p.id));
   const tooMany = picked.length > MAX_REVIEW_POSTS;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -269,8 +280,37 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
           ) : posts.length === 0 ? (
             <p className="hint">There are no drafts or scheduled posts to share.</p>
           ) : (
+            <>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Which posts" className="field w-auto py-1 text-sm" value={show} onChange={(e) => setShow(e.target.value as ReviewShow)}>
+                <option value="all">All posts</option>
+                <option value="7">Next 7 days</option>
+                <option value="14">Next 14 days</option>
+                <option value="30">Next 30 days</option>
+                <option value="draft">Drafts</option>
+              </select>
+              {labels.length > 0 && (
+                <select aria-label="Which label" className="field w-auto max-w-full py-1 text-sm" value={label} onChange={(e) => setLabel(e.target.value)}>
+                  <option value="">Any label</option>
+                  {labels.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button type="button" className="btn btn-secondary btn-sm" disabled={missing.length === 0} onClick={() => setPicked((old) => [...new Set([...old, ...shown.flatMap(withMates)])])}>
+                Pick all {shown.length}
+              </button>
+              {picked.length > 0 && (
+                <button type="button" className="btn btn-quiet btn-sm" onClick={() => setPicked([])}>
+                  Pick none
+                </button>
+              )}
+            </div>
+            {shown.length === 0 ? <p className="hint">No posts match.</p> : (
             <ul className="grid max-h-72 gap-1 overflow-y-auto rounded-xl border border-ink/10 p-2">
-              {posts.map((p) => (
+              {shown.map((p) => (
                 <li key={p.id}>
                   <label className="flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-sm hover:bg-ink/[0.04]">
                     <input type="checkbox" className="mt-1" checked={picked.includes(p.id)} onChange={() => toggle(p)} />
@@ -285,6 +325,8 @@ function CreateDialog({ onClose, onMade }: { onClose: () => void; onMade: (l: Re
                 </li>
               ))}
             </ul>
+            )}
+            </>
           )}
         </fieldset>
         {tooMany && <p role="alert" className="waitlist-error">A link takes up to {MAX_REVIEW_POSTS} posts.</p>}

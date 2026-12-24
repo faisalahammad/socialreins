@@ -195,3 +195,32 @@ test("a password-protected review link asks for the password once and keeps the 
   expect(answerHeaders?.["x-review-unlock"]).toBe("unlock-abc");
   expect(reads).toBeGreaterThanOrEqual(2);
 });
+
+test("a link takes every post of the next days, or of a label, in one press", async ({ page }) => {
+  await team(page);
+  await page.clock.setFixedTime(new Date("2026-12-04T10:00:00Z"));
+  const label = { id: "lb1", name: "Acme", color: "red" };
+  const planned = [
+    { ...draft, id: "p2", number: 2, body: "This week", status: "scheduled", scheduled_at: "2026-12-07T09:00:00Z", labels: [label], group_id: "g1" },
+    { ...draft, id: "p3", number: 3, body: "Its Threads version", platform: "threads", status: "scheduled", scheduled_at: "2026-12-20T09:00:00Z", labels: [], group_id: "g1" },
+    { ...draft, id: "p4", number: 4, body: "Next month", status: "scheduled", scheduled_at: "2027-01-10T09:00:00Z", labels: [label] },
+  ];
+  await page.route(/\/v1\/posts(\?.*)?$/, (r) => r.fulfill({ json: new URL(r.request().url()).searchParams.get("status") === "draft" ? [draft] : planned }));
+  await page.route(/\/v1\/review-links$/, (r) => r.fulfill({ json: [] }));
+  await page.goto("/t/acme22/review");
+  await page.getByRole("button", { name: "New review link" }).click();
+  const dialog = page.getByRole("dialog", { name: "New review link" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(4);
+  await dialog.getByLabel("Which posts").selectOption("7");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Pick all 1" }).click();
+  // The other version of the same post comes with it.
+  await expect(dialog.getByText("Posts to share (2 picked, up to 50)")).toBeVisible();
+  await dialog.getByLabel("Which posts").selectOption("all");
+  await dialog.getByLabel("Which label").selectOption({ label: "Acme" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Pick all 2" }).click();
+  await expect(dialog.getByText("Posts to share (3 picked, up to 50)")).toBeVisible();
+  await dialog.getByRole("button", { name: "Pick none" }).click();
+  await expect(dialog.getByText("Posts to share (0 picked, up to 50)")).toBeVisible();
+});
