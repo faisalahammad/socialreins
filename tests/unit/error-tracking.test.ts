@@ -97,6 +97,13 @@ describe("error tracking", () => {
     expect(scrubEvent(ev({ message: "x" })).request).toBeUndefined();
   });
 
+  it("takes the token and the query out of the path the server SDK adds", () => {
+    const token = "a".repeat(64);
+    const out = scrubEvent(ev({ contexts: { os: { name: "linux" }, nextjs: { request_path: `/r/${token}?x=1`, router_path: "/r/[token]" } } }));
+    expect(out.contexts).toEqual({ os: { name: "linux" }, nextjs: { request_path: "/r/{token}", router_path: "/r/[token]" } });
+    expect(scrubEvent(ev({ message: "x" })).contexts).toBeUndefined();
+  });
+
   it("sends no traces, breadcrumbs or personal data, and tags the release", () => {
     const o = sentryOptions(dsn, "abc1234");
     expect(o).toMatchObject({ dsn, release: "abc1234", sendDefaultPii: false, tracesSampleRate: 0, maxBreadcrumbs: 0 });

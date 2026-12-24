@@ -89,8 +89,14 @@ export function plainUrl(url: string): string {
 /** Takes everything about the request and the person off an event; keeps only the plain address. */
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   const url = event.request?.url;
+  // The server SDK also puts the raw path and query here (captureRequestError).
+  const nextjs = event.contexts?.nextjs;
+  const path = nextjs?.request_path;
   return {
     ...event,
+    ...(nextjs && {
+      contexts: { ...event.contexts, nextjs: { ...nextjs, request_path: typeof path === "string" ? plainUrl(path) : undefined } },
+    }),
     request: url ? { url: plainUrl(url) } : undefined,
     user: undefined,
     server_name: undefined,

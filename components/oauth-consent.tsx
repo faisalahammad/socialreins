@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getMe, setTabTeam, type Failure, type Team } from "@/lib/auth";
 import { listTeams } from "@/lib/teams";
-import { decide, getClient, readConsent, type OAuthClient } from "@/lib/mcp-oauth";
+import { decide, destination, getClient, readConsent, type OAuthClient } from "@/lib/mcp-oauth";
 import { isFailure, problemText } from "@/components/team-ui";
 
 const overrides: Partial<Record<Failure, string>> = {
@@ -101,8 +101,11 @@ export function OAuthConsent() {
         <h1 className="font-display text-4xl font-extrabold leading-tight tracking-tight text-balance">Connect {name} to SocialReins</h1>
         <p className="text-ink-soft">
           {name} will use SocialReins on your behalf for the team you pick: with full access it can create, schedule and change posts; with read only it can
-          only look. It gets an API token named &ldquo;{name} (MCP)&rdquo;, which you can revoke any time under Settings, API tokens. Only connect apps you
-          trust.
+          only look. It gets an API token named &ldquo;{name} (MCP)&rdquo;, which you can revoke any time under Settings, API tokens.
+        </p>
+        <p>
+          Access goes to <strong className="break-all">{destination(request.redirectUri)}</strong>. The app chose its own name and we have not checked it, so
+          allow it only if you know this address.
         </p>
       </div>
       {teams.length === 0 ? (

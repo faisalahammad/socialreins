@@ -30,6 +30,19 @@ export function readConsent(q: URLSearchParams): ConsentRequest | null {
   };
 }
 
+// Where an answer goes, in words a person can judge: the site's name, this computer, or the app scheme. The app picks its own
+// name, so this is the only part of the request it cannot make up.
+export function destination(redirectUri: string): string {
+  try {
+    const u = new URL(redirectUri);
+    if (u.protocol === "https:") return u.host;
+    if (u.protocol === "http:") return "an app on this computer";
+    return `the app that opens ${u.protocol}// links`;
+  } catch {
+    return redirectUri;
+  }
+}
+
 export type OAuthClient = { client_id: string; name: string };
 
 // The app's registered name, after brain checked the redirect is one it registered.

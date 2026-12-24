@@ -78,6 +78,13 @@ test("allowing picks a team and the access, then goes back to the app with a cod
   ]);
 });
 
+test("the page names the address access goes to, whatever the app calls itself", async ({ page }) => {
+  await brain(page);
+  await page.goto(ask({ redirect_uri: "https://claude.ai.evil.example/cb" }));
+  await expect(page.getByRole("button", { name: "Allow Claude" })).toBeVisible();
+  await expect(page.getByText("Access goes to claude.ai.evil.example.")).toBeVisible();
+});
+
 test("a request for read only starts on Read only, and Deny goes back without a code", async ({ page }) => {
   const b = await brain(page);
   await page.goto(ask({ scope: "read" }));
