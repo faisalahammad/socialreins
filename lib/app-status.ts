@@ -123,7 +123,7 @@ export const appStatus: AppStatusEntry[] = [
     summary:
       "LinkedIn's standard products, Share on LinkedIn and Sign In with LinkedIn, are in place for posting as a person. Comments and Pages need the Community Management API, which LinkedIn has not approved.",
     features: [
-      { name: "Publishing", state: "built", note: "Text, images, a video or a PDF to a personal profile, with a first comment. Once LinkedIn approves the Community Management API, a separate LinkedIn Pages connect adds every Company Page the person administers and posts as those Pages. A real post has not been checked since the latest releases." },
+      { name: "Publishing", state: "limited", note: "Text, images, a video or a PDF to a personal profile, with a first comment. A text post with a link was published for real on 2026-12-25; images, video, PDF and the first comment have not been checked live since the latest releases. Once LinkedIn approves the Community Management API, a separate LinkedIn Pages connect adds every Company Page the person administers and posts as those Pages." },
       {
         name: "Comments",
         state: "waiting",
@@ -134,7 +134,7 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Analytics", state: "built", note: "Reactions, comments, reshares and impressions of a post are built for Pages and tested against a mock. They need the Community Management API." },
     ],
     waitingFor: "LinkedIn's Community Management API: we applied on 2026-12-24 and wait for LinkedIn's answer.",
-    checked: "2026-12-24",
+    checked: "2026-12-25",
   },
   {
     slug: "x",
@@ -243,7 +243,7 @@ export const appStatus: AppStatusEntry[] = [
       {
         name: "Comments",
         state: "works",
-        note: "Turn on Read this chat's inbox on the account: private messages to the bot arrive as DMs, and comments in the channel's linked group or replies and mentions in a group arrive on Comments. Replies go out as the bot. A comment written as the group or as a channel is not read.",
+        note: "Turn on Read this chat's inbox on the account: private messages to the bot arrive as DMs, and comments in the channel's linked group or replies and mentions in a group arrive on Comments. Replies go out as the bot. A comment an administrator writes as the group or as the channel itself is not read.",
       },
       {
         name: "Likes and reactions",
@@ -252,7 +252,7 @@ export const appStatus: AppStatusEntry[] = [
       },
       { name: "Analytics", state: "unavailable", note: "Telegram bots get no view counts or post analytics." },
     ],
-    waitingFor: "Nothing. Tried on real Telegram on 2026-12-25 with a channel and its linked group.",
+    waitingFor: "Nothing. Tried on real Telegram on 2026-12-25 with a channel, its linked group and a private group.",
     checked: "2026-12-25",
   },
 ];
