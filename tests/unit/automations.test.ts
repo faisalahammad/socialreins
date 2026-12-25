@@ -129,7 +129,8 @@ describe("automations from a newer brain", () => {
     expect(can({ actions: [], steps: [] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "send_dm" }] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", buttons: [{ id: "b1", label: "More" }] }] })).toBe(false);
-    expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", image: "x" }] })).toBe(false);
+    expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", video: "x" }] })).toBe(false);
+    expect(can({ actions: [], steps: [{ type: "send_dm", text: "Hi", image: 1 }] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "branch", on: "x" }] })).toBe(false);
     expect(can({ actions: [], steps: [{ type: "wait", minutes: "5" }] })).toBe(false);
     expect(canEdit({ ...known, steps: [{}] } as unknown as Automation)).toBe(false);
@@ -576,6 +577,27 @@ describe("flows", () => {
     expect(next.dropped).toEqual(["public reply steps", "{page} in the steps"]);
     expect(stepsBody(next.draft.steps)).toEqual([{ type: "send_dm", text: "See now" }, { type: "wait", minutes: 5 }, { type: "send_dm", text: "Bye" }]);
     expect(changeTrigger(d, "mention_received").dropped).toEqual([]);
+  });
+
+  it("keeps a DM's image, and says where Meta takes none", () => {
+    const image = "https://brain.example/media/a.png";
+    const pic: Dm = { ...dm("Here it is"), image };
+    const step = { type: "send_dm" as const, text: "Here it is", image };
+    expect(stepsBody([pic])).toEqual([step]);
+    expect(draftOf({ ...saved, actions: [], steps: [step] }).steps[0]).toMatchObject({ image });
+    expect(canEdit({ ...saved, actions: [], steps: [step] })).toBe(true);
+    expect(sameSteps([step], [{ type: "send_dm", text: "Here it is" }])).toBe(false);
+    expect(toSimple([pic]).dropped).toEqual(["1 image"]);
+    const said = (steps: StepDraft[], trigger: Draft["trigger"], ...providers: string[]) => flowProblems(steps, trigger, providers).map((p) => [p.step, p.text]);
+    const reply: StepDraft = { id: newStep("wait_for_reply").id, type: "wait_for_reply", amount: "1", unit: "days" };
+    expect(said([pic], "dm_received", "facebook", "instagram")).toEqual([]);
+    expect(said([pic], "comment_received", "facebook")).toEqual([[0, expect.stringContaining("can't carry an image")]]);
+    expect(said([dm("Want it?"), reply, pic], "comment_received", "instagram")).toEqual([]);
+    expect(said([pic], "dm_received", "bluesky")).toEqual([[0, expect.stringContaining("only on Facebook and Instagram")]]);
+    // With another network beside Meta, or no account named, the text still goes where the image can't.
+    expect(said([pic], "comment_received", "bluesky", "facebook")).toEqual([]);
+    expect(said([pic], "comment_received")).toEqual([]);
+    expect(said([{ ...dm("Hi"), sending: true }], "dm_received")).toEqual([[0, expect.stringContaining("still uploading")]]);
   });
 
   it("listens for button payloads only under the button trigger", () => {

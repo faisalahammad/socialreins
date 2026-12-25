@@ -742,6 +742,45 @@ test("builds a flow of three steps with a wait and buttons, and saves steps with
   await expect(summary.getByRole("list", { name: "Steps" })).toContainText("Wait 2 hours");
 });
 
+test("a flow's DM takes one image, which uploads when picked and goes with the step", async ({ page }) => {
+  const state = await brain(page, "owner");
+  const url = "https://brain.example/media/price.png";
+  let full = true;
+  await page.route("**/v1/uploads", (route) =>
+    full ? route.fulfill({ status: 413, json: { error: "storage_limit", used: 10, budget: 10 } }) : route.fulfill({ status: 201, json: { id: "u1", url, content_type: "image/png", size: 64 } }),
+  );
+  await page.route(url, (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>' }));
+  await page.goto("/automations/new?template=dm-keyword");
+  await page.getByLabel("Name", { exact: true }).fill("Price picture");
+  const doThis = page.getByRole("group", { name: "Do this" });
+  await doThis.getByLabel("DM text").fill("Here are our prices.");
+  await doThis.getByRole("radio", { name: "A flow of steps" }).check();
+  const file = (name: string, mimeType: string) => ({ name, mimeType, buffer: Buffer.alloc(64, 1) });
+  const pick = async (f: ReturnType<typeof file>) => {
+    const chooser = page.waitForEvent("filechooser");
+    await step(page, 1).getByRole("button", { name: "Add an image" }).click();
+    await (await chooser).setFiles(f);
+  };
+  await pick(file("price.webp", "image/webp"));
+  await expect(step(page, 1).getByRole("alert")).toContainText("Meta takes JPEG, PNG or GIF");
+  await pick(file("price.png", "image/png"));
+  await expect(step(page, 1).getByRole("alert")).toContainText("upload storage is full");
+  full = false;
+  await pick(file("price.png", "image/png"));
+  await expect(step(page, 1).getByRole("img", { name: "The step's image" })).toBeVisible();
+  await expect(step(page, 1).getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Preview" }).getByRole("img", { name: "The step's image" })).toBeVisible();
+
+  await step(page, 1).getByRole("button", { name: "Remove image" }).click();
+  await expect(step(page, 1).getByRole("button", { name: "Add an image" })).toBeFocused();
+  await pick(file("price.png", "image/png"));
+  await expect(step(page, 1).getByRole("img", { name: "The step's image" })).toBeVisible();
+  await page.getByRole("button", { name: "Create automation" }).click();
+  await expect(page).toHaveURL("/t/acme22/automations/a2");
+  expect(state.bodies[0]).toMatchObject({ steps: [{ type: "send_dm", text: "Here are our prices.", image: url }] });
+  await expect(page.getByRole("region", { name: "Price picture" }).getByRole("img", { name: "The step's image" })).toBeVisible();
+});
+
 test("a comment flow waits for the answer, mails the team and hides spam, and the form saves the link rule and mood", async ({ page }) => {
   const state = await brain(page, "owner");
   await page.goto("/automations/new?template=dm-keyword");

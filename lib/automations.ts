@@ -58,8 +58,8 @@ export const MAX_TAG_ACTIONS = 3;
 // A flow DM button: a payload quick reply (its click starts a `button_clicked` automation) or a
 // link button that opens an https address and sends nothing back.
 export type Button = { label: string; payload?: string; url?: string };
-// One step of a flow. brain leaves `buttons` out when a DM has none.
-export type Step = { type: "send_dm"; text: string; buttons?: Button[] } | { type: "reply_publicly"; text: string } | AiSend | { type: "wait"; minutes: number } | { type: "wait_for_reply"; minutes: number } | TagAction | Effect | AssignAction | AiDraftAction;
+// One step of a flow. brain leaves `buttons` out when a DM has none, and `image` (a link to an upload) without a picture.
+export type Step = { type: "send_dm"; text: string; buttons?: Button[]; image?: string } | { type: "reply_publicly"; text: string } | AiSend | { type: "wait"; minutes: number } | { type: "wait_for_reply"; minutes: number } | TagAction | Effect | AssignAction | AiDraftAction;
 // Why runs were skipped or failed, with how many each, most first.
 export type RunReason = { reason: string; count: number };
 export type RunStats = { sent: number; skipped: number; failed: number; running: number; waiting?: number; total: number; count: number; last_at: string | null; reasons?: RunReason[] };
@@ -141,6 +141,8 @@ export type PlannedStep = {
   reason: string | null;
   text: string | null;
   buttons?: Button[];
+  // The picture that would go just before the text.
+  image?: string;
   wait_minutes: number | null;
   tag: string | null;
   provider?: string;
@@ -152,6 +154,7 @@ export type TestOutcome = {
   mismatches: string[];
   blocks: string[];
   // human_agent_by_hand or human_agent_off: Meta's 24 hours are closed, and what a person could still do by hand.
+  // image_left_out: the message takes no picture, so its text would go without it.
   notes?: string[];
   // What a mood condition read the sample as.
   sentiment?: string | null;
@@ -378,7 +381,7 @@ export const isEffectType = (type: unknown): type is EffectType => EFFECTS.inclu
 export const isEffect = <T extends { type: string }>(x: T): x is Extract<T, { type: EffectType }> => isEffectType(x.type);
 // A step exactly as this page builds them, so saving it again loses nothing.
 function knownStep(s: unknown) {
-  const x = (s ?? {}) as { type?: unknown; text?: unknown; buttons?: unknown; minutes?: unknown; tag?: unknown; user_id?: unknown };
+  const x = (s ?? {}) as { type?: unknown; text?: unknown; buttons?: unknown; image?: unknown; minutes?: unknown; tag?: unknown; user_id?: unknown };
   const keys = Object.keys(x).filter((k) => k !== "type");
   const only = (...names: string[]) => keys.every((k) => names.includes(k));
   if (x.type === "wait" || x.type === "wait_for_reply") return only("minutes") && Number.isInteger(x.minutes);
@@ -398,7 +401,8 @@ function knownStep(s: unknown) {
   };
   return (
     x.type === "send_dm" &&
-    only("text", "buttons") &&
+    only("text", "buttons", "image") &&
+    (x.image === undefined || isText(x.image)) &&
     isText(x.text) &&
     Array.isArray(buttons) &&
     buttons.every(button)
@@ -473,7 +477,8 @@ export function uniquePayload(base: string, taken: string[]) {
 // (a follow-up automation may already listen for it). `kind` picks the field used on save.
 export type ButtonDraft = { label: string; own: boolean; kind: "payload" | "link"; payload: string; url: string };
 export type StepDraft = { id: number } & (
-  | { type: "send_dm"; text: string; buttons: ButtonDraft[] }
+  // `image` is an uploaded picture's link; `sending` while it uploads.
+  | { type: "send_dm"; text: string; buttons: ButtonDraft[]; image?: string; sending?: boolean }
   | { type: "reply_publicly"; text: string }
   // An AI send's prompt is kept as `text`, so it edits like the other sends.
   | { type: "ai_send_dm"; text: string }
@@ -511,7 +516,7 @@ const stepDraft = (s: Step): StepDraft => {
   if (isEffect(s)) return { id, type: s.type };
   if (s.type === "ai_send_dm" || s.type === "ai_reply_publicly") return { id, type: s.type, text: s.prompt };
   if (s.type === "ai_draft_reply") return { id, type: s.type, text: s.prompt };
-  return s.type === "send_dm" ? { id, type: s.type, text: s.text, buttons: (s.buttons ?? []).map(buttonDraft) } : { id, type: s.type, text: s.text };
+  return s.type === "send_dm" ? { id, type: s.type, text: s.text, buttons: (s.buttons ?? []).map(buttonDraft), ...(s.image && { image: s.image }) } : { id, type: s.type, text: s.text };
 };
 export const buttonDraft = (b: Button): ButtonDraft => ({
   label: b.label,
@@ -532,7 +537,7 @@ export const stepsBody = (steps: StepDraft[]): Step[] =>
     const buttons = s.buttons.map((b) =>
       b.kind === "link" ? { label: b.label.trim(), url: b.url.trim() } : { label: b.label.trim(), payload: b.payload },
     );
-    return { type: s.type, text: s.text, ...(buttons.length > 0 && { buttons }) };
+    return { type: s.type, text: s.text, ...(buttons.length > 0 && { buttons }), ...(s.image && { image: s.image }) };
   });
 
 // The text as it is checked and as Bluesky shows it: the labels as numbered lines under it, with a
@@ -610,6 +615,7 @@ export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: st
       if (s.text.includes("{name}")) say("The AI is given their name already. Remove {name}.");
       return;
     }
+    if (s.type === "send_dm" && s.sending) say("The image is still uploading. Wait a moment, then save.");
     const buttons = s.type === "send_dm" ? s.buttons : [];
     const max = s.type === "send_dm" ? 1000 : 300;
     if (!s.text.trim()) say("Write the text.");
@@ -650,9 +656,20 @@ export function flowProblems(steps: StepDraft[], trigger: Trigger, providers: st
       else if (s.type === "like_comment" || s.type === "hide_comment") out.push({ step, text: blockText.mastodon_replies_only! + "." });
     });
   }
-  if (providers.length && providers.every((p) => p === "facebook" || p === "instagram")) {
+  const meta = (p: string) => p === "facebook" || p === "instagram";
+  if (providers.length && !providers.some(meta))
+    steps.forEach((s, step) => {
+      if (s.type === "send_dm" && s.image) out.push({ step, text: "Images go only on Facebook and Instagram messages. Remove it." });
+    });
+  if (providers.length && providers.every(meta)) {
     // After a wait for their reply the person has written, so more DMs are fine: a new 24 hours starts.
     const firstAnswer = steps.findIndex((s) => s.type === "wait_for_reply");
+    // The private reply to a comment is one message, with no room for a picture.
+    if (pub)
+      steps.forEach((s, step) => {
+        if (s.type === "send_dm" && s.image && (firstAnswer < 0 || step < firstAnswer))
+          out.push({ step, text: "The first private reply to a comment can't carry an image. Put it in a DM after \"Wait for their reply\"." });
+      });
     const dms = steps.flatMap((s, i) => (s.type === "send_dm" && (firstAnswer < 0 || i < firstAnswer) ? [i] : []));
     if (trigger === "comment_received" && dms.length > 1)
       out.push({ step: dms[1]!, text: "Facebook and Instagram allow one private reply per comment. Keep one DM, or wait for their reply before the next." });
@@ -705,6 +722,7 @@ export function toSimple(steps: StepDraft[]): { dm: string; publicReply: string;
   const also = EFFECTS.filter((e) => steps.some((s) => s.type === e));
   const ai = steps.filter((s) => isAi(s.type)).length;
   const buttons = dms.reduce((n, s) => n + s.buttons.length, 0);
+  const images = dms.filter((s) => s.image).length;
   const tags = [...new Set(of("tag_contact").map((s) => cleanTag(s.tag)).filter(Boolean))];
   const lost: [number, string, string][] = [
     [assigns.length - 1, "1 assignment", "more assignments"],
@@ -712,6 +730,7 @@ export function toSimple(steps: StepDraft[]): { dm: string; publicReply: string;
     [ai, "1 AI step", "AI steps"],
     [drafts.length - 1, "1 more AI draft", "more AI drafts"],
     [buttons, "1 button", "buttons"],
+    [images, "1 image", "images"],
     [dms.length - 1, "1 more DM", "more DMs"],
     [replies.length - 1, "1 more public reply", "more public replies"],
     [tags.length - MAX_TAG_ACTIONS, "1 more tag", "more tags"],
@@ -960,7 +979,7 @@ export function duplicateDraft(a: Automation): Draft {
 // Whether two flows are the same steps, whatever order brain wrote a step's keys in. No steps equals no steps.
 export function sameSteps(a: Step[] | null | undefined, b: Step[] | null | undefined) {
   const flat = (steps: Step[] | null | undefined) =>
-    JSON.stringify((steps ?? []).map((s) => (isWait(s) ? [s.type, s.minutes] : s.type === "assign" ? [s.type, s.user_id] : isEffect(s) ? [s.type] : s.type === "tag_contact" ? [s.type, s.tag] : "prompt" in s ? [s.type, s.prompt] : [s.type, s.text, ...("buttons" in s ? (s.buttons ?? []) : []).flatMap((x) => [x.label, x.payload ?? "", x.url ?? ""])])));
+    JSON.stringify((steps ?? []).map((s) => (isWait(s) ? [s.type, s.minutes] : s.type === "assign" ? [s.type, s.user_id] : isEffect(s) ? [s.type] : s.type === "tag_contact" ? [s.type, s.tag] : "prompt" in s ? [s.type, s.prompt] : [s.type, s.text, ("image" in s && s.image) || "", ...("buttons" in s ? (s.buttons ?? []) : []).flatMap((x) => [x.label, x.payload ?? "", x.url ?? ""])])));
   return flat(a) === flat(b);
 }
 
@@ -1153,6 +1172,10 @@ export const reasonText: Record<string, string> = {
   post_unavailable: "The post is gone, or Bluesky does not show it to this account",
   notify_cap: "The team already got 20 automation notifications today",
   mail_failed: "The email to your team could not be sent",
+  image_gone: "The step's image is no longer stored: add it again",
+  image_unreadable: "The step's image could not be read",
+  image_not_supported: "Facebook and Instagram take JPEG, PNG or GIF images",
+  image_too_large: "The step's image is over 8 MB",
   already_assigned: "It already had someone assigned",
   not_a_member: "The person to assign is no longer on the team",
   sentiment_cap: "The team's 500 mood readings for today are used",

@@ -16,6 +16,7 @@ import {
   type TestOutcome,
 } from "@/lib/automations";
 import type { Connection } from "@/lib/connections";
+import { Picture } from "@/components/step-image";
 import { Status, useAction } from "@/components/team-ui";
 
 const messages: Partial<Record<Failure, string>> = {
@@ -34,6 +35,7 @@ const AGES = [
 const noteText: Record<string, string> = {
   human_agent_by_hand: "Meta's 24 hours are over, but a person could still answer this by hand for up to 7 days (the HUMAN_AGENT tag). An automation never uses it.",
   human_agent_off: "Meta's 24 hours are over, and this app does not hold Meta's Human Agent feature yet, so not even a person could answer it by hand.",
+  image_left_out: "This message takes no image, so the text would go without it.",
 };
 
 const stepName = (s: PlannedStep) => (s.type === "wait" ? "Wait" : s.type === "wait_for_reply" ? "Wait for their reply" : actionName[s.type]);
@@ -48,6 +50,7 @@ function StepResult({ step: s }: { step: PlannedStep }) {
         {s.tag ? ` "${s.tag}"` : ""}
       </p>
       {s.text && <p className="whitespace-pre-wrap break-words rounded-2xl bg-paper px-3.5 py-2.5 text-[0.95rem] leading-snug">{s.text}</p>}
+      {s.image && <Picture src={s.image} />}
       {s.buttons && s.buttons.length > 0 && <p className="text-sm text-ink-soft">Buttons: {s.buttons.map((b) => b.label).join(", ")}</p>}
       {s.model && <p className="text-xs text-ink-soft">Written by AI ({s.model}), the way a real reply would be.</p>}
       {s.reason && <p className="text-sm text-ink-soft">{reason(s.reason)}</p>}

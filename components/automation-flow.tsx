@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
   MAX_BUTTONS,
@@ -42,6 +42,7 @@ import type { Member } from "@/lib/teams";
 import { MAX_DM } from "@/lib/inbox";
 import { TeamLink as Link } from "@/components/team-link";
 import { ActionMenu, menuItem } from "@/components/menu";
+import { Picture, StepImage } from "@/components/step-image";
 import { Icon, type IconName } from "@/components/ui";
 
 // A text with its placeholder insert buttons and character count.
@@ -204,6 +205,7 @@ export function FlowTimeline({ icon, trigger, steps, fallback, members = [] }: {
                             ? s.text
                             : effectHint[s.type]}
                   </span>
+                  {s.type === "send_dm" && s.image && <Picture src={s.image} />}
                   {s.type === "send_dm" && s.buttons && s.buttons.length > 0 && (
                     <ul aria-label="Buttons" className="flex flex-wrap gap-1.5">
                       {s.buttons.map((b, k) => (
@@ -255,6 +257,12 @@ export function FlowEditor({
   const tokens = t.publicReply ? ["{name}", "{page}"] : ["{name}"];
   const full = steps.length >= MAX_STEPS;
   const patch = (i: number, p: object) => onChange(steps.map((s, at) => (at === i ? ({ ...s, ...p } as StepDraft) : s)));
+  // An upload ends later, when the steps may have been edited or moved: its link goes into the step as it is then.
+  const latest = useRef({ steps, onChange });
+  useEffect(() => {
+    latest.current = { steps, onChange };
+  });
+  const patchLater = (id: number, p: object) => latest.current.onChange(latest.current.steps.map((s) => (s.id === id ? ({ ...s, ...p } as StepDraft) : s)));
   const taken = (except?: ButtonDraft) =>
     steps
       .flatMap((s) => (s.type === "send_dm" ? s.buttons : []))
@@ -414,6 +422,8 @@ export function FlowEditor({
                           }
                         />
                       )}
+
+                      {s.type === "send_dm" && <StepImage id={`step-${s.id}-image`} image={s.image} sending={s.sending} onChange={(to) => patchLater(s.id, to)} />}
 
                       {s.type === "send_dm" && (
                         <fieldset className="grid gap-3">
@@ -616,7 +626,7 @@ export function FlowEditor({
       <ul aria-label="Good to know" className="hint grid list-disc gap-1 pl-5">
         <li>A step that can&apos;t be sent ends the flow there. Changing the steps or switching the automation off stops the runs that are waiting.</li>
         {trigger === "comment_received" && (
-          <li>On Facebook and Instagram a flow started by a comment sends only one DM, the private reply Meta allows per comment, until the person writes back: put a &quot;Wait for their reply&quot; after it to send more.</li>
+          <li>On Facebook and Instagram a flow started by a comment sends only one DM, the private reply Meta allows per comment, until the person writes back: put a &quot;Wait for their reply&quot; after it to send more, or an image.</li>
         )}
         {trigger !== "new_follower" && <li>On Facebook and Instagram a DM more than 24 hours after the person&apos;s last message is refused, so keep waits short there.</li>}
         {trigger !== "button_clicked" && trigger !== "story_reply" && (
@@ -672,6 +682,7 @@ export function FlowPreview({ steps, members = [] }: { steps: StepDraft[]; membe
         return (
           <div key={s.id} className="grid justify-items-end gap-1">
             <span className="text-xs font-bold text-ink-soft">{s.type === "send_dm" ? "DM to Sam" : "Public reply"}</span>
+            {s.type === "send_dm" && s.image && <Picture src={s.image} className="max-h-48 max-w-full" />}
             <p className={`whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-3.5 py-2.5 text-[0.95rem] leading-snug ${s.type === "send_dm" ? "bg-[#1185FE] text-white" : "bg-ink text-paper"}`}>
               {sample(s.text)}
             </p>
