@@ -5,7 +5,7 @@ import { TeamLink as Link } from "@/components/team-link";
 import { platformName, platformOf, PlatformIcon } from "@/components/platform-icons";
 import { Icon, type IconName } from "@/components/ui";
 import { accountName } from "@/components/connections";
-import { safeAvatar, type Connection } from "@/lib/connections";
+import { atHandle, safeAvatar, type Connection } from "@/lib/connections";
 import { authorName, relativeTime, type Item, type PostSummary } from "@/lib/inbox";
 import { proxiedImage } from "@/lib/posts";
 
@@ -181,7 +181,7 @@ export function PostCard({ item, account }: { item: Item; account?: Connection }
         <div className="min-w-0 flex-1">
           <p className={`truncate ${look.name}`}>{who.name}</p>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-soft">
-            {who.handle && <span className="min-w-0 truncate">@{who.handle}</span>}
+            {who.handle && <span className="min-w-0 truncate">{atHandle(who.handle)}</span>}
             {who.handle && (time || post.url) && <span aria-hidden="true">·</span>}
             {post.url ? (
               <a href={post.url} target="_blank" rel="noopener noreferrer" className="font-bold hover:text-ink">

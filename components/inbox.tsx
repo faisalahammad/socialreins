@@ -7,7 +7,7 @@ import { TeamLink as Link } from "@/components/team-link";
 import { useSearchParams } from "next/navigation";
 import { useTeamRouter as useRouter } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
-import { connectOf, listConnections, safeAvatar, type Connection } from "@/lib/connections";
+import { atHandle, connectOf, listConnections, safeAvatar, type Connection } from "@/lib/connections";
 import { commentCapable, commentsHref, firstToAnswer, getCommentCounts, groupByPost, type PostGroup, inboxCommentsHref, inSet, listArguments, listOf, narrows, readFilters, setAccountIds, type CommentCounts, type Filters as CommentFilters } from "@/lib/comments";
 import { listContactTags, updateContact } from "@/lib/contacts";
 import {
@@ -1466,7 +1466,7 @@ export function Inbox({ inboxId, mode = "inbox" }: { inboxId?: string; mode?: "i
                 <span className="sr-only">, open the first comment</span>
               </Link>
               <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-ink-soft">
-                {who.handle && <span className="min-w-0 truncate">@{who.handle}</span>}
+                {who.handle && <span className="min-w-0 truncate">{atHandle(who.handle)}</span>}
                 {who.handle && <span aria-hidden="true">·</span>}
                 <time dateTime={at}>{new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
                 <span aria-hidden="true">·</span>
