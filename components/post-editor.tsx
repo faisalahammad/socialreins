@@ -62,6 +62,7 @@ import {
   toZoneInput,
   updatePost,
   postRef,
+  retryCover,
   retryPost,
   utf8Bytes,
   YOUTUBE_DESCRIPTION_BYTES,
@@ -807,6 +808,19 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
     });
   }
 
+  // Sets the cover again on a live video that went up without it.
+  async function tryCover(id: string) {
+    await run("cover", () => retryCover(id), (out) => {
+      showPost(out);
+      return out.targets.some((t) => t.cover_error) ? "The cover was not set. The reason is on this page." : "The cover is set.";
+    });
+  }
+
+  function showPost(p: Post) {
+    setPost((old) => (old && !isFailure(old) && old.id !== p.id ? old : p));
+    setGroup((g) => g.map((x) => (x.id === p.id ? p : x)));
+  }
+
   const inLists = post && !isFailure(post) ? post.lists : [];
   // Lists this set's post can join; one it is already in is left out, since sending it would move the post to the end.
   // With every version open, a list any of them is in is left out too.
@@ -1286,11 +1300,9 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
         busy={busy}
         downs={downs}
         downsShown={downsShown}
-        onPost={(p) => {
-          setPost((old) => (old && !isFailure(old) && old.id !== p.id ? old : p));
-          setGroup((g) => g.map((x) => (x.id === p.id ? p : x)));
-        }}
+        onPost={showPost}
         onRetry={retry}
+        onRetryCover={tryCover}
         onTakeDown={takeDownOne}
         onTakeDownAll={takeDownGroup}
       />

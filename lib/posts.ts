@@ -484,6 +484,10 @@ export async function retryPost(p: Pick<Post, "id" | "group_id">): Promise<Post[
   return typeof r === "string" ? r : [r];
 }
 
+// Sets the cover again on a live video that went up without it; the video is never sent again. The post comes back with
+// `cover_error` null where it worked, else the new reason. brain waits up to 60 seconds for the network.
+export const retryCover = (id: string) => api<Post>(`/v1/posts/${enc(id)}/cover/retry`, "POST", undefined, 70_000);
+
 export type DeleteResult = "ok" | Post | Failure | { takedownFailed: string };
 
 // "ok": a draft or scheduled post is gone. A Post: a published post was taken down. brain answers

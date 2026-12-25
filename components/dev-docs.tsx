@@ -235,7 +235,7 @@ export async function ApiDocs() {
 
 const TOOLS: [string, string[]][] = [
   ["Accounts and sets", ["list-social-accounts", "list-social-sets"]],
-  ["Posts", ["list-posts", "get-post", "get-post-group", "create-post", "create-post-group", "update-post", "delete-post", "retry-post", "retry-post-group", "takedown-post-group"]],
+  ["Posts", ["list-posts", "get-post", "get-post-group", "create-post", "create-post-group", "update-post", "delete-post", "retry-post", "retry-post-cover", "retry-post-group", "takedown-post-group"]],
   ["Approvals", ["approve-post", "reject-post"]],
   ["Repeating posts", ["set-post-repeat", "clear-post-repeat"]],
   ["Queue", ["get-queue", "set-queue"]],

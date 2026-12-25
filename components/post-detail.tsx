@@ -50,6 +50,7 @@ export type DetailProps = {
   downsShown: number;
   onPost: (p: Post) => void;
   onRetry: (p: Pick<Post, "id" | "group_id">) => Promise<unknown>;
+  onRetryCover: (id: string) => Promise<unknown>;
   onTakeDown: (p: Post) => Promise<boolean>;
   onTakeDownAll: () => Promise<boolean>;
 };
@@ -582,9 +583,15 @@ function TargetRow({ t, v, d, account, retryHere }: { t: Target; v: Post; d: Omi
         </span>
       )}
       {t.cover_error && (
-        <span className="text-ink-soft" data-cover-error>
-          Cover image: {t.cover_error} It is not tried again: set the cover on the platform yourself.
-        </span>
+        <div className="grid justify-items-start gap-2">
+          <span className="text-ink-soft" data-cover-error>
+            Cover image: {t.cover_error}
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={d.busy !== null} onClick={() => d.onRetryCover(v.id)}>
+            <Icon name="repeat" className="size-4" />
+            {d.busy === "cover" ? "Trying..." : "Try the cover again"}
+          </button>
+        </div>
       )}
       {v.first_comment && (
         <span className="text-ink-soft" data-comment-status={t.comment_status ?? "none"}>

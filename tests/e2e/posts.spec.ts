@@ -1054,24 +1054,37 @@ test("a group sends the cover only to the platforms that take one and says so fo
   await expect(page.getByLabel("Cover image link")).toHaveCount(0);
 });
 
-test("a published post shows its cover and, per account, why it was not set", async ({ page }) => {
+test("a published post shows why its cover was not set, and tries it again", async ({ page }) => {
   await brain(page, { accounts: [youtubeAcc] });
-  await page.route("**/v1/posts/p8", (route) =>
-    route.fulfill({
-      json: post("p8", {
-        platform: "youtube",
-        status: "published",
-        published_at: "2026-11-03T08:00:00Z",
-        media: ["https://example.com/clip.mp4"],
-        cover: "https://example.com/cover.jpg",
-        targets: [target({ social_account_id: "c5", cover_error: "The video is up, but its cover image was not set. Cover: YouTube refused the custom thumbnail." })],
-      }),
-    }),
-  );
+  const video = (cover_error: string | null) =>
+    post("p8", {
+      platform: "youtube",
+      status: "published",
+      published_at: "2026-11-03T08:00:00Z",
+      media: ["https://example.com/clip.mp4"],
+      cover: "https://example.com/cover.jpg",
+      targets: [target({ social_account_id: "c5", cover_error })],
+    });
+  const refused = "The video is up, but its cover image was not set. Cover: YouTube refused the custom thumbnail.";
+  await page.route("**/v1/posts/p8", (route) => route.fulfill({ json: video(refused) }));
+  const tries: string[] = [];
+  await page.route("**/v1/posts/p8/cover/retry", (route) => {
+    tries.push(route.request().method());
+    return route.fulfill({ json: video(tries.length === 1 ? refused : null) });
+  });
   await page.goto("/posts/p8");
   await expect(page.getByRole("heading", { name: "Cover image" })).toBeVisible();
   await expect(page.getByText("https://example.com/cover.jpg")).toBeVisible();
-  await expect(page.getByText(/Cover image: The video is up, but its cover image was not set\. Cover: YouTube refused the custom thumbnail\. It is not tried again/)).toBeVisible();
+  await expect(page.getByText(`Cover image: ${refused}`)).toBeVisible();
+
+  const again = page.getByRole("button", { name: "Try the cover again" });
+  await again.click();
+  await expect(page.getByText("The cover was not set. The reason is on this page.")).toBeVisible();
+  await again.click();
+  await expect(page.getByText("The cover is set.")).toBeVisible();
+  await expect(again).toHaveCount(0);
+  await expect(page.getByText(refused)).toHaveCount(0);
+  expect(tries).toEqual(["POST", "POST"]);
 });
 
 test("a YouTube video goes up private unless another visibility is chosen", async ({ page }) => {
