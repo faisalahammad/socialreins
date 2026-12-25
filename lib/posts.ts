@@ -934,7 +934,8 @@ export function failureAdvice(t: Pick<Target, "error" | "retry_at" | "retried">,
 
 // One line of a post's history. When brain has no logged steps for a post (an older one), these are the times it does
 // store: when the post was made, planned, decided on, published or taken down per account, and when it last changed (a failure).
-export type TimelineEvent = { at: string; text: string; tone: "ok" | "bad" | "info" };
+// `planned` marks a time something is due, the only lines that can still be ahead of us.
+export type TimelineEvent = { at: string; text: string; tone: "ok" | "bad" | "info"; planned?: boolean };
 
 // One step the publisher took (GET /v1/posts/{id}/events), newest first: brain's own log.
 export type PostEvent = {
@@ -955,7 +956,7 @@ export function timeline(members: Post[], names: { account: (id: string | null) 
   if (!first) return [];
   const out: TimelineEvent[] = [{ at: first.created_at, text: `Created${author ? ` by ${author}` : ""}${members.length > 1 ? ` for ${members.length} networks` : ""}`, tone: "info" }];
   const plan = members.find((m) => m.scheduled_at)?.scheduled_at;
-  if (plan) out.push({ at: plan, text: "Planned for", tone: "info" });
+  if (plan) out.push({ at: plan, text: "Planned for", tone: "info", planned: true });
   const decided = members.find((m) => m.approval_at);
   if (decided?.approval_at) out.push({ at: decided.approval_at, text: decided.approval === "approved" ? "Approved" : "Changes requested", tone: decided.approval === "approved" ? "ok" : "bad" });
   for (const m of members) {
@@ -965,7 +966,7 @@ export function timeline(members: Post[], names: { account: (id: string | null) 
       if (t.status === "published" && t.published_at) out.push({ at: t.published_at, text: `Published on ${name}`, tone: "ok" });
       if (t.status === "deleted") out.push({ at: m.updated_at, text: `Taken down from ${name}`, tone: "info" });
       if (t.status === "failed") out.push({ at: m.updated_at, text: `Failed on ${name}${t.retried ? " after an automatic retry" : ""}`, tone: "bad" });
-      if (t.retry_at) out.push({ at: t.retry_at, text: `Automatic retry on ${name}`, tone: "info" });
+      if (t.retry_at) out.push({ at: t.retry_at, text: `Automatic retry on ${name}`, tone: "info", planned: true });
     }
   }
   return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));

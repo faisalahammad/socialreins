@@ -156,6 +156,26 @@ test("a post's timeline shows the steps brain logged, newest first, with a link 
   await expect(timeline.getByRole("link", { name: /View on Bluesky/ })).toHaveAttribute("href", "https://bsky.app/p/1");
 });
 
+test("only a planned time is upcoming: a step that happened is not, even when the server's clock is ahead", async ({ page }) => {
+  await group(page);
+  const later = "2099-11-03T08:00:00Z";
+  const going = post("p-b", 11, { group_id: null, status: "queued", scheduled_at: later, published_at: null, targets: [target({ status: "publishing", remote_id: null, remote_url: null, published_at: null })] });
+  await page.route(/\/v1\/posts\/(p-b|11)$/, (route) => route.fulfill({ json: going }));
+  await page.route(/\/v1\/posts\/p-b\/events/, (route) => route.fulfill({ json: { events: [], next_cursor: null } }));
+  await page.goto("/posts/11");
+  const lines = page.getByRole("region", { name: "Timeline" }).getByRole("listitem");
+  await expect(lines.filter({ hasText: "Planned for" })).toContainText("(upcoming)");
+  await expect(lines.filter({ hasText: "Created" })).not.toContainText("(upcoming)");
+
+  await page.route(/\/v1\/posts\/p-b\/events/, (route) =>
+    route.fulfill({ json: { events: [{ id: "e1", kind: "target_claimed", detail: null, target_id: "tg1", created_at: later }], next_cursor: null } }),
+  );
+  await page.goto("/posts/11");
+  await expect(lines).toHaveCount(1);
+  await expect(lines.first()).toContainText("Picked up to publish on Bluesky, Alice");
+  await expect(lines.first()).not.toContainText("(upcoming)");
+});
+
 test("Retry sends the failed version again and the page says so", async ({ page }) => {
   await group(page);
   let retried = "";

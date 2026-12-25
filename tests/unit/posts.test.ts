@@ -932,6 +932,8 @@ describe("the page of a saved post", () => {
     const out = timeline([mk({ targets: [tg(), tg({ status: "failed", retry_at: "2026-11-04T08:00:00Z", retried: true })] })], names, "Maya");
     expect(out.map((x) => x.text)).toEqual(["Created by Maya", "Planned for", "Published on Bluesky, Alice", "Failed on Bluesky, Alice after an automatic retry", "Automatic retry on Bluesky, Alice"]);
     expect(out.map((x) => x.at)).toEqual([...out.map((x) => x.at)].sort());
+    // Only a time something is due can be upcoming.
+    expect(out.filter((x) => x.planned).map((x) => x.text)).toEqual(["Planned for", "Automatic retry on Bluesky, Alice"]);
   });
 
   it("words every kind of a post's real timeline", () => {

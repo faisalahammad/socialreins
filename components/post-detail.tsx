@@ -71,7 +71,7 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
   const waiting = members.some((m) => m.targets.some((t) => t.retry_at));
   const [confirm, setConfirm] = useState<null | "all" | string>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const downsRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const panelId = useId();
@@ -99,7 +99,10 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
   useEffect(() => {
     let live = true;
     Promise.all(members.map((m) => listPostEvents(m.id))).then((pages) => {
-      if (!live || pages.some(isFailure)) return;
+      if (!live) return;
+      // The page stays open while a post goes out, so what counts as upcoming moves with it.
+      setNow(Date.now());
+      if (pages.some(isFailure)) return;
       setLogged(
         pages
           .filter((p): p is PostEventPage => !isFailure(p))
@@ -118,7 +121,7 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
     ? logged.map((e) => {
         const t = e.target_id ? byTarget.get(e.target_id) : undefined;
         const on = t ? `${t.network}, ${t.account}` : undefined;
-        return { at: e.created_at, text: eventText(e.kind, e.detail, on, (iso) => at(iso, zone)), tone: tone(e.kind), link: e.kind === "published" && t?.url ? { href: t.url, network: t.network } : null };
+        return { at: e.created_at, text: eventText(e.kind, e.detail, on, (iso) => at(iso, zone)), tone: tone(e.kind), planned: false, link: e.kind === "published" && t?.url ? { href: t.url, network: t.network } : null };
       })
     : [...events].reverse().map((e) => ({ ...e, link: null as null | { href: string; network: string } }));
   const loggedSteps = logged !== null && logged.length > 0;
@@ -374,7 +377,8 @@ export function PostDetail({ statusRef, ...d }: DetailProps) {
           </summary>
           <ol className="mt-3 grid gap-0">
             {lines.map((e, i) => {
-              const future = overall !== "published" && overall !== "partial" && new Date(e.at).getTime() > now;
+              // A step brain logged has happened, whatever this device's clock says.
+              const future = e.planned && overall !== "published" && overall !== "partial" && new Date(e.at).getTime() > now;
               return (
                 <li key={i} className="relative grid grid-cols-[1rem_minmax(0,1fr)] gap-3 pb-4 last:pb-0">
                   <span aria-hidden="true" className={`relative z-10 mt-1.5 size-2.5 rounded-full ${e.tone === "ok" ? "bg-[#2f9e5b]" : e.tone === "bad" ? "bg-[#d63a2f]" : "bg-ink/30"} ${future ? "ring-2 ring-ink/20 ring-offset-2 ring-offset-paper !bg-transparent" : ""}`} />
