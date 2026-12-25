@@ -2649,6 +2649,9 @@ function Detail({
       suggestion: used.current?.item === item.id ? used.current.picked : undefined,
     };
     used.current = null;
+    // The last open item closes this reader before its effect can forget the draft, and the sent text would be back in
+    // the box when the item is opened again.
+    drafts.delete(draftKey);
     setText("");
     attached.clear();
     sendNow(p);

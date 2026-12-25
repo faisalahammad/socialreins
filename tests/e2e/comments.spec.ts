@@ -1588,6 +1588,27 @@ test("a sent reply makes the comment done and opens the next one, like Mark done
   await expect(page.locator("li[data-row-id]").filter({ hasText: "Love this post" })).toHaveCount(0);
 });
 
+test("the last open comment, answered and opened again under Done, has an empty reply box", async ({ page }) => {
+  const b = await brain(page);
+  await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3]!;
+    const found = b.rows.find((i) => i.id === id)!;
+    Object.assign(found, { state: "done", replied_at: new Date().toISOString() });
+    return route.fulfill({ status: 201, json: found });
+  });
+  b.rows = [item("c1", "bsky1", "bluesky", "comment", "The only comment", 5)];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/comments");
+  const detail = page.getByRole("region", { name: "Item" });
+  const box = detail.getByLabel("Reply publicly");
+  await box.fill("Thanks!");
+  await detail.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.locator("li[data-row-id]")).toHaveCount(0);
+  await page.getByRole("link", { name: "Done", exact: true }).click();
+  await expect(page.locator("li[data-row-id]")).toContainText("The only comment");
+  await expect(box).toHaveValue("");
+});
+
 test("answering a post's newest comment keeps the posts in their order and the next comment in view", async ({ page }) => {
   const b = await brain(page);
   await queueReplies(page, /\/v1\/inbox-items\/[^/]+\/reply-jobs$/, (route) => {
