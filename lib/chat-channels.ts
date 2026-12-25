@@ -33,7 +33,7 @@ export const chatEvents: { id: string; label: string; hint: string; on: boolean 
   { id: "account_reconnect", label: "An account needs reconnecting", hint: "Its connection ended, was refused, or ends within 7 days.", on: true },
   { id: "approval_requested", label: "A post waits for approval", hint: "A member asked an owner or admin to approve it.", on: true },
   { id: "approval_decided", label: "A post was approved or sent back", hint: "Who decided; the note only if snippets are on.", on: true },
-  { id: "review_answered", label: "A client answered a review link", hint: "Approved or asked for changes; the client's comment only if snippets are on.", on: true },
+  { id: "review_answered", label: "A client answered a review link", hint: "Approved, asked for changes or commented; the client's words only if snippets are on.", on: true },
   { id: "inbox_digest", label: "Comments and mentions are waiting", hint: "One message a day with the count of unanswered ones.", on: true },
 ];
 

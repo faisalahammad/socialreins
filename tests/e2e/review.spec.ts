@@ -51,6 +51,29 @@ test("the client reads the post as plain text, asks for changes with a comment a
   expect(sent).toEqual([{ decision: "changes", version, comment: "Friday is wrong" }]);
 });
 
+test("the client comments without deciding and reads the reply", async ({ page }) => {
+  const talk: unknown[] = [];
+  const sent: unknown[] = [];
+  await page.route(`**/v1/public/review/${token}`, (r) => r.fulfill({ json: review([{ ...post(), messages: talk } as ReturnType<typeof post>]) }));
+  await page.route(`**/v1/public/review/${token}/posts/${item}/messages`, (r) => {
+    sent.push(r.request().postDataJSON());
+    const said = { from: "client", decision: null, text: "Why Friday?", at: "2026-12-05T10:00:00Z" };
+    talk.push(said, { from: "team", decision: null, text: "The shop opens then", at: "2026-12-05T11:00:00Z" });
+    return r.fulfill({ status: 201, json: said });
+  });
+  await page.goto(`/r/${token}`);
+  await page.getByRole("button", { name: "Just comment" }).click();
+  await expect(page.getByText("Write a comment first.")).toBeVisible();
+  await page.getByLabel(/^Comment/).fill("Why Friday?");
+  await page.getByRole("button", { name: "Just comment" }).click();
+  const comments = page.getByRole("list", { name: "Comments" });
+  await expect(comments.getByRole("listitem")).toHaveCount(2);
+  await expect(comments.getByRole("listitem").first()).toContainText("You");
+  await expect(comments.getByText("The shop opens then")).toBeVisible();
+  await expect(page.locator("textarea")).toHaveValue("");
+  expect(sent).toEqual([{ text: "Why Friday?" }]);
+});
+
 test("an answer to a post edited meanwhile reloads it and says so", async ({ page }) => {
   let current = review();
   await page.route(`**/v1/public/review/${token}`, (r) => r.fulfill({ json: current }));
@@ -150,6 +173,30 @@ test("a member makes a link, copies it once, sees the answers and revokes it", a
   await page.getByRole("button", { name: "Revoke December posts" }).click();
   await page.getByRole("button", { name: "Yes, revoke" }).click();
   await expect(page.getByText("Revoked", { exact: true })).toBeVisible();
+});
+
+test("the alert's address opens the link's comments, and a member replies there", async ({ page }) => {
+  await team(page);
+  const link = { id: "l1", name: "December posts", created_at: "2026-12-04T10:00:00Z", expires_at: "2026-12-18T10:00:00Z", revoked_at: null, status: "open", posts: 1, approved: 0, changes: 0, password_protected: false };
+  const asked = { from: "client", decision: null, text: "Why Friday?", at: "2026-12-04T10:30:00Z" };
+  await page.route(/\/v1\/review-links$/, (r) => r.fulfill({ json: [link] }));
+  await page.route(/\/v1\/review-links\/l1$/, (r) =>
+    r.fulfill({ json: { ...link, items: [{ post_id: "p1", number: 1, platform: "bluesky", body: "Spring teaser", status: "draft", scheduled_at: null, decision: null, comment: null, decided_at: null, stale: false, messages: [asked] }] } }),
+  );
+  const sent: unknown[] = [];
+  await page.route(/\/v1\/review-links\/l1\/posts\/p1\/messages$/, (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ status: 201, json: { from: "team", name: "Me", decision: null, text: "The shop opens then", at: "2026-12-04T11:00:00Z" } });
+  });
+  await page.goto("/t/acme22/review?link=l1");
+  const comments = page.getByRole("list", { name: "Comments" });
+  await expect(comments.getByText("Why Friday?")).toBeVisible();
+  await page.getByRole("button", { name: "Reply to the client on #1" }).click();
+  await page.getByLabel("Reply to the client").fill("The shop opens then");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(comments.getByRole("listitem")).toHaveCount(2);
+  await expect(comments.getByRole("listitem").last()).toContainText("Me");
+  expect(sent).toEqual([{ text: "The shop opens then" }]);
 });
 
 test("the client's page has no serious accessibility violation and fits a phone", async ({ page }) => {

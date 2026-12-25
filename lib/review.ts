@@ -22,6 +22,8 @@ export type ReviewLink = {
   changes: number;
   password_protected: boolean;
 };
+// One line of the talk under a post: a comment, or an answer (`decision`). `name` is who wrote for the team; the client's page never gets it.
+export type ReviewMessage = { from: "client" | "team"; name?: string; decision: "approved" | "changes" | null; text: string | null; at: string };
 export type ReviewPost = {
   post_id: string;
   number: number;
@@ -33,6 +35,7 @@ export type ReviewPost = {
   comment: string | null;
   decided_at: string | null;
   stale: boolean;
+  messages?: ReviewMessage[];
 };
 export type ReviewDetail = ReviewLink & { items: ReviewPost[] };
 export type ClientReview = { decision: "approved" | "changes"; comment: string | null; at: string };
@@ -53,6 +56,8 @@ export const listReviewLinks = () => api<ReviewLink[]>("/v1/review-links");
 export const getReviewLink = (id: string) => api<ReviewDetail>(`/v1/review-links/${enc(id)}`);
 export const createReviewLink = (input: { name: string; post_ids: string[]; expires_in_days: number; password?: string }) => api<{ link: ReviewLink; token: string }>("/v1/review-links", "POST", input);
 export const revokeReviewLink = (id: string) => api(`/v1/review-links/${enc(id)}`, "DELETE");
+
+export const replyToClient = (id: string, post: string, text: string) => api<ReviewMessage>(`/v1/review-links/${enc(id)}/posts/${enc(post)}/messages`, "POST", { text });
 
 // What the team sends a client: the page lives on this site, the token is the whole secret.
 export const reviewUrl = (origin: string, token: string) => `${origin}/r/${token}`;
@@ -81,6 +86,7 @@ export type PublicReviewPost = {
   comment: string | null;
   decided_at: string | null;
   changed: boolean;
+  messages?: ReviewMessage[];
 };
 export type PublicReview = { name: string; expires_at: string; posts: PublicReviewPost[] };
 export type ReviewRead = { page: PublicReview } | "gone" | "password_required" | "rate_limited" | "error";
@@ -133,9 +139,14 @@ export async function unlockReview(token: string, password: string): Promise<Rev
   }
 }
 
-export async function answerReview(token: string, item: string, body: { decision: "approved" | "changes"; version: string; comment: string }, unlock?: string): Promise<ReviewAnswer> {
+type Ruling = { decision: "approved" | "changes"; version: string; comment: string };
+export const answerReview = (token: string, item: string, body: Ruling, unlock?: string) => write(token, item, "decision", body, unlock);
+// A comment without an answer.
+export const commentReview = (token: string, item: string, text: string, unlock?: string) => write(token, item, "messages", { text }, unlock);
+
+async function write(token: string, item: string, what: "decision" | "messages", body: object, unlock?: string): Promise<ReviewAnswer> {
   try {
-    const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}/posts/${enc(item)}/decision`, {
+    const res = await fetch(`${apiUrl}/v1/public/review/${enc(token)}/posts/${enc(item)}/${what}`, {
       ...call,
       method: "POST",
       headers: { "Content-Type": "application/json", ...(unlock ? { "X-Review-Unlock": unlock } : {}) },
@@ -148,7 +159,7 @@ export async function answerReview(token: string, item: string, body: { decision
     if (res.status === 404) return "gone";
     if (res.status === 409) return "changed";
     if (res.status === 422) return "invalid";
-    if (res.status === 429) return code === "too_many_answers" ? "too_many" : "rate_limited";
+    if (res.status === 429) return code === "too_many_answers" || code === "too_many_messages" ? "too_many" : "rate_limited";
     return "error";
   } catch {
     return "error";

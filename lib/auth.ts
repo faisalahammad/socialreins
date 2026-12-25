@@ -277,6 +277,8 @@ export const codes = [
   // Client review links (lib/review.ts).
   "invalid_link",
   "too_many_links",
+  "too_many_messages",
+  "closed",
   "invalid_labels",
   "invalid_testimonial",
   "invalid_bio",

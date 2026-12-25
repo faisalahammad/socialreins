@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { closeDialog, ConfirmDialog, Dialog, SecretOnce } from "@/components/dialog";
 import { platformName } from "@/components/platform-icons";
+import { hasTalk, Talk } from "@/components/review-talk";
 import { TeamLink } from "@/components/team-link";
 import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
 import { TabIntro } from "@/components/team-tabs";
@@ -15,15 +17,19 @@ import {
   decisionName,
   getReviewLink,
   listReviewLinks,
+  MAX_COMMENT,
   MAX_REVIEW_NAME,
   MAX_REVIEW_POSTS,
+  replyToClient,
   revokeReviewLink,
   reviewSummary,
   reviewUrl,
   shownForReview,
   REVIEW_DAYS,
   type ReviewDetail,
+  type ReviewMessage,
   type ReviewLink,
+  type ReviewPost,
   type ReviewShow,
 } from "@/lib/review";
 
@@ -31,6 +37,11 @@ const overrides = {
   invalid_link: "Give the link a name of 1 to 60 characters and pick 1 to 50 drafts or scheduled posts.",
   too_many_links: "A team can have 50 open links. Revoke one first.",
   rate_limited: "You made many links in an hour. Try again later.",
+  not_found: "This link is gone. Reload the page to see the latest.",
+};
+const replyOverrides = {
+  closed: "The link ended or the post is no longer up for review, so the client can't read a reply here.",
+  too_many_messages: "This post has 100 replies already.",
   not_found: "This link is gone. Reload the page to see the latest.",
 };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -44,7 +55,10 @@ export function ReviewLinks() {
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState<{ link: ReviewLink; url: string } | null>(null);
   const [revoking, setRevoking] = useState<ReviewLink | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  // The mail and chat alert of a client's comment link to `?link=<id>`: that link starts open and in view.
+  const asked = useSearchParams().get("link");
+  const [open, setOpen] = useState<string | null>(asked);
+  const bringIntoView = useCallback((el: HTMLLIElement | null) => el?.scrollIntoView({ block: "nearest" }), []);
   const main = useAction();
   const load = () => listReviewLinks().then(setLinks);
   useEffect(() => {
@@ -69,8 +83,8 @@ export function ReviewLinks() {
           </button>
         }
       >
-        Share drafts or scheduled posts with a client who has no account. They see each post as it will go out and approve it or ask for changes with a comment. Their
-        answer shows on the post; it never approves, edits or publishes anything for you. When a client answers, we email the link maker and team owners and admins, and
+        Share drafts or scheduled posts with a client who has no account. They see each post as it will go out and approve it, ask for changes or comment, and you can reply under Answers. Their
+        answer shows on the post; it never approves, edits or publishes anything for you. When a client writes, we email the link maker and team owners and admins, and
         any team chat channel with Client answered a review link turned on gets a message. A member&apos;s open links stop working when they are removed from the team or leave it.
       </TabIntro>
       {creating && (
@@ -112,7 +126,7 @@ export function ReviewLinks() {
       ) : (
         <ul className="card grid min-w-0 grid-cols-1 p-0" aria-label="Review links">
           {links.map((l) => (
-            <li key={l.id} className="grid gap-3 border-b border-[var(--line)] p-4 last:border-b-0">
+            <li key={l.id} ref={l.id === asked ? bringIntoView : undefined} className="grid gap-3 border-b border-[var(--line)] p-4 last:border-b-0">
               <div className="flex flex-wrap items-center gap-2">
                 <strong>{l.name}</strong>
                 <span className="rounded-full border border-ink/15 px-2 py-0.5 text-xs font-semibold">{statusName[l.status]}</span>
@@ -140,7 +154,7 @@ export function ReviewLinks() {
               <p className="hint">
                 Made {when(l.created_at)}. {l.status === "revoked" && l.revoked_at ? `Revoked ${when(l.revoked_at)}.` : `${l.status === "expired" ? "Expired" : "Works until"} ${when(l.expires_at)}.`}
               </p>
-              {open === l.id && <Answers id={l.id} />}
+              {open === l.id && <Answers id={l.id} live={l.status === "open"} />}
             </li>
           ))}
         </ul>
@@ -149,8 +163,8 @@ export function ReviewLinks() {
   );
 }
 
-// What the client said on each post of a link, as the post stands now. An answer given before an edit is marked, not counted.
-function Answers({ id }: { id: string }) {
+// What the client said on each post of a link, as the post stands now, and the talk under it. An answer given before an edit is marked, not counted.
+function Answers({ id, live: linkOpen }: { id: string; live: boolean }) {
   const [detail, setDetail] = useState<ReviewDetail | Failure | undefined>(undefined);
   useEffect(() => {
     let live = true;
@@ -176,7 +190,7 @@ function Answers({ id }: { id: string }) {
               <>
                 <strong>{decisionName[p.decision]}</strong>
                 {p.decided_at ? ` on ${when(p.decided_at)}` : ""}.
-                {p.comment && <span className="block whitespace-pre-wrap break-words">{p.comment}</span>}
+                {p.comment && !hasTalk(p.messages) && <span className="block whitespace-pre-wrap break-words">{p.comment}</span>}
               </>
             ) : p.stale ? (
               "The client answered an earlier version. The post was edited since, so it waits for a new answer."
@@ -186,9 +200,55 @@ function Answers({ id }: { id: string }) {
               "No longer open for review."
             )}
           </span>
+          {hasTalk(p.messages) && <Talk messages={p.messages!} client="Client" />}
+          {linkOpen && (p.status === "draft" || p.status === "scheduled") && (
+            <Reply link={id} post={p} onSent={(m) => setDetail((d) => (d && !isFailure(d) ? { ...d, items: d.items.map((x) => (x.post_id === p.post_id ? { ...x, messages: [...(x.messages ?? []), m] } : x)) } : d))} />
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+function Reply({ link, post, onSent }: { link: string; post: ReviewPost; onSent: (m: ReviewMessage) => void }) {
+  const id = useId();
+  const [text, setText] = useState<string | null>(null);
+  const { busy, problem, done, run } = useAction();
+  function send(e: FormEvent) {
+    e.preventDefault();
+    void run("reply", () => replyToClient(link, post.post_id, (text ?? "").trim()), (m) => {
+      setText(null);
+      onSent(m);
+      return "Reply added.";
+    });
+  }
+  return (
+    <div className="grid gap-2">
+      {text === null ? (
+        <button type="button" className="btn btn-secondary btn-sm justify-self-start" onClick={() => setText("")}>
+          Reply<span className="sr-only"> to the client on #{post.number}</span>
+        </button>
+      ) : (
+        <form onSubmit={send} className="grid gap-2">
+          <label htmlFor={id} className="label">
+            Reply to the client
+          </label>
+          <textarea id={id} className="field" rows={2} autoFocus maxLength={MAX_COMMENT} value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${id}-hint`} />
+          <p id={`${id}-hint`} className="hint">
+            They see it on the review link. We can&apos;t email them, so tell them to look.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null || !text.trim()}>
+              {busy ? "Sending..." : "Send"}
+            </button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => setText(null)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      <Status problem={problem} done={done} overrides={replyOverrides} />
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { answerReview, readReview, reviewSummary, reviewUrl, tokenShape, unlockReview } from "@/lib/review";
+import { answerReview, commentReview, readReview, reviewSummary, reviewUrl, tokenShape, unlockReview } from "@/lib/review";
 
 const token = "ab12".repeat(16);
 const reply = (status: number, body?: unknown) =>
@@ -43,5 +43,16 @@ describe("client review links", () => {
     vi.stubGlobal("fetch", fetch);
     expect(await answerReview(token, "item", { decision: "approved", version: "v", comment: "" }, "unlock-token")).toBe("password_required");
     expect(call(fetch)[1].headers).toMatchObject({ "X-Review-Unlock": "unlock-token" });
+  });
+  it("sends a comment without an answer", async () => {
+    let fetch = reply(201, { from: "client", decision: null, text: "Why Friday?", at: "2026-12-25T00:00:00Z" });
+    vi.stubGlobal("fetch", fetch);
+    expect(await commentReview(token, "item", "Why Friday?", "unlock-token")).toBe("ok");
+    expect(call(fetch)[0]).toMatch(new RegExp(`/v1/public/review/${token}/posts/item/messages$`));
+    expect(JSON.parse(call(fetch)[1].body as string)).toEqual({ text: "Why Friday?" });
+    expect(call(fetch)[1].headers).toMatchObject({ "X-Review-Unlock": "unlock-token" });
+    fetch = reply(429, { error: "too_many_messages" });
+    vi.stubGlobal("fetch", fetch);
+    expect(await commentReview(token, "item", "again")).toBe("too_many");
   });
 });

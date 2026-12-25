@@ -4,13 +4,14 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { platformName } from "@/components/platform-icons";
 import { PlatformMark } from "@/components/posts";
+import { hasTalk, Talk } from "@/components/review-talk";
 import { Icon } from "@/components/ui";
 import { pageMedia } from "@/lib/posts";
-import { answerReview, MAX_COMMENT, readReview, unlockReview, type PublicReview, type PublicReviewPost, type ReviewAnswer } from "@/lib/review";
+import { answerReview, commentReview, MAX_COMMENT, readReview, unlockReview, type PublicReview, type PublicReviewPost, type ReviewAnswer } from "@/lib/review";
 
 // The client's page at /r/<token>: a team's posts as they will go out, each to approve or send back with a comment. Read in the browser from
 // brain with no cookie and never cached or indexed. The text is the team's own, shown as plain text (no link is made clickable), and the
-// page can do one thing: record an answer. It cannot edit, approve for the team or publish.
+// page can only record an answer or a comment. It cannot edit, approve for the team or publish.
 
 function Part({ body, media, alt }: { body: string; media: string[]; alt?: string[] }) {
   return (
@@ -36,7 +37,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyl
 const problems: Partial<Record<ReviewAnswer, string>> = {
   changed: "This post was edited while you were looking. It has been reloaded: check it, then answer again.",
   gone: "This post is not up for review any more.",
-  too_many: "This post has had too many answers. Ask the sender.",
+  too_many: "This post has had too many answers or comments. Ask the sender.",
   rate_limited: "Too many answers from this connection. Wait a minute, then try again.",
   invalid: "Check your comment: asking for changes needs one, up to 1000 characters.",
   password_required: "This link locked again. Enter the password to see the posts.",
@@ -119,7 +120,7 @@ function PasswordGate({ token, onUnlocked, onGone }: { token: string; onUnlocked
 function Card({ post, token, unlock, onAnswered }: { post: PublicReviewPost; token: string; unlock: string | null; onAnswered: (note: string | null) => void }) {
   const id = useId();
   const [comment, setComment] = useState("");
-  const [busy, setBusy] = useState<"approved" | "changes" | null>(null);
+  const [busy, setBusy] = useState<"approved" | "changes" | "comment" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   if (!post.open)
@@ -129,17 +130,20 @@ function Card({ post, token, unlock, onAnswered }: { post: PublicReviewPost; tok
       </li>
     );
 
-  async function send(e: FormEvent | null, decision: "approved" | "changes") {
+  async function send(e: FormEvent | null, what: "approved" | "changes" | "comment") {
     e?.preventDefault();
-    if (decision === "changes" && !comment.trim()) {
-      setProblem("Say what to change.");
+    if (what !== "approved" && !comment.trim()) {
+      setProblem(what === "changes" ? "Say what to change." : "Write a comment first.");
       return;
     }
     flushSync(() => {
       setProblem(null);
-      setBusy(decision);
+      setBusy(what);
     });
-    const r = await answerReview(token, post.id, { decision, version: post.version!, comment: comment.trim() }, unlock ?? undefined);
+    const text = comment.trim();
+    const r = await (what === "comment"
+      ? commentReview(token, post.id, text, unlock ?? undefined)
+      : answerReview(token, post.id, { decision: what, version: post.version!, comment: text }, unlock ?? undefined));
     setBusy(null);
     if (r === "ok") {
       setComment("");
@@ -150,6 +154,7 @@ function Card({ post, token, unlock, onAnswered }: { post: PublicReviewPost; tok
     }
   }
 
+  const talk = hasTalk(post.messages);
   return (
     <li className="card grid gap-4 p-5" aria-label={`${post.platform ? platformName(post.platform) : "Post"} post`}>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
@@ -180,9 +185,10 @@ function Card({ post, token, unlock, onAnswered }: { post: PublicReviewPost; tok
         <p role="status" className="rounded-xl bg-ink/[0.06] p-3 text-sm">
           <strong>{post.decision === "approved" ? "You approved this" : "You asked for changes"}</strong>
           {post.decided_at ? ` on ${when(post.decided_at)}` : ""}.
-          {post.comment && <span className="mt-1 block whitespace-pre-wrap break-words">{post.comment}</span>}
+          {post.comment && !talk && <span className="mt-1 block whitespace-pre-wrap break-words">{post.comment}</span>}
         </p>
       )}
+      {talk && <Talk messages={post.messages!} client="You" />}
       <form onSubmit={(e) => void send(e, "approved")} className="grid gap-3">
         <div className="grid gap-1.5">
           <label htmlFor={`${id}-c`} className="label">
@@ -196,6 +202,9 @@ function Card({ post, token, unlock, onAnswered }: { post: PublicReviewPost; tok
           </button>
           <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => void send(null, "changes")}>
             {busy === "changes" ? "Sending..." : "Ask for changes"}
+          </button>
+          <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void send(null, "comment")}>
+            {busy === "comment" ? "Sending..." : "Just comment"}
           </button>
         </div>
         <p role="alert" className="waitlist-error min-h-5">
