@@ -277,6 +277,21 @@ test("a published post shows each account's numbers and refreshes them", async (
   await expect(stats).toHaveText("1.5K likes, 2 comments, 3 shares, as of now.");
 });
 
+test("a post whose network refused its stats says so, and a refresh does not call them up to date", async ({ page }) => {
+  await brain(page);
+  const refused = (extra: Record<string, unknown>) => post("p4", { targets: [target({ stats_error: "denied", ...extra })] });
+  await page.route("**/v1/posts/p4/page", (r) => r.fulfill({ json: { enabled: false, details: "", code: null, live: false } }));
+  await page.route("**/v1/posts/p4", (r) => r.fulfill({ json: refused({}) }));
+  await page.route("**/v1/posts/p4/metrics/refresh", (r) => r.fulfill({ json: refused({ metrics: metrics(12, 1, 0, null) }) }));
+  await page.goto("/posts/p4");
+  const stats = page.locator("[data-stats]");
+  await expect(stats).toHaveText("Bluesky did not allow these stats. Reconnecting the account may fix it. Open Accounts");
+  await expect(stats.getByRole("link", { name: "Open Accounts" })).toHaveAttribute("href", /\/connections$/);
+  await page.getByRole("button", { name: "Refresh stats" }).click();
+  await expect(stats).toContainText("Last read: 12 likes, 1 comment, 0 shares. Bluesky did not allow these stats.");
+  await expect(page.getByText("The stats are up to date.")).toHaveCount(0);
+});
+
 test("a post on a network without stats says so, and one not read yet has no numbers", async ({ page }) => {
   await brain(page);
   await page.route("**/v1/posts/*/page", (r) => r.fulfill({ json: { enabled: false, details: "", code: null, live: false } }));

@@ -6,7 +6,7 @@ import { TeamLink as Link } from "@/components/team-link";
 import type { Failure } from "@/lib/auth";
 import { analyticsCsv, clickWords, compact, engagement, getAnalytics, rangeDates, hasClicks, hasStats, parseRange, postTotals, RANGES, REFRESH_NOTE, refreshMetrics, STAT_NETWORKS, STATS, statWords, type Analytics, type Stat } from "@/lib/analytics";
 import { relativeTime } from "@/lib/inbox";
-import { postRef, publishing, type Metrics, type Post } from "@/lib/posts";
+import { postRef, publishing, type Metrics, type Post, type Target } from "@/lib/posts";
 import { useCurrentSet } from "@/components/app-shell";
 import { platformName } from "@/components/platform-icons";
 import { PlatformMark, postMessages, snippet } from "@/components/posts";
@@ -311,7 +311,17 @@ function DayChart({ days, range }: { days: Analytics["by_day"]; range: number })
 }
 
 // One account's numbers on a published post's page: only the ones its network gives.
-export function TargetStats({ platform, metrics }: { platform: string; metrics?: Metrics | null }) {
+export function TargetStats({ platform, metrics, error }: { platform: string; metrics?: Metrics | null; error?: Target["stats_error"] }) {
+  if (error)
+    return (
+      <span className="basis-full text-ink-soft" data-stats>
+        {metrics && `Last read: ${statWords(metrics) || "no numbers"}. `}
+        {error === "denied" ? `${platformName(platform)} did not allow these stats. Reconnecting the account may fix it.` : "Reconnect the account to read its stats."}{" "}
+        <Link href="/connections" className="font-bold underline">
+          Open Accounts
+        </Link>
+      </span>
+    );
   return (
     <span className="basis-full text-ink-soft" data-stats>
       {metrics
@@ -331,7 +341,8 @@ export function RefreshStats({ post, onPost }: { post: Post; onPost: (p: Post) =
     const r = await refreshMetrics(post.id);
     if (isFailure(r)) return setState(r);
     onPost(r);
-    setState("done");
+    // A refused read says so beside its account; the stats are not up to date then.
+    setState(r.targets.some((t) => t.stats_error) ? null : "done");
   }
   return (
     <>

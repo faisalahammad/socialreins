@@ -35,6 +35,8 @@ export type Target = {
   id: string;
   // null until brain has read the numbers, and on a network it has no stats for.
   metrics?: Metrics | null;
+  // The network refused the last read: connected without the permission, or its access ended.
+  stats_error?: "denied" | "reconnect" | null;
   social_account_id: string | null;
   status: "pending" | "publishing" | "published" | "failed" | "deleted";
   remote_id: string | null;

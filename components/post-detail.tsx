@@ -570,7 +570,7 @@ function TargetRow({ t, v, d, account, retryHere }: { t: Target; v: Post; d: Omi
           </div>
         </div>
       )}
-      {t.status === "published" && <TargetStats platform={v.platform} metrics={t.metrics} />}
+      {t.status === "published" && <TargetStats platform={v.platform} metrics={t.metrics} error={t.stats_error} />}
       {t.status === "published" && t.visibility_note && (
         <span className="text-ink-soft" data-visibility-note>
           Visibility: {t.visibility_note}
