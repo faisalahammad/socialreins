@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata("/privacy");
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="9 December 2026">
+    <LegalPage title="Privacy Policy" updated="25 December 2026">
       <p>
         SocialReins is an open-source social media manager. The hosted service at socialreins.com is operated by Binary Labs
         LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh, which controls
@@ -162,9 +162,53 @@ export default function Privacy() {
       <h2>Google user data</h2>
       <p>
         When you choose &quot;Continue with Google&quot;, SocialReins asks Google only for the openid, email and profile
-        scopes. We use that data solely to sign you in and to create or find your account. We do not read your Gmail,
-        contacts, files or anything else in your Google account.
+        scopes. We use that data solely to sign you in and to create or find your account. Connecting a YouTube channel or
+        a Google Drive is a separate step that you start, with its own Google permission screen.
       </p>
+      <h3>YouTube</h3>
+      <p>
+        SocialReins uses YouTube API Services. When you connect a channel, Google asks you for three permissions, and we use
+        them only for this:
+      </p>
+      <ul>
+        <li>Upload videos (youtube.upload): to upload the videos you publish or schedule, with their title, description, visibility and cover.</li>
+        <li>
+          See your channel (youtube.readonly): to show the channel&apos;s name, handle and picture, the views, likes and
+          comment counts of the videos you published with SocialReins, and the playlists it keeps for your lists.
+        </li>
+        <li>
+          Manage videos and comments (youtube.force-ssl): to post a first comment, read, answer, hold, reject and delete
+          comments when you use the inbox, keep playlists in step with your lists, and take down a video when you ask.
+        </li>
+      </ul>
+      <p>
+        We store the channel&apos;s id, name, handle and picture link, the encrypted tokens, the ids and counts of the videos
+        you published, and, only if you turn on the YouTube inbox, the comments on your videos with each writer&apos;s name,
+        handle, channel id and picture link. Your team sees this in SocialReins. We share it with nobody else, except where
+        your team tells SocialReins to: a webhook, API token or chat alert your team sets up, or an AI provider if your
+        team turned AI on (see AI replies and AI steps). We never sell it or use it for ads.
+      </p>
+      <p>
+        Comments and video titles are deleted after 30 days. We check counts and channel details with YouTube again at least
+        every 30 days, and delete them if we no longer can. When you disconnect the channel, we delete its tokens, comments
+        and counts at once and end our access at Google, unless another team here still has the same channel. You can also end our access yourself on{" "}
+        <a href="https://security.google.com/settings/security/permissions" className={link}>
+          Google&apos;s security settings page
+        </a>
+        ; we then delete the data within 30 days. For anything else about this data, <ContactLink />. Google&apos;s own
+        handling of your data is described in the{" "}
+        <a href="http://www.google.com/policies/privacy" className={link}>
+          Google Privacy Policy
+        </a>
+        .
+      </p>
+      <h3>Google Drive</h3>
+      <p>
+        If your team connects a Google Drive for media, we ask only for the files you pick (drive.file). We store the
+        account&apos;s email address, its encrypted token and which files were picked, and read a file only to show and
+        publish the post it is in. We cannot see the rest of the Drive. We do not read your Gmail or contacts.
+      </p>
+      <h3>Limited use</h3>
       <p>
         SocialReins&apos; use and transfer of information received from Google APIs to any other app will adhere to the{" "}
         <a
@@ -217,7 +261,8 @@ export default function Privacy() {
         <li>
           Disconnecting a social account keeps its inbox history (comments, replies, direct messages and the contacts they
           came from) for 30 days, out of sight and unused, so that connecting the same account to the same team again brings
-          it back. After 30 days it is deleted for good, and it is deleted at once with the team. To have it deleted sooner,
+          it back. After 30 days it is deleted for good, and it is deleted at once with the team. A YouTube channel&apos;s and a LinkedIn
+          account&apos;s history is not kept: it is deleted when you disconnect. To have it deleted sooner,
           <ContactLink />.
         </li>
         <li>A deleted set can be restored for 30 days, then it is purged for good.</li>

@@ -11,7 +11,7 @@ export default async function Terms() {
   // These are the hosted service's terms; a self-hosted install shows them until its operator sets its own (admin, Settings, Server).
   const own = await isSelfHosted();
   return (
-    <LegalPage title="Terms of Service" updated="26 November 2026">
+    <LegalPage title="Terms of Service" updated="25 December 2026">
       <p>
         These terms cover the hosted SocialReins service at socialreins.com, run by Binary Labs LLC, a company in Wyoming, United States, and built and supported by Bytech, a company in Bangladesh. In these terms, &quot;we&quot; means Binary Labs LLC. By creating an account or
         using the service, you agree to them. If you have a question, <ContactLink />.
@@ -47,6 +47,16 @@ export default async function Terms() {
           can report a page from the page itself, and we may take a page down without notice.
         </li>
       </ul>
+
+      <h2>YouTube</h2>
+      <p>
+        SocialReins uses YouTube API Services. By connecting a YouTube channel or using any YouTube feature of SocialReins, you
+        agree to be bound by the{" "}
+        <a href="https://www.youtube.com/t/terms" className="font-bold underline decoration-signal decoration-2 underline-offset-4 hover:text-signal-deep">
+          YouTube Terms of Service
+        </a>
+        .
+      </p>
 
       <h2>Ending an account</h2>
       <p>

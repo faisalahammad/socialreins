@@ -1578,16 +1578,13 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
           <label htmlFor="youtube-privacy" className="label">
             YouTube visibility
           </label>
-          <select id="youtube-privacy" className="field justify-self-start" value={ytPrivacy} onChange={(e) => setYtPrivacy(e.target.value as YouTubePrivacy)} aria-describedby="youtube-privacy-note">
+          <select id="youtube-privacy" className="field justify-self-start" value={ytPrivacy} onChange={(e) => setYtPrivacy(e.target.value as YouTubePrivacy)}>
             {(Object.keys(youtubePrivacyName) as YouTubePrivacy[]).map((v) => (
               <option key={v} value={v}>
                 {youtubePrivacyName[v]}
               </option>
             ))}
           </select>
-          <p id="youtube-privacy-note" className="hint">
-            Until Google has audited the YouTube API project behind this server, YouTube keeps new uploads private.
-          </p>
         </div>
       )}
       {p === "instagram" && reel && (

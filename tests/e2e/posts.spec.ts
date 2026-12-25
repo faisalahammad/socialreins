@@ -1087,7 +1087,6 @@ test("a YouTube video goes up private unless another visibility is chosen", asyn
   await page.getByLabel("Image 1 link").fill("https://example.com/clip.mp4");
   const visibility = page.getByLabel("YouTube visibility");
   await expect(visibility).toHaveValue("private");
-  await expect(page.getByText("YouTube keeps new uploads private").first()).toBeVisible();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL("/t/acme22/posts/p1");
   expect(sent).toMatchObject({ platform: "youtube", youtube: { privacy: "private" } });
@@ -1318,10 +1317,9 @@ test("YouTube needs one video and takes its title from the first line", async ({
   const warning = (text: string) => page.getByRole("listitem").filter({ hasText: text });
   const over = (text: string) => page.getByRole("alert").filter({ hasText: text });
 
-  // What YouTube needs shows before anything is typed, with the privacy caveat.
+  // What YouTube needs shows before anything is typed.
   await expect(warning("YouTube needs a title: write it as the first line of the post.")).toBeVisible();
   await expect(warning("YouTube needs one MP4 or MOV video: add its link.")).toBeVisible();
-  await expect(page.getByText("until Google has audited the YouTube API project behind this server, YouTube keeps new uploads private")).toBeVisible();
   // With one network the media rules sit in the same disclosure as with tabs.
   await page.getByLabel("About images").click();
   await expect(page.getByText("YouTube takes exactly one MP4 or MOV video.")).toBeVisible();

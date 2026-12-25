@@ -175,9 +175,9 @@ export const appStatus: AppStatusEntry[] = [
     name: "YouTube",
     state: "none",
     summary:
-      "Google has not yet verified the SocialReins app for the YouTube permissions it asks for, and its branding verification still needs our logo. Until that is done, Google limits who can connect.",
+      "Google has not yet verified the SocialReins app for the YouTube permissions it asks for. We are preparing the request. Until it is approved, Google shows a warning when you connect and allows 100 people in all.",
     features: [
-      { name: "Publishing", state: "limited", note: "Video and Shorts uploads are built. All of the app's uploads and reads share one daily quota from Google." },
+      { name: "Publishing", state: "limited", note: "Video and Shorts uploads, private, unlisted or public. Google allows 100 uploads a day for the whole app." },
       {
         name: "Comments",
         state: "limited",
@@ -187,8 +187,8 @@ export const appStatus: AppStatusEntry[] = [
       { name: "Likes and reactions", state: "unavailable", note: "YouTube's API has no like for comments." },
       { name: "Analytics", state: "works", note: "Views, likes and comments of a video." },
     ],
-    waitingFor: "Google's verification of the YouTube permissions, the YouTube API audit for a higher quota, and our logo upload for branding verification.",
-    checked: "2026-12-21",
+    waitingFor: "Our request to Google to verify the YouTube permissions. Google says an answer can take 10 days. A larger daily quota needs a separate audit later.",
+    checked: "2026-12-25",
   },
   {
     slug: "pinterest",

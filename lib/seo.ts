@@ -40,7 +40,7 @@ export type SeoPage = {
 };
 
 // The page's own last update, the date its policy text shows.
-const LEGAL_UPDATED = "2026-11-26";
+const LEGAL_UPDATED = "2026-12-25";
 
 // lib/compare.ts keeps each rival's cells checked against its own site on a printed date; the page shows
 // that date, so it is the honest last change for the page.

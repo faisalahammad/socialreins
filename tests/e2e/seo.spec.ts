@@ -53,7 +53,7 @@ test("the sitemap lists the public pages and no app page", async ({ request }) =
   const urls = [...body.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   expect(urls).toEqual(publicPages.map((p) => `https://socialreins.com${p === "/" ? "" : p}`));
   // Only pages whose own copy carries a date say when they changed.
-  expect(body).toMatch(/<loc>https:\/\/socialreins\.com\/privacy<\/loc>\s*<lastmod>2026-11-26/);
+  expect(body).toMatch(/<loc>https:\/\/socialreins\.com\/privacy<\/loc>\s*<lastmod>2026-12-25/);
   expect(body).not.toMatch(/<loc>https:\/\/socialreins\.com\/<\/loc>\s*<lastmod>/);
 });
 

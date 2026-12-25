@@ -9,7 +9,7 @@ const link = "font-bold underline decoration-signal decoration-2 underline-offse
 
 export default function DataDeletion() {
   return (
-    <LegalPage title="Data Deletion" updated="8 December 2026">
+    <LegalPage title="Data Deletion" updated="25 December 2026">
       <p>
         You can remove what SocialReins stores about you at any time. This covers the hosted service at socialreins.com.
       </p>
@@ -17,7 +17,7 @@ export default function DataDeletion() {
       <h2>Remove a connected account</h2>
       <ul>
         <li>Sign in and open Accounts.</li>
-        <li>Choose Disconnect on the account, then Yes, disconnect. Its stored token or app password is deleted at once. Its inbox history is kept for 30 days, so connecting the same account again brings it back, and is then deleted for good. To have it deleted sooner, <ContactLink />.</li>
+        <li>Choose Disconnect on the account, then Yes, disconnect. Its stored token or app password is deleted at once. Its inbox history is kept for 30 days, so connecting the same account again brings it back, and is then deleted for good. YouTube and LinkedIn history is deleted at once, and disconnecting a YouTube channel also ends our access at Google. To have it deleted sooner, <ContactLink />.</li>
         <li>Only team owners and admins can disconnect. Other members can ask one of them, or <ContactLink />.</li>
       </ul>
       <p>
