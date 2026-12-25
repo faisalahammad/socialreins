@@ -312,3 +312,42 @@ test("a published row of the posts list shows its likes and comments", async ({ 
   await expect(row("Not read yet")).toBeVisible();
   await expect(row("Not read yet").locator("[data-row-stats]")).toHaveCount(0);
 });
+
+const week = {
+  platform: "bluesky", tz: "Asia/Dhaka", posts: 24, from: "2026-07-01", to: "2026-11-05", min_posts: 20, reason: null,
+  suggestions: [{ weekday: 4, hour: 18, posts: 4, median: 12.5 }],
+  grid: [{ weekday: 1, hour: 9, posts: 19, median: 2 }, { weekday: 4, hour: 18, posts: 4, median: 12.5 }, { weekday: 7, hour: 23, posts: 1, median: 900 }],
+};
+
+test("the best times grid colours the week, marks thin hours and follows the network", async ({ page }) => {
+  await brain(page);
+  await page.route("**/v1/social-sets/d/queue", (r) => r.fulfill({ json: { time_zone: "Asia/Dhaka", slots: [{ weekday: 1, time: "09:00" }] } }));
+  const asked: string[] = [];
+  await page.route(/\/v1\/analytics\/best-times/, (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    asked.push(`${q.get("platform")} ${q.get("tz")} ${q.get("grid")}`);
+    return r.fulfill({ json: q.get("platform") === "youtube" ? { ...week, platform: "youtube", posts: 1, suggestions: [], reason: "too_few_posts" } : week });
+  });
+  await page.goto("/analytics");
+  const card = page.getByRole("region", { name: "Best times to post" });
+  await expect(card).toContainText("Bluesky: Thursday 6 PM. 24 posts, Asia/Dhaka time.");
+  await expect(card.getByRole("img", { name: /Best times to post on Bluesky/ })).toBeVisible();
+  await expect(card.locator("[data-slot=best]")).toHaveCount(1);
+  await expect(card.locator("[data-slot=known]")).toHaveCount(1);
+  // One post with 900 likes is no best time: it has no colour, and does not pale the others.
+  await expect(card.locator("[data-slot=thin]")).toHaveCount(1);
+  await expect(card.locator("[data-slot=best] rect")).toHaveAttribute("fill-opacity", "1");
+  await card.getByText("Show as a table").click();
+  await expect(card.getByRole("row", { name: /Thursday 6 PM/ }).getByRole("cell")).toHaveText(["4", "12.5"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await card.scrollIntoViewIfNeeded();
+  await card.screenshot({ path: test.info().outputPath("best-times-phone.png") });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await card.screenshot({ path: test.info().outputPath("best-times-wide.png") });
+
+  await card.getByRole("button", { name: "YouTube" }).click();
+  await expect(card).toContainText("YouTube: not enough posts yet. It needs 20 with numbers, and there is 1.");
+  await expect(card.getByRole("img")).toHaveCount(0);
+  expect([...new Set(asked)]).toEqual(["bluesky Asia/Dhaka true", "youtube Asia/Dhaka true"]);
+});

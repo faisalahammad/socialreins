@@ -107,11 +107,13 @@ describe("nextSlot edges", () => {
 
 describe("best times", () => {
   it("asks for one network in the picker's zone and set", async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ posts: 0, suggestions: [] }), { status: 200 }));
+    const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ posts: 0, suggestions: [] }), { status: 200 }));
     vi.stubGlobal("fetch", fetch);
     await getBestTimes("facebook", "Asia/Dhaka", "set-1");
     const calls = fetch.mock.calls as unknown as [string, RequestInit][];
     expect(calls[0]![0].replace(apiUrl, "")).toBe("/v1/analytics/best-times?platform=facebook&tz=Asia%2FDhaka&social_set_id=set-1");
+    await getBestTimes("facebook", "UTC", "", undefined, true);
+    expect(calls[1]![0].replace(apiUrl, "")).toBe("/v1/analytics/best-times?platform=facebook&tz=UTC&grid=true");
   });
   it("names a slot", () => {
     expect(slotName({ weekday: 2, hour: 9, posts: 3, median: 4 })).toBe("Tuesday 9 AM");

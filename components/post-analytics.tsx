@@ -12,6 +12,7 @@ import { platformName } from "@/components/platform-icons";
 import { PlatformMark, postMessages, snippet } from "@/components/posts";
 import { isFailure, problemText } from "@/components/team-ui";
 import { EmptyState, LoadFailed, Skeleton, SkeletonRows } from "@/components/ui";
+import { BestTimesGrid } from "@/components/best-times-grid";
 import { Tip } from "@/components/tip";
 import { LabelChips, useLabels } from "@/components/labels";
 
@@ -139,6 +140,8 @@ export function PostAnalytics() {
       ) : (
         <>
           <Report data={data} range={range} />
+          {/* The week reads 180 days of every post, so it does not stand under one label. */}
+          {!label && gridNetworks(data).length > 0 && <BestTimesGrid setId={setId} networks={gridNetworks(data)} />}
           <p data-print="hide" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
             <button type="button" className="btn btn-secondary btn-sm" title="The days, networks and top posts above, for a spreadsheet" onClick={() => download(data, range)}>
               Download CSV
@@ -153,6 +156,9 @@ export function PostAnalytics() {
     </div>
   );
 }
+
+// The networks in the report with numbers, the most posts first.
+const gridNetworks = (data: Analytics) => data.by_platform.filter((p) => p.supported).sort((a, b) => b.posts - a.posts).map((p) => p.platform);
 
 // Saves what the page shows as socialreins-analytics-<from>-to-<to>.csv, made in the browser from the answer already loaded.
 function download(data: Analytics, range: number) {

@@ -95,11 +95,15 @@ export type BestTimes = {
   suggestions: Slot[];
   // too_few_posts: under min_posts. no_clear_time: enough posts, but no day and hour stands out.
   reason: "too_few_posts" | "no_clear_time" | null;
+  // Every day and hour with a post, only when asked for.
+  grid?: Slot[];
 };
-export const getBestTimes = (platform: string, tz: string, setId: string, accountId?: string) =>
-  api<BestTimes>(`/v1/analytics/best-times?${new URLSearchParams({ platform, tz, ...(setId && { social_set_id: setId }), ...(accountId && { account_id: accountId }) })}`);
+export const getBestTimes = (platform: string, tz: string, setId: string, accountId?: string, grid = false) =>
+  api<BestTimes>(`/v1/analytics/best-times?${new URLSearchParams({ platform, tz, ...(setId && { social_set_id: setId }), ...(accountId && { account_id: accountId }), ...(grid && { grid: "true" }) })}`);
+// brain compares a day and hour only from this many posts.
+export const THIN_SLOT = 3;
 
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 // "Tuesday 9 AM". English on purpose, like the rest of the app's words.
 export const slotName = (s: Slot) => `${WEEKDAYS[s.weekday - 1]} ${new Intl.DateTimeFormat("en", { hour: "numeric", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, s.hour))}`;
 
