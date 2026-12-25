@@ -267,7 +267,7 @@ test("a new draft is saved with its name, tag, network and message", async ({ pa
   await page.getByRole("button", { name: "Insert {name}" }).click();
   await expect(text).toHaveValue("Hi {name}!");
   await expect(text).toBeFocused();
-  await expect(page.getByLabel("Characters used")).toHaveText("68 / 1000");
+  await expect(page.getByLabel("Characters used")).toHaveText("260 / 1000");
   await expect(page.getByRole("group", { name: "Example message" })).toContainText("Hi Sam!");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect.poll(() => state.created).toEqual([{ name: "Autumn news", text: "Hi {name}!", tag: "vip", platform: "instagram" }]);
@@ -313,10 +313,14 @@ test("a message past the limit is not saved, and brain's refusal lands on its fi
   await page.goto("/broadcasts/new");
   await page.getByLabel("Name", { exact: true }).fill("Long one");
   await page.getByLabel("Send to everyone tagged").selectOption("lead");
-  await page.getByLabel("Message", { exact: true }).fill(`${"x".repeat(940)}{name}`);
-  await expect(page.getByLabel("Characters used")).toHaveText("1004 / 1000");
+  // Instagram, one of the three, counts bytes and 256 for a name; Bluesky counts characters and 64.
+  await page.getByLabel("Message", { exact: true }).fill(`${"x".repeat(750)}{name}`);
+  await expect(page.getByLabel("Characters used")).toHaveText("1006 / 1000");
+  await page.getByLabel("Network").selectOption("bluesky");
+  await expect(page.getByLabel("Characters used")).toHaveText("814 / 1000");
+  await page.getByLabel("Network").selectOption("");
   await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(alert(page)).toContainText("keep it within 1000 characters");
+  await expect(alert(page)).toContainText("keep its count within 1000");
   expect(state.created).toEqual([]);
   await page.getByLabel("Message", { exact: true }).fill("Short");
   await page.getByRole("button", { name: "Save draft" }).click();

@@ -116,9 +116,12 @@ test("a new post follows the set while it is empty; once written or saved it sta
   await expect(text(page)).toBeVisible();
   await pickSet(page, "All sets", "Clients");
   await text(page).fill("For a client");
+  await expect(page.getByText("This post is still in")).toHaveCount(0);
   await pickSet(page, "Clients", "All sets");
+  await expect(page.getByText("This post is still in Clients.")).toBeVisible();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL("/t/acme22/posts/p1");
+  await expect(page.getByText("This post is still in").filter({ visible: true })).toHaveCount(0);
   expect(b.writes[0]!.body).toMatchObject({ social_set_id: "s1" });
   await pickSet(page, "All sets", "Clients");
   await pickSet(page, "Clients", "All sets");
@@ -126,6 +129,20 @@ test("a new post follows the set while it is empty; once written or saved it sta
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect.poll(() => b.writes.length).toBe(2);
   expect(b.writes[1]).toMatchObject({ call: "PUT /v1/posts/p1", body: { social_set_id: "s1", body: "For the same client" } });
+});
+
+test("a started post moves to the set now picked when asked, with its text", async ({ page }) => {
+  const b = await brain(page);
+  await page.goto("/posts/new");
+  await text(page).fill("For a client");
+  await pickSet(page, "All sets", "Clients");
+  await page.getByRole("button", { name: "Move it to Clients" }).click();
+  await expect(page.getByText("This post is still in")).toHaveCount(0);
+  await expect(text(page)).toHaveValue("For a client");
+  await expect(text(page)).toBeFocused();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL("/t/acme22/posts/p1");
+  expect(b.writes[0]!.body).toMatchObject({ social_set_id: "s1", body: "For a client" });
 });
 
 test("New post is empty after a save, Back shows the saved post, and unsaved text waits", async ({ page }) => {

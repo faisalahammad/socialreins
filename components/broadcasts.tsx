@@ -6,13 +6,14 @@ import { useSearchParams } from "next/navigation";
 import type { Failure } from "@/lib/auth";
 import {
   breakdown,
-  broadcastLength,
+  broadcastSize,
   broadcastText,
   cancelBroadcast,
   createBroadcast,
   deleteBroadcast,
   example,
   getBroadcast,
+  INSTAGRAM_NAME,
   isProblem,
   listBroadcasts,
   listRecipients,
@@ -31,6 +32,7 @@ import {
   RULES,
   sendBroadcast,
   statusName,
+  toInstagram,
   updateBroadcast,
   type Broadcast,
   type Broadcasts,
@@ -284,7 +286,7 @@ export function BroadcastForm({ broadcast, onSaved }: { broadcast?: Broadcast; o
 
   if (!canManage) return ownersOnly;
 
-  const length = broadcastLength(text);
+  const length = broadcastSize(text, platform);
   async function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (length > MAX_TEXT) return setProblem({ code: "invalid_broadcast", field: "text" });
@@ -397,7 +399,8 @@ export function BroadcastForm({ broadcast, onSaved }: { broadcast?: Broadcast; o
         </div>
         {err("text") ?? (
           <p className="hint">
-            {NAME} becomes the person&apos;s name and counts as 64 characters, the longest a name can be.
+            {NAME} becomes the person&apos;s name and counts as {toInstagram(platform) ? INSTAGRAM_NAME : 64}, the most a name can take.
+            {toInstagram(platform) && " Instagram counts an emoji as 4 or more, and an accented letter as 2."}
           </p>
         )}
         <div role="group" aria-label="Example message" className="rounded-lg bg-ink/5 p-3">

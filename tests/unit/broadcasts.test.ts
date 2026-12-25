@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { breakdown, broadcastLength, broadcastText, example, isProblem, listRecipients, people, progress, reasonText, sendBroadcast, type Preview } from "@/lib/broadcasts";
+import { breakdown, broadcastLength, broadcastSize, broadcastText, example, isProblem, listRecipients, people, progress, reasonText, sendBroadcast, type Preview } from "@/lib/broadcasts";
 import { TEAM_PAGES } from "@/lib/team-path";
 import { apiUrl } from "@/lib/waitlist";
 
@@ -22,6 +22,15 @@ describe("the message", () => {
     expect(broadcastLength("  Hi 😀  ")).toBe(4);
     expect(broadcastLength("{Name} {page}")).toBe(13);
     expect(broadcastLength(`${"x".repeat(936)}{name}`)).toBe(1000);
+  });
+
+  it("counts bytes when Instagram gets it, like brain", () => {
+    for (const platform of ["", null, "instagram"]) {
+      expect(broadcastSize("  Hi 😀é ", platform)).toBe(3 + 4 + 2);
+      expect(broadcastSize("Hi {name}", platform)).toBe(3 + 256);
+      expect(broadcastSize(`${"x".repeat(744)}{name}`, platform)).toBe(1000);
+    }
+    for (const platform of ["bluesky", "facebook"]) expect(broadcastSize("Hi 😀é {name}", platform)).toBe(6 + 64);
   });
 
   it("fills in the name, or there without one", () => {

@@ -260,7 +260,7 @@ export default function Privacy() {
         <li>Disconnecting a social account deletes its stored token or app password at once.</li>
         <li>
           Disconnecting a social account keeps its inbox history (comments, replies, direct messages and the contacts they
-          came from) for 30 days, out of sight and unused, so that connecting the same account to the same team again brings
+          came from) and its place in your sets and inboxes for 30 days, out of sight and unused, so that connecting the same account to the same team again brings
           it back. After 30 days it is deleted for good, and it is deleted at once with the team. A YouTube channel&apos;s and a LinkedIn
           account&apos;s history is not kept: it is deleted when you disconnect. To have it deleted sooner,
           <ContactLink />.

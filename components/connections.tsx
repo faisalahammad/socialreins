@@ -845,7 +845,7 @@ function AccountSettings({
                 ? "Its comments and stats are deleted, and SocialReins loses its access at Google."
                 : c.provider === "linkedin"
                   ? "Its comments and stats are deleted."
-                  : "Its inbox history is kept for 30 days and comes back if you connect the same account again."}
+                  : "Its inbox history and its place in sets and inboxes are kept for 30 days and come back if you connect the same account again."}
             </p>
             <div className="flex flex-wrap gap-2">
               <button

@@ -103,6 +103,13 @@ export const PLATFORMS = ["bluesky", "facebook", "instagram"];
 export const NAME = "{name}";
 // brain checks the text with every {name} at its longest, 64 characters, counted by code points.
 export const broadcastLength = (text: string) => [...text.trim().replaceAll(NAME, "n".repeat(64))].length;
+// Instagram counts bytes, and brain allows 4 for each letter of a name.
+export const INSTAGRAM_NAME = 256;
+const bytes = (text: string) => new TextEncoder().encode(text.trim().replaceAll(NAME, "n".repeat(INSTAGRAM_NAME))).length;
+// Whether a broadcast to `platform` (empty or null: all three) also goes to Instagram, whose count is the tighter one.
+export const toInstagram = (platform: string | null) => !platform || platform === "instagram";
+// What counts against MAX_TEXT for that network.
+export const broadcastSize = (text: string, platform: string | null) => (toInstagram(platform) ? bytes(text) : broadcastLength(text));
 // What a person called `name` gets; brain says "there" to someone without a usable name.
 export const example = (text: string, name?: string | null) => text.replaceAll(NAME, name?.trim() || "there");
 
@@ -165,7 +172,7 @@ export function progress(c: Counts) {
 
 const invalid: Record<string, string> = {
   name: `Give the broadcast a name of 1 to ${MAX_NAME} characters.`,
-  text: `Write the message, and keep it within ${MAX_TEXT} characters. Each {name} counts as 64.`,
+  text: `Write the message, and keep its count within ${MAX_TEXT}.`,
   tag: "Pick the tag of the people to message.",
   platform: "Pick Bluesky, Facebook, Instagram or all three.",
 };

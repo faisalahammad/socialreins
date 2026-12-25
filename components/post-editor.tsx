@@ -98,7 +98,7 @@ import { useShortcutGroups } from "@/components/shortcuts";
 import { platformName } from "@/components/platform-icons";
 import { AccountNote, ApprovalBadge, ChangesDialog, PlatformMark, postMessages, snippet, StatusBadge } from "@/components/posts";
 import { Notice, noticeClass } from "@/components/notices";
-import { isFailure, problemText, Status, useAction } from "@/components/team-ui";
+import { isFailure, linkButton, problemText, Status, useAction } from "@/components/team-ui";
 import { RefreshStats, TargetStats } from "@/components/post-analytics";
 import { hasStats } from "@/lib/analytics";
 import { useCurrentSet, useSession } from "@/components/app-shell";
@@ -833,6 +833,9 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
   const queueNext = queue ? (split ? nextOf(queue, slotKind)[0] : queue.next[0]) : undefined;
   const authorName = post && !isFailure(post) && post.created_by ? authors[post.created_by] : undefined;
   const setName = Array.isArray(sets) ? sets.find((s) => s.id === (post as Post | null)?.social_set_id)?.name : undefined;
+  // A new post with something in it stays in its set when another one is picked in the top bar.
+  const setNow = !id && !post && Array.isArray(sets) && setId ? sets.find((s) => s.id === currentSet && s.id !== setId) : undefined;
+  const itsSet = Array.isArray(sets) ? sets.find((s) => s.id === setId)?.name : undefined;
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const shownProblem = local ? null : problem;
   const inSet = (p: Platform) => accounts.filter((a) => a.provider === p && a.set_ids.includes(setId));
@@ -1783,6 +1786,30 @@ export function PostEditor({ id, from, add, testimonial, onSaved }: { id?: strin
         )}
         {/* Save draft is the first submit button, so Enter in a field saves rather than publishes. */}
         <form onSubmit={onSubmit} onKeyDown={onKeys} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          {setNow && itsSet && (
+            <p className="hint flex flex-wrap items-center gap-x-2">
+              This post is still in {itsSet}.
+              {/* A version added to a saved post belongs in that post's set. */}
+              {!adding && (
+                <button
+                  type="button"
+                  className={linkButton}
+                  disabled={busy !== null}
+                  onClick={() => {
+                    flushSync(() => {
+                      setSetId(setNow.id);
+                      setChosen(null);
+                      setPicked({});
+                      setListId("");
+                    });
+                    document.getElementById("post-body")?.focus();
+                  }}
+                >
+                  Move it to {setNow.name}
+                </button>
+              )}
+            </p>
+          )}
           <div className="card grid gap-4 p-4 sm:p-5">
             {!post && (
               <fieldset className="grid gap-2">
