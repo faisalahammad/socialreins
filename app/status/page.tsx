@@ -98,7 +98,7 @@ export default async function Status() {
               <a href="mailto:info@socialreins.com" className="font-semibold text-ink underline">
                 info@socialreins.com
               </a>{" "}
-              or use the <Link href="/contact" className="font-semibold text-ink underline">contact form</Link>. We are a small team and make no promise about how fast we answer.
+              or use the <Link href="/contact" className="font-semibold text-ink underline">contact form</Link>. Harun R Rayhan is responsible for outages, and we reply within one business day.
             </>
           )}
         </p>

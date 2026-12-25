@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("the status page says whether the site and the API answer, and promises no response time", async ({ page }) => {
+test("the status page says whether the site and the API answer, who is responsible and how fast we reply", async ({ page }) => {
   await page.route("**/auth/me", (r) => r.fulfill({ status: 401, json: { error: "unauthorized" } }));
   await page.goto("/status");
   await expect(page.getByRole("heading", { name: "Status", level: 1 })).toBeVisible();
@@ -10,7 +10,7 @@ test("the status page says whether the site and the API answer, and promises no 
   await expect(page.getByTestId("status-summary")).toContainText("The API is not answering right now.");
   await expect(page.getByText(/Checked \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)).toBeVisible();
   await expect(page.getByRole("link", { name: "info@socialreins.com" })).toHaveAttribute("href", "mailto:info@socialreins.com");
-  await expect(page.getByText(/no promise about how fast we answer/)).toBeVisible();
+  await expect(page.getByText("Harun R Rayhan is responsible for outages, and we reply within one business day.")).toBeVisible();
   // A live page is not for search results.
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
