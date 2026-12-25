@@ -211,5 +211,5 @@ export async function proxy(req: NextRequest) {
 // body held for this function is 10 MB). A test keeps this list equal to BRAIN_PREFIXES and BRAIN_EXACT.
 export const config = {
   matcher:
-    "/((?!_next/static|_next/image|v1(?:/|$)|auth(?:/|$)|mcp(?:/|$)|connect(?:/|$)|webhooks(?:/|$)|media(?:/|$)|pictures(?:/|$)|review-login(?:/|$)|oauth/clients(?:/|$)|openapi\\.json$|oauth/register$|oauth/token$|connections/[^/]+/redirect$|\\.well-known/oauth-authorization-server$|\\.well-known/oauth-protected-resource$).*)",
+    "/((?!_next/static|_next/image|v1(?:/|$)|auth(?:/|$)|mcp(?:/|$)|connect(?:/|$)|webhooks(?:/|$)|media(?:/|$)|pictures(?:/|$)|review-login(?:/|$)|oauth/clients(?:/|$)|openapi\\.json$|oauth/register$|oauth/token$|connections/[^/]+/redirect$|\\.well-known/oauth-authorization-server$|\\.well-known/oauth-protected-resource(?:/mcp)?$).*)",
 };

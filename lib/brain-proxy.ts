@@ -7,7 +7,7 @@
 export const BRAIN_PREFIXES = ["/v1", "/auth", "/mcp", "/connect", "/webhooks", "/media", "/pictures", "/review-login", "/oauth/clients"] as const;
 
 /** Single paths that are brain's. `/oauth/authorize` is web's own page (its POST is sent on in proxy.ts), and `/connections` is a team page (only `/connections/<network>/redirect` is brain's). */
-export const BRAIN_EXACT = ["/openapi.json", "/oauth/register", "/oauth/token", "/connections/:network/redirect", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource"] as const;
+export const BRAIN_EXACT = ["/openapi.json", "/oauth/register", "/oauth/token", "/connections/:network/redirect", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"] as const;
 
 /** Where the forwarding route lives (app/brain-proxy). */
 export const PROXY_PREFIX = "/brain-proxy";

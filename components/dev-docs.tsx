@@ -391,6 +391,9 @@ export function McpDocs() {
         <li>
           <strong>Cursor and VS Code</strong>: add an MCP server of type <C>http</C> with the address; the editor starts the sign-in.
         </li>
+        <li>
+          <strong>Apps that run in a browser</strong>: the same address works there too, with nothing to install.
+        </li>
       </ul>
       <h2>Connect with a token header</h2>
       <p>

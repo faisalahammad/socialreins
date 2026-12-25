@@ -80,7 +80,7 @@ describe("rewrites and the proxy matcher", () => {
   });
 
   it("forwards only the paths the rewrites publish", () => {
-    for (const path of ["/v1", "/v1/posts", "/auth/magic/abc", "/mcp/sr_x", "/media/photo.jpg", "/connections/meta/redirect", "/oauth/authorize", "/openapi.json", "/.well-known/oauth-authorization-server", "/brain-proxy/v1/posts"]) {
+    for (const path of ["/v1", "/v1/posts", "/auth/magic/abc", "/mcp/sr_x", "/media/photo.jpg", "/connections/meta/redirect", "/oauth/authorize", "/openapi.json", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource/mcp", "/brain-proxy/v1/posts"]) {
       expect(isBrainPath(path), path).toBe(true);
     }
     for (const path of ["/", "/internal-only-path", "/v10", "/health", "/connections/meta", "/connections/meta/redirect/x", "/openapi.json/x", "/t/acme/posts", "/brain-proxy/internal-only-path"]) {
