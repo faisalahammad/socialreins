@@ -160,34 +160,34 @@ export const appStatus: AppStatusEntry[] = [
     name: "TikTok",
     state: "none",
     summary:
-      "TikTok has not passed our Direct Post audit yet: its answer of 2026-12-23 asked for changes, and we are applying again. Until it passes, SocialReins can post only to an account set to private in TikTok, and every post stays private.",
+      "TikTok has not passed our Direct Post audit yet. Its last answer asked for changes; we made them and applied again on 2026-12-23. Until it passes, SocialReins can post only to an account set to private in TikTok, and every post stays private.",
     features: [
       { name: "Publishing", state: "limited", note: "Posts go out private only, to an account whose own privacy is set to private. Real users cannot yet sign in through our production app key." },
       { name: "Comments", state: "unavailable", note: "TikTok's posting API has no calls for comments." },
       { name: "Messages (DMs)", state: "unavailable", note: "TikTok gives apps no messages." },
       { name: "Analytics", state: "built", note: "Likes, comments, shares and views of a public video are built and tested against a mock. They need the Display API video.list scope after the audit." },
     ],
-    waitingFor: "TikTok's Direct Post audit. An answer takes 2 to 4 weeks from when we apply.",
-    checked: "2026-12-23",
+    waitingFor: "TikTok's Direct Post audit, sent on 2026-12-23. An answer takes 2 to 4 weeks.",
+    checked: "2026-12-25",
   },
   {
     slug: "youtube",
     name: "YouTube",
     state: "none",
     summary:
-      "Google has not yet verified the SocialReins app for the YouTube permissions it asks for. We are preparing the request. Until it is approved, Google shows a warning when you connect and allows 100 people in all.",
+      "Google has verified the SocialReins name and logo, and is reviewing the YouTube permissions the app asks for. Until they are approved, Google shows a warning when you connect and allows 100 people in all.",
     features: [
       { name: "Publishing", state: "limited", note: "Video and Shorts uploads, private, unlisted or public. Google allows 100 uploads a day for the whole app." },
       {
         name: "Comments",
         state: "limited",
-        note: "Comments on your videos and replies under them are in testing. Each reply costs 50 of the 10,000 quota units a day, so serving many people needs a quota extension from Google.",
+        note: "Read, reply to, hold, publish and delete comments on your videos, checked on a real channel on 2026-12-25. Each reply costs 50 of the 10,000 quota units a day, so serving many people needs a quota extension from Google.",
       },
       { name: "Messages (DMs)", state: "unavailable", note: "YouTube has no messages." },
       { name: "Likes and reactions", state: "unavailable", note: "YouTube's API has no like for comments." },
       { name: "Analytics", state: "works", note: "Views, likes and comments of a video." },
     ],
-    waitingFor: "Our request to Google to verify the YouTube permissions. Google says an answer can take 10 days. A larger daily quota needs a separate audit later.",
+    waitingFor: "Google's review of the YouTube permissions, sent on 2026-12-25. Google says it can take 4 to 6 weeks. A larger daily quota needs a separate audit later.",
     checked: "2026-12-25",
   },
   {
@@ -195,14 +195,14 @@ export const appStatus: AppStatusEntry[] = [
     name: "Pinterest",
     state: "none",
     summary:
-      "Pinterest has not approved the SocialReins app. Our first request, for Trial access, is filled in and not sent yet, so nothing has been posted to the real Pinterest.",
+      "Pinterest has not approved the SocialReins app. Our first request, for Trial access, was sent on 2026-12-25 and waits for an answer, so nothing has been posted to the real Pinterest.",
     features: [
       { name: "Publishing", state: "built", note: "Pins and carousels are built and tested against a mock. Under Trial access every pin is visible only to the account that made it." },
       { name: "Comments and messages", state: "unavailable", note: "We found no comments or messages API for apps at Pinterest." },
       { name: "Analytics", state: "built", note: "Reactions, comments, saves and impressions of a pin are built and tested against a mock." },
     ],
-    waitingFor: "Sending the Trial access request, which needs a person to pass Pinterest's check on its form, then Pinterest's answer, then a second request to make pins public.",
-    checked: "2026-12-21",
+    waitingFor: "Pinterest's answer on Trial access, then a second request to make pins public.",
+    checked: "2026-12-25",
   },
   {
     slug: "bluesky",

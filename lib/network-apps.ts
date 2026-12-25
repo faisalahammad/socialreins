@@ -441,7 +441,7 @@ export const networkApps: NetworkApp[] = [
     scopes: ["youtube.upload", "youtube.readonly", "youtube.force-ssl", "drive.file"],
     env: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
     time:
-      "Setup is the steps above. Google's page says verification of a sensitive scope can take up to 10 days, and a brand check usually minutes. It does not say whether the three YouTube scopes count as sensitive: the Data Access page shows a label for each one. For a larger quota you also fill in Google's YouTube API Services audit and quota extension form, and Google states no time for it.",
+      "Setup is the steps above. The brand check usually takes minutes, and you publish the branding before Google lets you send the scopes. All three YouTube scopes are sensitive, so they need verification: Google's page says up to 10 days, and its console told us 4 to 6 weeks when we applied in December 2026. For a larger quota you also fill in Google's YouTube API Services audit and quota extension form, and Google states no time for it.",
     modes: [
       "While the consent screen is in Testing, only your listed test users can connect (up to 100), and Google ends their access after 7 days. Each of them then connects again. Publishing the app, which moves it to In production, lifts both limits.",
       "An app in production that Google has not verified, and that asks for sensitive scopes, shows people a warning screen and is capped at 100 new users for the life of the project. Verification removes both.",
@@ -451,7 +451,7 @@ export const networkApps: NetworkApp[] = [
     ],
     prepare: [
       "The domain verified in Search Console, the logo and the branding, a public home page, and a privacy policy on the same domain that the consent screen links to.",
-      "A written reason for each sensitive scope.",
+      "A written reason for each sensitive scope. The form has one box of 1,000 characters for all of them.",
       "An unlisted video on YouTube that shows the consent flow in English: the app name on the screen, and the client ID visible in the address bar.",
     ],
     mistakes: [
