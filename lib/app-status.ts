@@ -239,21 +239,21 @@ export const appStatus: AppStatusEntry[] = [
     state: "not-needed",
     summary: "Telegram does not review apps. You make a bot with Telegram's BotFather, give SocialReins its token, and post to a channel or group the bot administers. Turning on its Inbox also reads messages to the bot, comments in the channel's linked group and replies or mentions in a group.",
     features: [
-      { name: "Publishing", state: "built", note: "Text, a photo or video with a caption, and albums. Built and tested against a mock, and not yet tried on real Telegram." },
+      { name: "Publishing", state: "works", note: "Text, a photo or video with a caption, and albums, and taking a post down again within 48 hours." },
       {
         name: "Comments",
-        state: "built",
-        note: "Turn on Read this chat's inbox on the account: private messages to the bot arrive as DMs, and comments in the channel's linked group or replies and mentions in a group arrive on Comments. Replies go out as the bot. Built and tested against a mock Bot API, not yet on real Telegram.",
+        state: "works",
+        note: "Turn on Read this chat's inbox on the account: private messages to the bot arrive as DMs, and comments in the channel's linked group or replies and mentions in a group arrive on Comments. Replies go out as the bot. A comment written as the group or as a channel is not read.",
       },
       {
         name: "Likes and reactions",
-        state: "built",
-        note: "Emoji reactions the bot is allowed to set, and people's reactions are stored. The bot must be an administrator of the group. Built and tested against a mock Bot API, not yet on real Telegram.",
+        state: "works",
+        note: "Emoji reactions the bot is allowed to set, and people's reactions are stored. The bot must be an administrator of the group.",
       },
       { name: "Analytics", state: "unavailable", note: "Telegram bots get no view counts or post analytics." },
     ],
-    waitingFor: "Nothing from Telegram. On our side, a live test with a real bot, channel and second Telegram account is still to do.",
-    checked: "2026-12-21",
+    waitingFor: "Nothing. Tried on real Telegram on 2026-12-25 with a channel and its linked group.",
+    checked: "2026-12-25",
   },
 ];
 
